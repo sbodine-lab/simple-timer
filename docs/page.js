@@ -94,3 +94,11 @@ $('#ask').addEventListener('click', e => {
 // The town keeps your hours, like the one in the app.
 const hour = new Date().getHours();
 if (hour < 6 || hour >= 20) $('#town').src = 'img/town-night.webp';
+
+// Sections come in softly, once. Anything already on screen is simply there.
+const seen = new IntersectionObserver(all => all.forEach(e => {
+  if (e.isIntersecting) { e.target.classList.add('here'); seen.unobserve(e.target); }
+}), { rootMargin: '0px 0px -8% 0px' });
+document.querySelectorAll('section + section').forEach(s => {
+  if (s.getBoundingClientRect().top > innerHeight) { s.classList.add('soft'); seen.observe(s); }
+});

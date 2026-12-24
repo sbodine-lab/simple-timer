@@ -82,6 +82,7 @@ Only if you turn these on:
 
 - Writing words for the app or the page? Read [VOICE.md](VOICE.md) first.
 - The town and the icons were made in Blender by the scripts in `Art`, and every sound is made in code. Jingle Bells is an old tune that belongs to everyone.
+- The town on the website is drawn by the app itself: run `Art/page/make.sh` after changing it.
 - Add every version to the top of `CHANGELOG.md`.
 
 ## License
