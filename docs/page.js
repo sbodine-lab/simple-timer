@@ -1,8 +1,16 @@
 // A small working copy of the timer. The real one understands far more: see Sources/Understand.swift.
 const $ = s => document.querySelector(s);
-const timer = $('#timer'), field = $('#time'), pip = $('#pip'), hint = $('#hint');
-const typing = $('.typing'), going = $('.going'), title = document.title;
+const hero = $('.hero'), field = $('#time'), pip = $('#pip'), hint = $('#hint');
+const idle = $('.idle'), going = $('.going'), title = document.title;
 let total = 0, end = 0, held = 0, tick = 0;
+
+/// The whole first screen is the timer: 'idle', 'on' or 'up'.
+let state = 'idle';
+function show(next) {
+  state = next; hero.classList.toggle('on', next === 'on'); hero.classList.toggle('up', next === 'up');
+  idle.inert = next !== 'idle'; going.inert = next === 'idle';
+}
+show('idle');
 
 function face(name) {
   pip.src = `img/pip-${name}.webp`;
@@ -66,35 +74,32 @@ function draw() {
   const s = remaining();
   if (s <= 0) return finish();
   $('.left').textContent = clock(Math.ceil(s));
-  timer.style.setProperty('--part', s / total);
-  document.title = `${clock(Math.ceil(s))} · Simple Timer`;
+  hero.style.setProperty('--part', s / total);
+  if (!document.hidden) document.title = `${clock(Math.ceil(s))} · Simple Timer`;
 }
 function start(seconds, aim = '') {
   total = seconds; end = Date.now() + seconds * 1000; held = 0;
   aim = aim.trim();
-  $('.aim').textContent = aim && aim[0].toUpperCase() + aim.slice(1); $('.aim').hidden = !aim;
+  $('.aim').textContent = aim && aim[0].toUpperCase() + aim.slice(1);
   $('#pause').textContent = 'Pause'; $('#pause').hidden = false; $('#end').textContent = 'End';
-  typing.hidden = true; going.hidden = false; timer.className = 'timer on';
-  hint.textContent = 'In the app, this floats in the corner of your screen.';
-  face('work'); clearInterval(tick); tick = setInterval(draw, 250); draw(); $('#pause').focus({ preventScroll: true });
+  hint.textContent = 'In the app, this floats on your screen.';
+  show('on'); face('work'); clearInterval(tick); tick = setInterval(draw, 250); draw(); $('#pause').focus({ preventScroll: true });
 }
 function finish() {
-  clearInterval(tick); timer.className = 'timer up';
+  clearInterval(tick); show('up');
   $('.left').textContent = document.title = 'Time’s up';
   $('#pause').hidden = true; $('#end').textContent = 'Done'; hint.textContent = 'Nice work.'; face('happy');
 }
 function reset() {
-  clearInterval(tick); held = 0; timer.className = 'timer'; typing.hidden = false; going.hidden = true;
+  clearInterval(tick); held = 0; show('idle');
   field.value = ''; document.title = title; hint.textContent = 'Go on, it works.'; face('hello'); field.focus({ preventScroll: true });
 }
 
-timer.addEventListener('submit', e => {
+$('#timer').addEventListener('submit', e => {
   e.preventDefault();
-  if (typing.hidden) return;
   const got = read(field.value || field.placeholder);
-  if (got) start(got.seconds, got.aim); else { hint.textContent = 'Try 25, 1h 30m or until 3pm.'; face('wow'); }
+  if (got) start(got.seconds, got.aim); else { hint.textContent = 'Try 25, 1h 30m or until 3pm.'; face('wow'); field.focus(); }
 });
-document.querySelectorAll('[data-min]').forEach(b => b.addEventListener('click', () => start(b.dataset.min * 60)));
 $('#pause').addEventListener('click', () => {
   if (held) { end = Date.now() + held * 1000; held = 0; tick = setInterval(draw, 250); }
   else { held = remaining(); clearInterval(tick); }
@@ -102,33 +107,36 @@ $('#pause').addEventListener('click', () => {
 });
 $('#end').addEventListener('click', reset);
 
-// Pip leans toward the pointer a little, comes up when you are near, and hops when you tap.
-if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) addEventListener('pointermove', e => {
-  if (scrollY > innerHeight) return;
-  const box = $('.stage').getBoundingClientRect(), dx = (e.clientX - box.left - box.width / 2) / innerWidth;
-  pip.style.setProperty('--x', `${Math.max(-1, Math.min(1, dx * 2)) * 7}px`);
-  pip.style.setProperty('--y', e.target === pip ? '-9px' : '0px');
-}, { passive: true });
-pip.addEventListener('click', () => { face('happy'); setTimeout(() => { if (/happy/.test(pip.src) && !timer.matches('.up')) face(typing.hidden ? 'work' : 'hello'); }, 1400); });
-
-const ideas = ['25 outline the essay', '45 case practice', 'until 3pm invoices', '1h problem set', '30 follow-up emails'];
-let idea = 0;
-setInterval(() => { if (!field.value && !typing.hidden && !document.hidden) field.placeholder = ideas[idea = (idea + 1) % ideas.length]; }, 3200);
-
-$('#ask').addEventListener('click', e => {
-  const say = e.target.dataset.say;
-  if (say) $('.answer').textContent = say === 'yes' ? 'Fair enough. Carry on.' : 'Hey. Back we go.';
+// Pip notices when you wander off to another tab.
+document.addEventListener('visibilitychange', () => {
+  if (state !== 'on' || held) return;
+  if (document.hidden) { document.title = 'Hey. Back we go.'; return; }
+  draw();
+  if (state === 'on') { hint.textContent = 'There you are.'; face('wow'); setTimeout(() => state === 'on' && face('work'), 1600); }
 });
 
-// The town keeps your hours and your seasons, like the one in the app.
-const now = new Date(), hour = now.getHours();
-const season = ['winter', 'spring', 'summer', 'fall'][Math.floor((now.getMonth() + 1) % 12 / 3)];
-$('#town').src = `img/town-${season}-${hour < 6 || hour >= 20 ? 'night' : 'day'}.webp`;
+// Pip leans toward the pointer a little, and hops when you tap.
+if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) addEventListener('pointermove', e => {
+  if (scrollY > innerHeight) return;
+  const lean = (at, size) => Math.max(-1, Math.min(1, (at / size - .5) * 2));
+  pip.style.setProperty('--x', `${lean(e.clientX, innerWidth) * 12}px`);
+  pip.style.setProperty('--y', `${lean(e.clientY, innerHeight) * 7}px`);
+}, { passive: true });
+pip.addEventListener('click', () => { face('happy'); setTimeout(() => face({ idle: 'hello', on: 'work', up: 'happy' }[state]), 1400); });
 
-// Sections come in softly, once. Anything already on screen is simply there.
-const seen = new IntersectionObserver(all => all.forEach(e => {
-  if (e.isIntersecting) { e.target.classList.add('here'); seen.unobserve(e.target); }
-}), { rootMargin: '0px 0px -8% 0px' });
-document.querySelectorAll('section + section').forEach(s => {
-  if (s.getBoundingClientRect().top > innerHeight) { s.classList.add('soft'); seen.observe(s); }
+const ideas = ['1 look around', '25 outline the essay', '45 case practice', 'until 3pm invoices', '1h problem set', '30 follow-up emails'];
+let idea = 0;
+setInterval(() => { if (!field.value && state === 'idle' && !document.hidden) field.placeholder = ideas[idea = (idea + 1) % ideas.length]; }, 3200);
+
+// The town starts at your hour and your season, like the one in the app. Each press moves on half a season.
+const now = new Date(), hour = now.getHours(), town = $('#town');
+let step = Math.floor((now.getMonth() + 1) % 12 / 3) * 2 + (hour < 6 || hour >= 20 ? 1 : 0);
+const view = n => `img/town-${['winter', 'spring', 'summer', 'fall'][Math.floor(n / 2) % 4]}-${n % 2 ? 'night' : 'day'}.webp`;
+town.src = view(step);
+$('#season').addEventListener('click', async () => {
+  const mine = ++step, next = new Image();
+  next.src = view(mine);
+  try { await next.decode(); } catch { return; }
+  if (mine === step) town.src = next.src;
+  new Image().src = view(mine + 1);
 });

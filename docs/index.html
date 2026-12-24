@@ -17,92 +17,61 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <a class="name" href="#top"><img src="img/favicon.png" alt="" width="26" height="26">Simple Timer</a>
-  <a class="quiet" href="https://github.com/sbodine-lab/simple-timer">GitHub</a>
-</header>
-
-<main id="top">
-  <section class="hero">
-    <h1>Type a time.<br>Get to work.</h1>
-    <p class="lead">A small timer for your Mac, and Pip, who helps you finish.</p>
+<main>
+  <section class="hero" id="top">
+    <span class="tide" aria-hidden="true"></span>
+    <header>
+      <a class="name" href="#top"><img src="img/favicon.png" alt="" width="28" height="28">Simple Timer</a>
+      <a class="quiet" href="https://github.com/sbodine-lab/simple-timer">GitHub</a>
+    </header>
 
     <div class="stage">
       <img id="pip" src="img/pip-hello.webp" alt="Pip, a round coral clock with two white eyes" width="444" height="444">
-      <form id="timer" class="timer" autocomplete="off">
-        <span class="fill" aria-hidden="true"></span>
-        <div class="typing">
-          <label class="hidden" for="time">A time, and what you want to finish</label>
-          <input id="time" type="text" maxlength="60" placeholder="25 outline the essay" enterkeyhint="go" spellcheck="false">
-          <div class="chips">
-            <button type="button" data-min="10">10</button><button type="button" data-min="25">25</button><button type="button" data-min="45">45</button><button type="button" data-min="60">60</button>
-          </div>
+      <div class="swap">
+        <div class="idle">
+          <h1>Type a time.<br>Get to work.</h1>
+          <form id="timer" autocomplete="off">
+            <label class="hidden" for="time">A time, and what you want to finish</label>
+            <input id="time" type="text" maxlength="60" placeholder="1 look around" enterkeyhint="go" spellcheck="false">
+            <button type="submit">Go</button>
+          </form>
         </div>
-        <div class="going" hidden>
+        <div class="going">
           <p class="aim"></p>
           <p class="left" role="timer"></p>
-          <div class="chips"><button type="button" id="pause">Pause</button><button type="button" id="end">End</button></div>
+          <div class="keys"><button type="button" id="pause">Pause</button><button type="button" id="end">End</button></div>
         </div>
-      </form>
+      </div>
       <p id="hint" class="hint" aria-live="polite">Go on, it works.</p>
     </div>
 
-    <div class="actions">
+    <div class="get">
       <a class="button" href="https://github.com/sbodine-lab/simple-timer/releases/latest/download/Simple-Timer.zip">Download for Mac</a>
-      <a class="quiet" href="#install">How to install</a>
-    </div>
-    <p class="free">Free and open source</p>
-  </section>
-
-  <section class="drift">
-    <div>
-      <h2>Pip notices</h2>
-      <p>Open YouTube halfway through and Pip asks if it’s for this. Say no, and Pip carries you back to your work.</p>
-    </div>
-    <div class="ask" id="ask">
-      <div class="question">
-        <img src="img/pip.webp" alt="" width="640" height="640">
-        <strong>YouTube for this?</strong>
-        <div><button type="button" data-say="yes">Yes</button><button type="button" data-say="no">No</button></div>
-      </div>
-      <p class="answer" aria-live="polite"></p>
+      <p>Free and open source. <a href="#install">How to install</a></p>
     </div>
   </section>
 
   <section class="town">
     <h2>Every session builds your town</h2>
-    <p>The longer you stay with it, the bigger the building. It even keeps your hours and your seasons.</p>
-    <img id="town" src="img/town-summer-day.webp" alt="An island town of red roofs, offices, ferris wheels and trees, built one work session at a time" width="1610" height="1204" loading="lazy">
-  </section>
-
-  <section class="dates">
-    <h2>Pip keeps count</h2>
-    <ul>
-      <li><span>Midterm</span><b>3 days</b></li>
-      <li><span>Superday</span><b>9 days</b></li>
-      <li><span>Client pitch</span><b>12 days</b></li>
-      <li><span>Opening day</span><b>30 days</b></li>
-    </ul>
+    <button type="button" id="season" aria-label="Show the town at another time of year"><img id="town" src="img/town-summer-day.webp" alt="An island town of red roofs, offices, ferris wheels and trees" width="1610" height="1204" loading="lazy"></button>
+    <p class="hint">Press it. The year goes by.</p>
   </section>
 
   <section class="install" id="install">
-    <h2>Install</h2>
+    <h2>Three steps to install</h2>
     <ol>
-      <li><b>Download it</b><span>Open the zip and drag Simple Timer into Applications.</span></li>
-      <li><b>Open it once</b><span>Your Mac will say it can’t check the app. Click Done.</span></li>
-      <li><b>Allow it</b><span>In System Settings, open Privacy &amp; Security, scroll down and click Open Anyway.</span></li>
+      <li>Open the zip and drag Simple Timer into Applications.</li>
+      <li>Open it once. Your Mac will say it can’t check the app. Click Done.</li>
+      <li>In System Settings, open Privacy &amp; Security, scroll down and click Open Anyway.</li>
     </ol>
-    <p>The warning is there because Simple Timer isn’t registered with Apple. That costs money every year, and this is free. You can read all of the code, or <a href="https://github.com/sbodine-lab/simple-timer#build-it-yourself">build it yourself</a> and skip the warning.</p>
-    <a class="button" href="https://github.com/sbodine-lab/simple-timer/releases/latest/download/Simple-Timer.zip">Download for Mac</a>
-    <p class="needs">macOS 14 or newer</p>
-  </section>
-
-  <section class="open">
-    <h2>It’s open source</h2>
-    <p>No account, no ads, no tracking. Nothing leaves your Mac. Take the code and make it yours.</p>
-    <a class="button dark" href="https://github.com/sbodine-lab/simple-timer">See it on GitHub</a>
+    <p>Your Mac asks because Simple Timer isn’t registered with Apple. That costs money every year, and this is free. You can <a href="https://github.com/sbodine-lab/simple-timer">read all of the code</a>. You need macOS 14 or newer.</p>
   </section>
 </main>
+
+<footer>
+  <img src="img/pip-happy.webp" alt="" width="444" height="444" loading="lazy">
+  <p>No account, no ads, no tracking.<br>Nothing leaves your Mac.</p>
+</footer>
 <script src="page.js"></script>
 </body>
 </html>
