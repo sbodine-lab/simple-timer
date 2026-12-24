@@ -82,17 +82,17 @@ function start(seconds, aim = '') {
   aim = aim.trim();
   $('.aim').textContent = aim && aim[0].toUpperCase() + aim.slice(1);
   $('#pause').textContent = 'Pause'; $('#pause').hidden = false; $('#end').textContent = 'End';
-  hint.textContent = 'In the app, this floats on your screen.';
+  hint.textContent = '';
   show('on'); face('work'); clearInterval(tick); tick = setInterval(draw, 250); draw(); $('#pause').focus({ preventScroll: true });
 }
 function finish() {
   clearInterval(tick); show('up');
   $('.left').textContent = document.title = 'Time’s up';
-  $('#pause').hidden = true; $('#end').textContent = 'Done'; hint.textContent = 'Nice work.'; face('happy');
+  $('#pause').hidden = true; $('#end').textContent = 'Done'; hint.textContent = ''; face('happy');
 }
 function reset() {
   clearInterval(tick); held = 0; show('idle');
-  field.value = ''; document.title = title; hint.textContent = 'Go on, it works.'; face('hello'); field.focus({ preventScroll: true });
+  field.value = ''; document.title = title; hint.textContent = 'Try it. Type a time, then a task.'; face('hello'); field.focus({ preventScroll: true });
 }
 
 $('#timer').addEventListener('submit', e => {
@@ -112,7 +112,7 @@ document.addEventListener('visibilitychange', () => {
   if (state !== 'on' || held) return;
   if (document.hidden) { document.title = 'Hey. Back we go.'; return; }
   draw();
-  if (state === 'on') { hint.textContent = 'There you are.'; face('wow'); setTimeout(() => state === 'on' && face('work'), 1600); }
+  if (state === 'on') { face('wow'); setTimeout(() => state === 'on' && face('work'), 1600); }
 });
 
 // Pip leans toward the pointer a little, and hops when you tap.
@@ -124,7 +124,7 @@ if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').mat
 }, { passive: true });
 pip.addEventListener('click', () => { face('happy'); setTimeout(() => face({ idle: 'hello', on: 'work', up: 'happy' }[state]), 1400); });
 
-const ideas = ['1 look around', '25 outline the essay', '45 case practice', 'until 3pm invoices', '1h problem set', '30 follow-up emails'];
+const ideas = ['1 min stretch', '25 outline the essay', '45 practice piano', 'until 3pm invoices', '1h problem set', '30 follow-up emails'];
 let idea = 0;
 setInterval(() => { if (!field.value && state === 'idle' && !document.hidden) field.placeholder = ideas[idea = (idea + 1) % ideas.length]; }, 3200);
 
@@ -139,4 +139,22 @@ $('#season').addEventListener('click', async () => {
   try { await next.decode(); } catch { return; }
   if (mine === step) town.src = next.src;
   new Image().src = view(mine + 1);
+});
+
+// The small Mac: the pointer wanders off to YouTube, the timer asks, and Pip carries it back to the essay.
+const desk = $('.desk'), stray = $('#stray'), float = $('.float'), later = s => new Promise(r => setTimeout(r, s * 1000));
+new Image().src = 'img/timer-asks.webp';
+function put(what, x, y, go) { desk.style.setProperty(`--${what}x`, x); desk.style.setProperty(`--${what}y`, y); if (go) desk.style.setProperty('--go', `${go}s`); }
+stray.addEventListener('click', async () => {
+  stray.disabled = true;
+  put('p', 66, 34, .6); await later(.35);
+  desk.classList.add('away'); await later(.9);
+  float.src = 'img/timer-asks.webp'; await later(1.5);
+  float.src = 'img/timer-classic.webp'; desk.classList.add('out'); put('c', 66, 35, .55); await later(.7);
+  desk.classList.add('back');
+  put('p', 31, 26, 1.1); put('c', 31, 27); await later(1.2);
+  desk.classList.add('says'); await later(2.8);
+  desk.classList.remove('says'); put('c', 77, 56, .6); await later(.45);
+  float.src = 'img/timer-aim.webp'; desk.classList.remove('out', 'away', 'back'); await later(.3);
+  stray.disabled = false;
 });

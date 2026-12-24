@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simple Timer for Mac</title>
-<meta name="description" content="Type a time and get to work. A small, free timer for your Mac, with a friend called Pip who helps you finish.">
+<meta name="description" content="A free, open source Mac timer that floats over your windows. It can block sites you pick and bring you back to work when you drift off.">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Simple Timer for Mac">
-<meta property="og:description" content="Type a time. Get to work. Free and open source.">
+<meta property="og:description" content="A free Mac timer that floats over your windows and can bring you back when you drift off.">
 <meta property="og:url" content="https://sbodine-lab.github.io/simple-timer/">
 <meta property="og:image" content="https://sbodine-lab.github.io/simple-timer/img/share.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -30,9 +30,10 @@
       <div class="swap">
         <div class="idle">
           <h1>Type a time.<br>Get to work.</h1>
+          <p class="lead">A timer that floats over your windows. Pip sits on top and can bring you back to work.</p>
           <form id="timer" autocomplete="off">
-            <label class="hidden" for="time">A time, and what you want to finish</label>
-            <input id="time" type="text" maxlength="60" placeholder="1 look around" enterkeyhint="go" spellcheck="false">
+            <label class="hidden" for="time">A time and what you want to finish</label>
+            <input id="time" type="text" maxlength="60" placeholder="1 min stretch" enterkeyhint="go" spellcheck="false">
             <button type="submit">Go</button>
           </form>
         </div>
@@ -42,7 +43,7 @@
           <div class="keys"><button type="button" id="pause">Pause</button><button type="button" id="end">End</button></div>
         </div>
       </div>
-      <p id="hint" class="hint" aria-live="polite">Go on, it works.</p>
+      <p id="hint" class="hint" aria-live="polite">Try it. Type a time, then a task.</p>
     </div>
 
     <div class="get">
@@ -51,10 +52,59 @@
     </div>
   </section>
 
+  <section class="pair">
+    <div>
+      <h2>Pip brings you back to work</h2>
+      <p>Open YouTube during a timer and Pip asks “YouTube for this?” If you say no or just keep watching, Pip carries your mouse pointer back to your work. This is off until you turn it on.</p>
+      <button type="button" class="key" id="stray">Show me</button>
+    </div>
+    <div class="desk" aria-hidden="true">
+      <div class="window essay"><b>Essay</b><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="window tube"><b>YouTube</b><span></span><i></i><i></i></div>
+      <img class="float" src="img/timer-aim.webp" alt="" width="920" height="384">
+      <div class="carrier"><img src="img/pip-wow.webp" alt="" width="444" height="444"><p><b>Hey. Back we go.</b>“Essay” isn’t done yet.</p></div>
+      <svg class="arrow" viewBox="0 0 20 28"><path d="M2 2v20l5-4.6 3.4 7.8 3.6-1.6-3.4-7.6H18z" fill="#111" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </div>
+  </section>
+
+  <section class="pair flip">
+    <div>
+      <h2>Block the sites you waste time on</h2>
+      <p>List the sites you want to stay off. Open one and you get your own reminder instead, in every window and profile. Block them whenever Simple Timer is open or only during timers.</p>
+    </div>
+    <div class="blocked">
+      <img src="img/pip-wait.webp" alt="" width="444" height="444" loading="lazy">
+      <h3>Not Instagram</h3>
+      <label class="hidden" for="words">Your reminder</label>
+      <textarea id="words" rows="3" maxlength="140" spellcheck="false">You’ll look for five minutes and lose the whole night. Don’t.</textarea>
+    </div>
+  </section>
+
   <section class="town">
-    <h2>Every session builds your town</h2>
-    <button type="button" id="season" aria-label="Show the town at another time of year"><img id="town" src="img/town-summer-day.webp" alt="An island town of red roofs, offices, ferris wheels and trees" width="1610" height="1204" loading="lazy"></button>
-    <p class="hint">Press it. The year goes by.</p>
+    <h2>Your sessions build a town</h2>
+    <p>Work for 10 minutes or more and a building goes up. Longer sessions build bigger ones. What you work on decides the kind.</p>
+    <button type="button" id="season" aria-label="Show the town at another time of year"><img id="town" src="img/town-summer-day.webp" alt="An island town with red roofs, offices, Ferris wheels and trees" width="1610" height="1204" loading="lazy"></button>
+    <p class="hint">Click the town to see night and other seasons.</p>
+  </section>
+
+  <section class="looks">
+    <h2>Pick how your timer looks</h2>
+    <p>Paper, Ink, Glass and Christmas are in the app too.</p>
+    <ul>
+      <li><img src="img/timer-classic.webp" alt="" width="920" height="384" loading="lazy">Classic</li>
+      <li><img src="img/timer-clay.webp" alt="" width="920" height="384" loading="lazy">Clay</li>
+      <li><img src="img/timer-tide.webp" alt="" width="920" height="384" loading="lazy">Tide</li>
+      <li><img src="img/timer-sky.webp" alt="" width="920" height="384" loading="lazy">Sky</li>
+    </ul>
+  </section>
+
+  <section class="ask">
+    <h2>Questions</h2>
+    <details><summary>Does Pip really move my mouse?</summary><p>Only if you turn it on. Pip moves the pointer and brings your work to the front but can’t click, type or close anything. Move the mouse or press a key and Pip lets go.</p></details>
+    <details><summary>What does the app see?</summary><p>If you turn on Pip bringing you back or block sites, Simple Timer reads the web addresses of your browser tabs, never what’s on the pages. During a timer Pip also checks which app is in front. If you let Pip look for deadlines, Pip reads your calendar. All of it stays on your Mac.</p></details>
+    <details><summary>Which browsers does it work with?</summary><p>Chrome, Safari, Edge, Brave, Arc, Vivaldi and Dia. In Firefox the timer works but Pip can’t see or block websites.</p></details>
+    <details><summary>Is it really free?</summary><p>Yes. It’s open source under the MIT license. You don’t need an account and there are no ads or tracking.</p></details>
+    <details><summary>Why does my Mac warn me about it?</summary><p>Simple Timer isn’t registered with Apple because that costs money every year.</p></details>
   </section>
 
   <section class="install" id="install">
@@ -64,13 +114,15 @@
       <li>Open it once. Your Mac will say it can’t check the app. Click Done.</li>
       <li>In System Settings, open Privacy &amp; Security, scroll down and click Open Anyway.</li>
     </ol>
-    <p>Your Mac asks because Simple Timer isn’t registered with Apple. That costs money every year, and this is free. You can <a href="https://github.com/sbodine-lab/simple-timer">read all of the code</a>. You need macOS 14 or newer.</p>
+    <p>You need macOS 14 or newer.</p>
   </section>
 </main>
 
 <footer>
   <img src="img/pip-happy.webp" alt="" width="444" height="444" loading="lazy">
-  <p>No account, no ads, no tracking.<br>Nothing leaves your Mac.</p>
+  <h2>Get Simple Timer</h2>
+  <a class="button" href="https://github.com/sbodine-lab/simple-timer/releases/latest/download/Simple-Timer.zip">Download for Mac</a>
+  <p><a href="https://github.com/sbodine-lab/simple-timer">See the code on GitHub</a></p>
 </footer>
 <script src="page.js"></script>
 </body>

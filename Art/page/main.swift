@@ -29,7 +29,7 @@ func pagePictures(_ folder: String) {
     app.setActivationPolicy(.accessory)
     let d = AppDelegate()
     d.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
-    d.panel.orderOut(nil); d.sounds.volume = 0; d.focus.looks = false; d.welcomed = true; d.metPip = true
+    d.panel.orderOut(nil); d.sounds.volume = 0; d.focus.looks = false; d.blocker.looks = false; d.welcomed = true; d.metPip = true
     func at(_ h: Int, _ m: Int = 0) -> Date { Calendar.current.date(from: DateComponents(year: 2027, month: 6, day: 10, hour: h, minute: m))! }
     let g = d.game, noon = at(14)
     Weather.clock = { noon }; g.holidays = .off; d.decorate()
@@ -37,15 +37,15 @@ func pagePictures(_ folder: String) {
         w.level = .init(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1); w.orderFrontRegardless(); wait(0.3); snap(w, "\(folder)/\(name).png")
     }
     Stage.moves = false
-    g.addLabel("Work")
+    for l in ["School", "Work", "Business", "Projects"] where !g.labels.contains(where: { $0.name == l }) { g.addLabel(l) }
     let spans = [1500.0, 3000, 5400, 1500, 2700, 7200, 1500, 3600, 1500, 5400, 3000]
     var k = 0
     for ago in stride(from: 9, through: 1, by: -1) {
         g.now = { noon.addingTimeInterval(Double(-ago) * 86400) }; g.size = .medium
-        for _ in 0..<4 { g.label = g.labels[(k * 3 + k / 4) % 4]; _ = g.finish(worked: spans[k % spans.count], done: k % 3 == 0); k += 1 }
+        for _ in 0..<4 { g.label = g.labels[(k * 3 + k / 4) % g.labels.count]; _ = g.finish(worked: spans[k % spans.count], done: k % 3 == 0); k += 1 }
     }
     g.now = { noon }; g.size = .medium
-    for (i, m) in [25, 50, 90].enumerated() { g.label = g.labels[[1, 0, 3][i]]; _ = g.finish(worked: Double(m) * 60) }
+    for (i, m) in [25, 50, 90].enumerated() { g.label = g.labels[i % g.labels.count]; _ = g.finish(worked: Double(m) * 60) }
     g.newGift = nil; g.label = g.labels[1]
     // One for each season, by day and by night. The page shows the one that is outside your window.
     for (month, season) in [(1, "winter"), (4, "spring"), (7, "summer"), (10, "fall")] {
@@ -55,6 +55,20 @@ func pagePictures(_ folder: String) {
             d.today.window?.close(); d.today.show(takeFocus: false); d.today.open(.town); shoot(d.today.window!, "town-\(season)-\(light)"); d.today.open(.today)
         }
     }
+    // The timer by itself, in the looks the page shows.
+    func timer(_ name: String, _ theme: Theme, _ prepare: (TimerView) -> Void = { _ in }) {
+        let m = TimerModel(defaults: UserDefaults()), size = NSSize(width: 230, height: 96)
+        let p = NSPanel(contentRect: NSRect(x: 40, y: 120, width: size.width, height: size.height), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        p.appearance = NSAppearance(named: .darkAqua); p.isOpaque = false; p.backgroundColor = .clear; p.ignoresMouseEvents = true
+        let v = TimerView(model: m, theme: theme, frame: NSRect(origin: .zero, size: size))
+        m.onChange = { v.refresh() }
+        p.contentView = v
+        m.start(1500); m.add(-385); prepare(v); v.refresh()
+        shoot(p, "timer-" + name); m.reset(); p.orderOut(nil)
+    }
+    for (name, look) in [("classic", Theme.original), ("clay", .clay), ("tide", .tide), ("sky", .sky)] { timer(name, look) }
+    timer("aim", .original) { $0.wearing = []; $0.aim = "Essay" }
+    timer("asks", .original) { $0.wearing = []; $0.question = "YouTube" }
     Weather.clock = { noon }
     shoot(d.today.window!, "today")
     d.today.window!.close()
