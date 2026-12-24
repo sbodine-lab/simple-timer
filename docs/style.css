@@ -145,7 +145,7 @@ footer p { margin-top: 24px; font-size: 17px; }
 footer img { width: 92px; margin: 0 auto 14px; }
 
 /* A short window still shows the whole first screen. */
-@media (max-height: 720px) and (min-width: 761px) {
+@media (max-height: 810px) and (min-width: 761px) {
   .hero { gap: 12px; padding-bottom: 20px; }
   header { padding-top: 14px; }
   #pip { width: 100px; }
