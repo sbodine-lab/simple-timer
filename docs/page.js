@@ -82,6 +82,15 @@ $('#pause').addEventListener('click', () => {
 });
 $('#end').addEventListener('click', reset);
 
+// Pip leans toward the pointer a little, comes up when you are near, and hops when you tap.
+if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) addEventListener('pointermove', e => {
+  if (scrollY > innerHeight) return;
+  const box = $('.stage').getBoundingClientRect(), dx = (e.clientX - box.left - box.width / 2) / innerWidth;
+  pip.style.setProperty('--x', `${Math.max(-1, Math.min(1, dx * 2)) * 7}px`);
+  pip.style.setProperty('--y', e.target === pip ? '-9px' : '0px');
+}, { passive: true });
+pip.addEventListener('click', () => { face('happy'); setTimeout(() => { if (/happy/.test(pip.src) && !timer.matches('.up')) face(typing.hidden ? 'work' : 'hello'); }, 1400); });
+
 const ideas = ['25 outline the essay', '45 case practice', 'until 3pm invoices', '1h problem set', '30 follow-up emails'];
 let idea = 0;
 setInterval(() => { if (!field.value && !typing.hidden && !document.hidden) field.placeholder = ideas[idea = (idea + 1) % ideas.length]; }, 3200);

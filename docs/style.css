@@ -1,9 +1,10 @@
 :root {
-  --ink: #1f1b1d; --soft: #6d6669; --line: #ece8e9; --coral: #fa4761; --button: #d92f4b;
+  --ink: #1f1b1d; --soft: #6d6669; --line: #ece8e9; --coral: #fa4761; --coral-top: #ff5c70; --coral-low: #f23d59; --coral-foot: #d42647; --deep: #c71f3d;
   --green: #71bd2a; --moss: #46751a; --night: #2c2c2c;
   /* Light from above, like the pictures of Pip. */
   --lift: 0 2px 4px rgb(31 27 29 / .06), 0 12px 24px -8px rgb(31 27 29 / .18), 0 36px 60px -24px rgb(31 27 29 / .28);
-  --rim: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 0 0 1px rgb(255 255 255 / .09);
+  --rim: inset 0 1px 0 rgb(255 255 255 / .42), inset 0 0 0 1px rgb(255 255 255 / .1);
+  --spring: cubic-bezier(.3, 1.6, .5, 1);
   color-scheme: light;
 }
 * { box-sizing: border-box; margin: 0; }
@@ -37,7 +38,7 @@ h2 + p { margin-top: 16px; color: var(--soft); max-width: 34ch; text-wrap: balan
 
 /* The timer, drawn like the one in the app. Pip looks over the top of it. */
 .stage { margin: 26px auto 0; width: min(440px, 100%); }
-#pip { width: 148px; margin: 0 auto -34px; }
+#pip { width: 148px; margin: 0 auto -34px; cursor: pointer; translate: var(--x, 0) var(--y, 0); -webkit-user-drag: none; }
 .timer {
   position: relative; height: 184px; border-radius: 46px; overflow: hidden; background: var(--night); color: #fff;
   display: grid; place-items: center; box-shadow: var(--lift);
@@ -46,9 +47,14 @@ h2 + p { margin-top: 16px; color: var(--soft); max-width: 34ch; text-wrap: balan
 .timer::after, .question::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: var(--rim); }
 .timer.on { background: var(--moss); }
 .timer.up { background: #d8536a; }
-.fill { position: absolute; inset: 0; background: var(--green); transform-origin: left; transform: scaleX(0); }
-.on .fill { transform: scaleX(var(--part, 1)); }
-.typing, .going { position: relative; width: 100%; padding: 0 22px; text-align: center; }
+/* The time left is a block lying in a tray, and all of it is lit from above. */
+.fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--green); }
+.on .fill { width: calc(var(--part, 1) * 100%); box-shadow: inset -1px 0 0 rgb(255 255 255 / .34), 0 0 14px rgb(0 0 0 / .45); }
+.timer::before, .question::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+  background: linear-gradient(rgb(255 255 255 / .15), transparent 45%, rgb(0 0 0 / .13));
+}
+.typing, .going { position: relative; z-index: 2; width: 100%; padding: 0 22px; text-align: center; }
 .typing input {
   width: 100%; background: none; border: 0; outline: 0; text-align: center; font-weight: 700; letter-spacing: -.02em;
   font-size: clamp(25px, 7vw, 34px); padding: 6px 0;
@@ -56,7 +62,7 @@ h2 + p { margin-top: 16px; color: var(--soft); max-width: 34ch; text-wrap: balan
 .typing input::placeholder { color: #a5a5a5; opacity: 1; }
 .timer:has(input:focus-visible) { outline: 3px solid var(--coral); outline-offset: 3px; }
 .chips { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
-.chips button { background: rgb(255 255 255 / .17); color: #fff; font-weight: 650; font-size: 17px; border-radius: 99px; padding: 7px 17px; min-width: 58px; }
+.chips button { background: rgb(255 255 255 / .17); color: #fff; font-weight: 650; font-size: 17px; border-radius: 99px; padding: 7px 17px; min-width: 58px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .28); }
 .chips button:hover { background: rgb(255 255 255 / .3); }
 .on .chips button, .up .chips button { background: rgb(0 0 0 / .32); }
 .on .chips button:hover, .up .chips button:hover { background: rgb(0 0 0 / .45); }
@@ -67,23 +73,30 @@ h2 + p { margin-top: 16px; color: var(--soft); max-width: 34ch; text-wrap: balan
 .hint { margin-top: 14px; font-size: 16px; color: var(--soft); min-height: 24px; }
 
 .actions { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 8px 26px; justify-content: center; align-items: center; }
-.button { display: inline-block; background: var(--button); color: #fff; font-weight: 650; text-decoration: none; border-radius: 99px; padding: 15px 30px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 8px 18px -8px rgb(150 20 45 / .5); }
-.button:hover { background: #bf2440; }
-.button.dark { background: var(--ink); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 8px 18px -8px rgb(31 27 29 / .5); }
-.button.dark:hover { background: #000; }
+.button {
+  display: inline-block; color: #fff; font-weight: 700; text-decoration: none; border-radius: 99px; padding: 15px 30px;
+  --top: var(--coral-top); --mid: var(--coral); --low: var(--coral-low); --foot: var(--coral-foot); --cast: 179 20 56;
+  background: linear-gradient(var(--top), var(--mid) 50%, var(--low));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .42), 0 3px 0 var(--foot), 0 9px 18px rgb(var(--cast) / .3);
+}
+.button:hover { filter: brightness(1.03); }
+.button:active { transform: translateY(2.5px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .42), 0 .5px 0 var(--foot), 0 2px 6px rgb(var(--cast) / .22); }
+.button.dark { --top: #474044; --mid: #373135; --low: #2e292c; --foot: #171315; --cast: 26 20 36; }
 .free, .needs { margin-top: 16px; font-size: 16px; color: var(--soft); }
 
-.drift { width: calc(100% - 48px); padding: clamp(40px, 7vw, 84px) clamp(22px, 6vw, 72px); border-radius: clamp(34px, 5vw, 52px); background: #f7f5f5; display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+.drift { width: calc(100% - 48px); padding: clamp(40px, 7vw, 84px) clamp(22px, 6vw, 72px); border-radius: clamp(34px, 5vw, 52px); background: #f6f3f4; box-shadow: inset 0 2px 7px rgb(26 20 36 / .1), inset 0 -1px 0 #fff; display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
 .question {
   position: relative; box-shadow: var(--lift);
-  background: linear-gradient(90deg, var(--green) 74%, var(--moss) 74%); color: #fff; border-radius: 46px; min-height: 184px; padding: 26px 24px;
+  background: linear-gradient(90deg, var(--green) calc(74% - 1px), #a5d576 calc(74% - 1px) 74%, #2c4b10 74%, var(--moss) calc(74% + 12px)); color: #fff; border-radius: 46px; min-height: 184px; padding: 26px 24px;
   display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; align-items: center; gap: 16px 12px;
 }
-.question img { width: 62px; }
+.question > * { position: relative; z-index: 2; }
+.question img { width: 62px; filter: drop-shadow(0 4px 5px rgb(0 0 0 / .28)); }
 .question strong { font-size: clamp(21px, 2.7vw, 29px); letter-spacing: -.02em; text-shadow: 0 1px 4px rgb(0 0 0 / .35); }
 .question div { grid-column: 1 / -1; display: flex; gap: 10px; justify-content: center; }
-.question button { border-radius: 99px; padding: 8px 24px; font-weight: 700; background: rgb(0 0 0 / .32); color: #fff; }
-.question button:first-child { background: #fff; color: #8d1526; }
+.question button { border-radius: 99px; padding: 8px 24px; font-weight: 700; background: rgb(0 0 0 / .32); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .22); }
+.question button:first-child { background: #fff; color: #8d1526; box-shadow: 0 2px 0 #cfc8ca, 0 5px 9px rgb(0 0 0 / .22); }
+.question button:first-child:active { box-shadow: 0 .5px 0 #cfc8ca, 0 1px 3px rgb(0 0 0 / .2); }
 .answer { text-align: center; margin-top: 18px; min-height: 28px; color: var(--soft); }
 
 .town { text-align: center; }
@@ -95,12 +108,12 @@ h2 + p { margin-top: 16px; color: var(--soft); max-width: 34ch; text-wrap: balan
 .dates ul { list-style: none; padding: 0; margin-top: 34px; }
 .dates li { display: flex; justify-content: space-between; gap: 20px; padding: 20px 0; border-top: 1px solid var(--line); font-size: clamp(22px, 3.4vw, 32px); letter-spacing: -.02em; }
 .dates li:first-child { border: 0; }
-.dates b { color: var(--button); font-weight: 700; white-space: nowrap; }
+.dates b { color: var(--deep); font-weight: 700; white-space: nowrap; }
 
 .install { scroll-margin-top: 40px; text-align: center; }
 .install ol { list-style: none; padding: 0; margin: 44px 0 36px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; text-align: left; counter-reset: n; }
 .install li { counter-increment: n; }
-.install li::before { content: counter(n); display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--button); color: #fff; font-weight: 700; margin-bottom: 16px; }
+.install li::before { content: counter(n); display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: rgb(0 0 0 / .045); box-shadow: inset 0 2px 5px rgb(0 0 0 / .16), inset 0 -1px 0 rgb(255 255 255 / .85); color: var(--deep); font-weight: 700; margin-bottom: 16px; }
 .install li b { display: block; font-size: 22px; letter-spacing: -.015em; margin-bottom: 4px; }
 .install li span { color: var(--soft); }
 .install > p:not(.needs) { max-width: 60ch; margin: 0 auto 34px; color: var(--soft); text-wrap: pretty; }
@@ -115,8 +128,11 @@ h2 + p { margin-top: 16px; color: var(--soft); max-width: 34ch; text-wrap: balan
   .install ol { grid-template-columns: 1fr; gap: 30px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .button, .chips button, .question button { transition: transform .25s cubic-bezier(.2, .9, .3, 1.3), background .2s; }
-  .button:active, .chips button:active, .question button:active { transform: scale(.96); transition-duration: .06s; }
+  .button { transition: transform .35s var(--spring), box-shadow .35s; }
+  .chips button, .question button { transition: transform .35s var(--spring), box-shadow .35s, background .2s; }
+  .chips button:active, .question button:active { transform: translateY(1.5px) scale(.98); }
+  .button:active, .chips button:active, .question button:active { transition-duration: 0s; }
+  #pip { transition: translate .5s var(--spring); }
   #pip { animation: rise .8s .15s cubic-bezier(.2, .8, .2, 1) backwards; }
   #pip.hop { animation: hop .45s cubic-bezier(.3, .7, .4, 1); }
   .soft { opacity: 0; transform: translateY(18px); }
@@ -125,3 +141,7 @@ h2 + p { margin-top: 16px; color: var(--soft); max-width: 34ch; text-wrap: balan
   @keyframes hop { 40% { transform: translateY(-16px); } }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (prefers-contrast: more) {
+  :root { --coral-top: var(--deep); --coral: var(--deep); --coral-low: var(--deep); --soft: #453f42; }
+  .timer, .question { outline: 2px solid var(--ink); }
+}
