@@ -97,8 +97,8 @@ final class Game {
 
     // MARK: Pip
 
-    /// At Christmas there is a hat for everyone, from the first day.
-    var gifts: [Gift] { festive ? [.santa] + Gift.all : Gift.all }
+    /// Everything there is to wear: what the season brings, what was kept from earlier ones, and what sessions earn.
+    var gifts: [Gift] { let kept = store.stringArray(forKey: "pip.kept") ?? []; return Gift.extras.filter { $0 == holiday?.outfit || kept.contains($0.id) } + Gift.all }
     /// The most sessions there have ever been, so removing one never takes a gift back.
     var best: Int { max(sessions.count, defaults.integer(forKey: "game.best")) }
     var nextGift: Gift? { gifts.first { $0.at > best } }
@@ -108,27 +108,40 @@ final class Game {
 
     private(set) var wearing: [String] {
         get {
-            let on = (defaults.stringArray(forKey: "pip.wearing") ?? []).filter { id in Gift.all.contains { $0.id == id } }
-            // The Santa hat goes over whatever else is on Pip's head, without taking it away.
-            return santa ? on.filter { id in !Gift.all.contains { $0.id == id && $0.spot == .head } } + [Gift.santa.id] : on
+            let have = gifts, on = (defaults.stringArray(forKey: "pip.wearing") ?? []).filter { id in have.contains { $0.id == id } }
+            // The outfit of the season goes over what is on that spot, without taking it away.
+            guard let o = seasonal else { return on + tone.mark }
+            return on.filter { id in id != o.id && !have.contains { $0.id == id && $0.spot == o.spot } } + [o.id] + tone.mark
         }
-        set { defaults.set(newValue, forKey: "pip.wearing") }
+        set { defaults.set(newValue.filter { !$0.hasPrefix("tone-") }, forKey: "pip.wearing") }
     }
-    private var santa: Bool { festive && !defaults.bool(forKey: "pip.noSanta") }
-    func forgetSanta() { defaults.removeObject(forKey: "pip.noSanta") }
+    private var seasonal: Gift? { defaults.bool(forKey: "pip.noSanta") ? nil : holiday?.outfit }
+    /// A new season starts with its own outfit on and its own alarm.
+    func turnSeason() {
+        let now = holiday?.rawValue ?? ""
+        guard defaults.string(forKey: "holiday.now") ?? "" != now else { return }
+        defaults.set(now, forKey: "holiday.now")
+        defaults.removeObject(forKey: "pip.noSanta")
+    }
+    var tone: Pip.Tone {
+        get { Pip.Tone(rawValue: defaults.string(forKey: "pip.tone") ?? "") ?? .coral }
+        set { defaults.set(newValue.rawValue, forKey: "pip.tone") }
+    }
     /// One thing in each spot.
     func wear(_ g: Gift, _ on: Bool) {
         guard has(g) else { return }
-        if g == .santa { defaults.set(!on, forKey: "pip.noSanta"); return }
-        if g.spot == .head, on { defaults.set(true, forKey: "pip.noSanta") }
-        wearing = wearing.filter { id in id != g.id && !(on && gifts.contains { $0.id == id && $0.spot == g.spot }) } + (on ? [g.id] : [])
+        let o = holiday?.outfit
+        if g == o { defaults.set(!on, forKey: "pip.noSanta"); return }
+        if g.spot == o?.spot, on { defaults.set(true, forKey: "pip.noSanta") }
+        let saved = defaults.stringArray(forKey: "pip.wearing") ?? []
+        wearing = saved.filter { id in id != g.id && !(on && (Gift.extras + Gift.all).contains { $0.id == id && $0.spot == g.spot }) } + (on ? [g.id] : [])
     }
 
     // MARK: The town
 
     /// Everything ever built, in order, with a landmark for each day that met its goal.
     var town: [(icon: String, flag: Bool, session: Session?)] {
-        var all: [(String, Bool, Session?)] = [], today = "", count = 0
+        var all: [(String, Bool, Session?)] = starter.map { [($0, false, nil)] } ?? [], today = "", count = 0
         for s in sessions {
             let d = day(s.at)
             if d != today { today = d; count = 0 }
@@ -138,6 +151,12 @@ final class Game {
         }
         return all
     }
+    /// The home from the welcome. It is only ever given to a town with nothing in it, so nothing has to move.
+    private(set) var starter: String? {
+        get { defaults.string(forKey: "town.starter") }
+        set { defaults.set(newValue, forKey: "town.starter") }
+    }
+    func giveStarter() { if starter == nil, sessions.isEmpty { starter = "home" } }
     var townName: String {
         switch sessions.count { case ..<5: "Your camp"; case ..<15: "Your hamlet"; case ..<40: "Your village"; case ..<100: "Your town"; default: "Your city" }
     }
@@ -164,6 +183,12 @@ final class Game {
         saveSessions()
         if sessions.count > before { defaults.set(sessions.count, forKey: "game.best") }
         newGift = gifts.last { $0.at > before && $0.at <= best }
+        // One session during a holiday, and its outfit is Pip's for good.
+        let kept = defaults.stringArray(forKey: "pip.kept") ?? []
+        if let o = holiday?.outfit, !kept.contains(o.id) {
+            defaults.set(kept + [o.id], forKey: "pip.kept")
+            if newGift == nil { newGift = o; return s }
+        }
         if let g = newGift { wear(g, true) }
         return s
     }
@@ -207,6 +232,8 @@ final class Game {
         saveLabels()
         label = new
     }
+    /// Chosen in the welcome.
+    func setLabels(_ new: [Label]) { guard !new.isEmpty else { return }; labels = new; saveLabels(); label = new[0] }
     func removeLabel(_ l: Label) {
         guard labels.count > 1 else { return }
         labels.removeAll { $0 == l }
@@ -217,7 +244,7 @@ final class Game {
 
     enum Purpose: Equatable { case label(Label), rest }
 
-    /// Finds a label in what was typed: "45 min school", "25 for interview prep", "10 min break".
+    /// Finds a label in what was typed: "45 min school", "25 for IB prep", "10 min break".
     func purpose(in text: String) -> (Purpose, rest: String)? {
         var words = text.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
         func plain(_ w: String) -> String { w.trimmingCharacters(in: CharacterSet(charactersIn: "#,.!()")) }
@@ -227,7 +254,7 @@ final class Game {
             found = .rest
             words.removeAll { plain($0) == "break" }
         } else {
-            let also = ["Recruiting": ["ib", "banking", "interview", "interviews", "technicals"], "School": ["study", "studying", "homework", "class"]]
+            let also = ["IB recruiting": ["recruiting", "banking", "interview", "interviews", "technicals"], "Recruiting": ["ib", "banking", "interview", "interviews", "technicals"], "School": ["study", "studying", "homework", "class"]]
             search: for l in labels {
                 let name = l.name.lowercased().split(separator: " ").map(String.init)
                 if let i = words.indices.first(where: { words[$0...].prefix(name.count).map(plain) == name }), !name.allSatisfy(means) {

@@ -6,7 +6,7 @@ A small timer that floats on your screen, and Pip, who helps you finish.
 
 - **Type it any way you like.** `25`, `1h 30m`, `until 3pm`, or `25 outline the essay`.
 - **Pip notices.** Open YouTube halfway through and Pip asks if it's for this. Say no, and Pip carries you back. You decide if you want that on.
-- **Every session builds your town.** The longer you stay with it, the bigger the building.
+- **Every session builds your town.** The longer you stay with it, the bigger the building. The town keeps your hours and your seasons.
 - **Pip keeps count.** Add a deadline and Pip knows how many days are left.
 
 No account, no ads, no tracking. Nothing leaves your Mac.
@@ -67,13 +67,14 @@ Only if you turn these on:
 | `Sources/News.swift` | What's New, About. Add every version to the top of `CHANGELOG.md`; `test.sh ui` checks it matches `build.sh` |
 | `Sources/Backups.swift` | A dated copy of the town each day, the last 14, in `~/Library/Application Support/Simple Timer/Backups` |
 | `Sources/Town.swift` | The living island: weather and time of day, buildings, roads, visitors, zoom and pan |
-| `Sources/Holiday.swift` | Christmas: December 1 through New Year's Day by itself, or all year, or off |
+| `Sources/Holiday.swift` | The holidays: when each one is, its greeting, outfit and decorations |
+| `Sources/Feel.swift` | Springs, soft entrances and buttons that give a little |
 | `Art/make-town.py` | Renders every town piece in Blender to `Art/town` (day, `~n` night, `~s` snow, `~sn` both). `build.sh` turns them into small HEIC files |
 | `Sources/Motion.swift` | The sliding between Today, Town and Pip |
 | `Sources/Game.swift` | The day's sessions, finished sessions (10 minutes, or 3 for a goal reached; ending early counts), labels, streaks (one day off in seven is free), the town, presents |
 | `Art/make-icons.py` | Renders the 3D icons with Blender into `Art/icons` |
 | `Sources/Icons.swift` | Loads those icons |
-| `Sources/Tour.swift` | The eight-page welcome. Someone who finished an older one sees only the five about Pip |
+| `Sources/Tour.swift` | The five-page welcome, with something to do on every page |
 | `Sources/Today.swift` | The home window: Today, Town and Pip |
 | `Sources/Setup.swift` | The settings window |
 | `Sources/Settings.swift` | Window place |

@@ -32,7 +32,7 @@ func pagePictures(_ folder: String) {
     d.panel.orderOut(nil); d.sounds.volume = 0; d.focus.looks = false; d.welcomed = true; d.metPip = true
     func at(_ h: Int, _ m: Int = 0) -> Date { Calendar.current.date(from: DateComponents(year: 2027, month: 6, day: 10, hour: h, minute: m))! }
     let g = d.game, noon = at(14)
-    Weather.clock = { noon }; g.holiday = .off; d.decorate()
+    Weather.clock = { noon }; g.holidays = .off; d.decorate()
     func shoot(_ w: NSWindow, _ name: String) {
         w.level = .init(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1); w.orderFrontRegardless(); wait(0.3); snap(w, "\(folder)/\(name).png")
     }
@@ -47,9 +47,13 @@ func pagePictures(_ folder: String) {
     g.now = { noon }; g.size = .medium
     for (i, m) in [25, 50, 90].enumerated() { g.label = g.labels[[1, 0, 3][i]]; _ = g.finish(worked: Double(m) * 60) }
     g.newGift = nil; g.label = g.labels[1]
-    for (h, m, name) in [(14, 0, "day"), (18, 0, "dusk"), (22, 0, "night")] {
-        Weather.clock = { at(h, m) }
-        d.today.window?.close(); d.today.show(takeFocus: false); d.today.open(.town); shoot(d.today.window!, "town-" + name); d.today.open(.today)
+    // One for each season, by day and by night. The page shows the one that is outside your window.
+    for (month, season) in [(1, "winter"), (4, "spring"), (7, "summer"), (10, "fall")] {
+        for (h, light) in [(13, "day"), (23, "night")] {
+            let then = Calendar.current.date(from: DateComponents(year: 2027, month: month, day: 14, hour: h))!
+            Weather.clock = { then }
+            d.today.window?.close(); d.today.show(takeFocus: false); d.today.open(.town); shoot(d.today.window!, "town-\(season)-\(light)"); d.today.open(.today)
+        }
     }
     Weather.clock = { noon }
     shoot(d.today.window!, "today")

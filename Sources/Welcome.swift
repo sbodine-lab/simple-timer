@@ -41,17 +41,21 @@ final class QuietWindow: NSPanel {
 
     func present(takeFocus: Bool) {
         // In the middle of the screen you are looking at, even if it was last open on another one.
+        let opens = !isVisible && Feel.on
+        if opens { alphaValue = 0 }
         let mouse = NSEvent.mouseLocation, here = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
         if let here, !isVisible || screen != here {
             let area = here.visibleFrame
             setFrameOrigin(NSPoint(x: (area.midX - frame.width / 2).rounded(), y: (area.midY - frame.height / 2 + area.height * 0.03).rounded()))
         }
         if takeFocus { invited = true; makeKeyAndOrderFront(nil) } else { orderFrontRegardless() }
+        if opens { NSAnimationContext.runAnimationGroup { $0.duration = 0.16; $0.timingFunction = .init(name: .easeOut); animator().alphaValue = 1 } }
     }
 }
 
 /// A round, friendly button. `filled` is the main one on a page.
-final class BubbleButton: NSButton {
+final class BubbleButton: SoftButton {
+    override var swell: CGFloat { filled ? 1.03 : 1.05 }
     private let press: () -> Void
     private let filled: Bool
     private let big: Bool
@@ -92,7 +96,7 @@ final class BubbleButton: NSButton {
 }
 
 /// One choice of day: a big icon and how many sessions it asks for.
-final class DayTile: NSButton {
+final class DayTile: SoftButton {
     private let day: DaySize, on: Bool, press: () -> Void
     init(_ day: DaySize, on: Bool, press: @escaping () -> Void) {
         self.day = day; self.on = on; self.press = press

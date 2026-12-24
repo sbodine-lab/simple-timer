@@ -97,7 +97,7 @@ extension AppDelegate {
 
         var items: [NSMenuItem] = []
         if model.finished {
-            items += [label("Time's up!"),
+            items += [label("Time's up"),
                       ActionItem("Stop alarm", key: "p", modifiers: global) { [weak self] in self?.stopAlarm() }]
         } else {
             items.append(label(model.hasTimer ? clock(model.remaining) + " left" + (model.running ? ", ends " + endTime : " (paused)")
@@ -118,7 +118,7 @@ extension AppDelegate {
         }
         items += [
             .separator(),
-            ActionItem("Stay on task", on: focus.on) { [weak self] in guard let self else { return }; setFocus(!focus.on); sounds.play(.tap); setup.refresh() },
+            ActionItem("Keep me on task", on: focus.on) { [weak self] in guard let self else { return }; setFocus(!focus.on); sounds.play(.tap); setup.refresh() },
         ]
         if focus.on, let p = focus.place, model.hasTimer, !model.finished {
             items.append(focus.distractions[p.id] == nil ? ActionItem("\(p.name) is not for work") { [weak self] in self?.focus.mark(p) }

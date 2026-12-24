@@ -92,13 +92,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         model.onFinish = { [weak self] in self?.timeIsUp() }
         focus.onChange = { [weak self] in self?.focusChanged(from: $0, to: $1) }
         focus.onBlocked = { [weak self] in self?.setup.refresh() }
+        PipView.sound = { [weak self] in self?.sounds.play($0) }
         decorate()
 
         HotKeys.install([
-            (kVK_ANSI_T, { [weak self] in if self?.welcome.tried(.new) != true { self?.focusInput() } }),
-            (kVK_ANSI_H, { [weak self] in if self?.welcome.tried(.hide) != true { self?.toggleVisible() } }),
+            (kVK_ANSI_T, { [weak self] in self?.focusInput() }),
+            (kVK_ANSI_H, { [weak self] in self?.toggleVisible() }),
             (kVK_ANSI_P, { [weak self] in
-                guard let self, !welcome.tried(.pause) else { return }
+                guard let self else { return }
                 if model.finished { stopAlarm() } else { togglePause() }
             }),
             (kVK_ANSI_Equal, { [weak self] in self?.bigger() }),
@@ -591,7 +592,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let work = focus.work, strayed = focus.strayed
         let titles = ["Hey. Back we go.", "Again? Come on.", "I can do this all day.", "We talked about this."]
         var reason = work.map { "You were in \($0.place.name)." } ?? "\(p.name) can wait."
-        if let a = aims.now { reason = "You still have to finish “\(a.text)”." }
+        if let a = aims.now { reason = "“\(a.text)” isn't done yet." }
         if let d = deadlines.next(for: game.label.name) { reason = deadlines.nudge(d) }
         carrier.show(.init(title: titles[min(max(focus.drifts, 1), titles.count) - 1], reason: reason), work: work, from: panel.frame, forWork: { [weak self] in
             guard let self else { return }

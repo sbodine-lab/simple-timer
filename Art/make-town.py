@@ -9,7 +9,7 @@ OUT=os.path.join(HERE,"town")
 C.update(road=(.70,.69,.74), line=(.97,.96,.94), path=(.90,.87,.84), beach=(.97,.89,.74), foam=(.86,.96,.97), grass=(.72,.87,.62), pane=(.55,.76,.90), pane2=(.66,.84,.94), steel=(.80,.84,.90), warm=(1,.86,.55), pinkleaf=(1,.72,.76))
 NIGHT=SNOW=False; TINT={}
 GLOW=dict(glass=1.7, warm=3.2, honey=.9)
-FAIRY=dict(l0=(1,.25,.3), l1=(1,.72,.25), l2=(.3,.6,1), l3=(.4,.95,.5))
+FAIRY=dict(lantern=(1,.18,.12), l0=(1,.25,.3), l1=(1,.72,.25), l2=(.3,.6,1), l3=(.4,.95,.5))
 def mat(n):
     n=TINT.get(n,n)
     if n in mats: return mats[n]
@@ -167,6 +167,48 @@ def sleigh():
         for y in(-.24,.24): reindeer(x,y)
     for y in(-.24,.24): ball(.045,.75+.485,y,.78,"l0") # the two in front light the way
     for y in(-.24,.24): rod((-.95,y*.8,.46),(1.0,y,.5),.012,"wood")
+# ---- The other holidays.
+C.update(pumpkin=(1,.52,.16), stem=(.45,.60,.32), night=(.24,.20,.36), lantern=(.98,.22,.24))
+def gourd(r,x=0,y=0,z=0,face=False):
+    for i in range(9): a=i*2*math.pi/9; ball(r*.62,x+r*.46*math.cos(a),y+r*.46*math.sin(a),z+r*.72,"pumpkin",(1,1,1.16))
+    ball(r*.8,x,y,z+r*.72,"pumpkin",(1,1,.8)); cyl(r*.12,r*.36,x,y,z+r*1.34,"stem",.02,r2=r*.09)
+    if face:
+        e=bpy.data.objects.new("e",None); bpy.context.collection.objects.link(e); e.location=(x,y,z+r*.72); before=set(bpy.data.objects)
+        for sx in(-1,1): o=cyl(r*.17,r*.5,sx*r*.36,-r*.84,r*.22,"warm",.01,axis="y",n=3); o.rotation_euler=(math.pi/2,0,0)
+        for k in range(5): box(r*.17,r*.4,r*.15,(k-2)*r*.2,-r*.86+abs(k-2)*r*.05,-r*.40+abs(k-2)*r*.07,"warm",.01)
+        for o in set(bpy.data.objects)-before: o.parent=e
+        e.rotation_euler[2]=math.radians(30)
+def pumpkin(): gourd(.62,0,0,0,True); gourd(.32,-.78,-.42,0,True); gourd(.25,.66,-.62,0)
+def harvest():
+    o=cyl(.42,.8,0,.2,.42,"honey",.06,axis="x"); gourd(.42,-.45,-.45,0); gourd(.28,.32,-.62,0); gourd(.22,.05,.15,.82)
+def ghost():
+    ball(.3,0,0,.95,"snow"); cyl(.36,.62,0,0,.33,"snow",.02,r2=.3)
+    for i in range(8): a=i*math.pi/4; ball(.115,.27*math.cos(a),.27*math.sin(a),.34,"snow",(1,1,1.25))
+    for dx in(-.1,.1): ball(.05,dx*.87+.15,-dx*-.5-.26,.98,"dark",(1,1,1.5))
+def bat():
+    ball(.17,0,0,.9,"night",(1,.9,1.1))
+    for s in(-1,1):
+        cyl(.06,.13,s*.09,0,1.03,"night",.005,r2=.005); ball(.028,s*.06+.08,-.14,.94,"warm")
+        m=bpy.data.meshes.new("w"); m.from_pydata([(s*.1,0,1.0),(s*.42,0,1.2),(s*.8,0,1.02),(s*.6,0,.86),(s*.42,0,.92),(s*.27,0,.78),(s*.1,0,.84)],[],[tuple(range(7))]); o=bpy.data.objects.new("w",m); bpy.context.collection.objects.link(o)
+        q=o.modifiers.new("t","SOLIDIFY"); q.thickness=.05; q.offset=0; finish(o,"night",.01); o.rotation_euler[2]=math.radians(s*-12)
+def heart():
+    for s in(-1,1): o=ball(.33,s*.2,0,1.42,"coral",(1,.72,1.35)); o.rotation_euler[1]=math.radians(s*40)
+    tube([(0,0,.98),(.03,0,.6),(-.03,0,.25)],.012,"snow"); ball(.045,0,0,.98,"coral")
+def egg(x,y,r,c,b,turn=0):
+    ball(r,x,y,r*1.18,c,(1,1,1.3)); ring(r*.965,r*.1,x,y,r*1.25,b,axis="z"); ring(r*.80,r*.08,x,y,r*1.86,b,axis="z")
+def eggs():
+    cyl(.62,.34,0,.12,0,"wood",.05,r2=.72); ring(.70,.06,0,.12,.34,"straw",axis="z")
+    for x,y,c,b in((-.3,.05,"bluebell","snow"),(.3,.05,"coral","honey"),(0,.4,"mint","snow")):
+        before=set(bpy.data.objects); egg(x,y,.24,c,b)
+        for o in set(bpy.data.objects)-before: o.location.z+=.26
+    egg(-.72,-.66,.2,"honey","snow"); egg(.62,-.76,.22,"bluebell","honey")
+def lantern():
+    for s in(-1,1): cyl(.045,1.75,s*.72,0,0,"wood",.01)
+    box(1.75,.1,.09,z=1.72,c="wood",b=.03)
+    for x,z,r in((-.42,1.18,.2),(0,1.02,.25),(.42,1.18,.2)):
+        rod((x,0,z+r),(x,0,1.73),.01,"honey"); ball(r,x,0,z,"lantern",(1,1,.88)); cyl(r*.5,.05,x,0,z+r*.78,"honey",.01); cyl(r*.5,.05,x,0,z-r*.95,"honey",.01); rod((x,0,z-r*.95),(x,0,z-r*1.7),.02,"honey")
+def skylantern(): ball(.2,0,0,.82,"lantern",(1,1,1.1)); cyl(.12,.05,0,0,.6,"honey",.01)
+PIECES_Y=dict(pumpkin=pumpkin,harvest=harvest,ghost=ghost,bat=bat,heart=heart,eggs=eggs,lantern=lantern,skylantern=skylantern)
 PIECES_X=dict(bigtree=bigtree,litpine=litpine,snowman=snowman,sleigh=sleigh,plot=plot)
 def tinted(f,c):
     def g():
@@ -177,7 +219,7 @@ PIECES=dict(cottage=cottage,home=home,villa=villa,branch=branch,bank=bank,hq=hq,
   flag=flag,ground=ground,oak=oak,pine=pine,lamp=lamp,site=site,boat=boat,whale=whale,isle=isle,rocket=rocket,ship=ship,blimp=blimp,cloud=cloud)
 for n,c in(("b","slate"),("h","amber")):
     for k,f in(("cottage",cottage),("home",home),("villa",villa)): PIECES[f"{k}-{n}"]=tinted(f,c)
-PIECES.update(PIECES_X)
+PIECES.update(PIECES_X); PIECES.update(PIECES_Y)
 SPAN=dict(litpine=1.9,sleigh=4.6,bigtree=3.6)
 def leafy(c):
     def g(): TINT.update(leaf=c); oak()
@@ -185,6 +227,7 @@ def leafy(c):
 PIECES["oak-p"]=leafy("pinkleaf"); PIECES["oak-f"]=leafy("amber"); SPAN["oak-p"]=SPAN["oak-f"]=1.9
 # Things that move, or only stand in one season, never have snow on them.
 NOSNOW={"boat","whale","ship","blimp","cloud","lamp","oak-p","oak-f"}|{f"{k}{i}" for k in("car","taxi") for i in range(4)}
+NOSNOW=set(NOSNOW)|set(PIECES_Y)
 LOW={f"{k}{i}":.15 for k in("car","taxi") for i in range(4)} # where the middle of the picture is, for flat things
 for i,c in enumerate(("coral","bluebell","honey","mint")): PIECES[f"car{i}"]=(lambda i=i: auto("coral",i)); PIECES[f"taxi{i}"]=(lambda i=i: auto("amber",i))
 SPAN.update(hq=5.4,campus=4.2,villa=3.6,site=3.6,ground=7.8,oak=1.9,pine=1.9,lamp=1.9)

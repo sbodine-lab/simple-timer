@@ -91,9 +91,10 @@ $('#ask').addEventListener('click', e => {
   if (say) $('.answer').textContent = say === 'yes' ? 'Fair enough. Carry on.' : 'Hey. Back we go.';
 });
 
-// The town keeps your hours, like the one in the app.
-const hour = new Date().getHours();
-if (hour < 6 || hour >= 20) $('#town').src = 'img/town-night.webp';
+// The town keeps your hours and your seasons, like the one in the app.
+const now = new Date(), hour = now.getHours();
+const season = ['winter', 'spring', 'summer', 'fall'][Math.floor((now.getMonth() + 1) % 12 / 3)];
+$('#town').src = `img/town-${season}-${hour < 6 || hour >= 20 ? 'night' : 'day'}.webp`;
 
 // Sections come in softly, once. Anything already on screen is simply there.
 const seen = new IntersectionObserver(all => all.forEach(e => {

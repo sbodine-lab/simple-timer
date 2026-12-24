@@ -166,7 +166,8 @@ def dot(tone="coral"):
     t.links.new(g.outputs["Position"],v.inputs[0]); t.links.new(v.outputs["Value"],a.inputs[0]); t.links.new(a.outputs[0],r.inputs[0]); t.links.new(r.outputs[0],b.inputs["Base Color"])
     t.links.new(r.outputs[0],b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value=.16
     o.data.materials.append(m); return o
-TONES=dict(coral=((.90,.07,.36),(1,.24,.34),(1,.55,.44)), gold=((.88,.44,.06),(.96,.63,.12),(.98,.75,.36)))
+TONES=dict(coral=((.90,.07,.36),(1,.24,.34),(1,.55,.44)), gold=((.88,.44,.06),(.96,.63,.12),(.98,.75,.36)),
+    sky=((.20,.36,.86),(.30,.58,.97),(.56,.82,1)), mint=((.05,.55,.50),(.20,.74,.62),(.56,.90,.72)), lilac=((.44,.26,.82),(.64,.46,.95),(.86,.70,1)), night=((.10,.12,.28),(.20,.24,.46),(.42,.46,.72)))
 def front(x, z): return -math.sqrt(max(0,1-x*x-z*z))
 def tube(pts, r, c):
     cu=bpy.data.curves.new("t","CURVE"); cu.dimensions="3D"; cu.bevel_depth=r; cu.bevel_resolution=8; cu.use_fill_caps=True
@@ -197,6 +198,11 @@ MARKS=True # False for nothing but the eyes
 def pip(mood, tone="coral"):
     dot(tone); eyes(MOODS[mood])
     if MARKS: marks()
+def body(tone="coral"):
+    "Pip with the eyes left out. They are pictures of their own, so they can blink and look around."
+    dot(tone)
+    if MARKS: marks()
+def look(mood): dot().is_holdout=True; eyes(MOODS[mood])
 def wear(name):
     "Only the thing itself: Pip hides what is behind, but is not drawn."
     dot().is_holdout=True; top=PZ+.89
@@ -229,13 +235,32 @@ def wear(name):
             o=box(w,.05,.2,x,-.85,PZ-.64,c,.015); o.rotation_euler[0]=math.radians(28)
         cyl(.18,.08,0,-.80,PZ-.75,"gold",.03,axis="y"); cyl(.115,.05,0,-.85,PZ-.75,"honey",.02,axis="y")
     elif name=="santa": # tipped over to one side, with its soft edge around Pip's head
-        o=ring(.47,.115,0,-.02,top-.10,"snow",axis="z"); o.rotation_euler=(math.radians(8),math.radians(-4),0)
-        pts=[(0,0,top-.02),(.02,0,top+.22),(.12,-.02,top+.42),(.30,-.05,top+.52),(.48,-.09,top+.46)]; rs=[.44,.34,.23,.145,.09]
+        o=ring(.585,.125,0,-.02,top-.06,"snow",axis="z"); o.rotation_euler=(math.radians(8),math.radians(-4),0)
+        pts=[(0,0,top-.10),(.02,0,top+.22),(.12,-.02,top+.42),(.30,-.05,top+.52),(.48,-.09,top+.46)]; rs=[.59,.42,.27,.155,.09]
         for (p,r0),(q,r1) in zip(zip(pts,rs),list(zip(pts,rs))[1:]): # one cone after another, rounded where they meet
             a_,b_=Vector(p),Vector(q); d=b_-a_
             bpy.ops.mesh.primitive_cone_add(vertices=64,radius1=r0,radius2=r1,depth=d.length,location=(a_+b_)/2,end_fill_type="NOTHING"); k=bpy.context.object
             k.rotation_mode="QUATERNION"; k.rotation_quaternion=d.to_track_quat("Z","Y"); finish(k,"red",0); ball(r1,*b_,"red")
         ball(.135,.56,-.11,top+.36,"snow")
+    elif name=="witch":
+        cyl(.86,.05,0,-.02,top-.04,"plum",.02); prev=None
+        for (p,r0),(q,r1) in (((( 0,0,top-.03),.54),((.02,0,top+.26),.33)),(((.02,0,top+.26),.33),((.12,-.02,top+.50),.13)),(((.12,-.02,top+.50),.13),((.30,-.05,top+.60),.03))):
+            a_,b_=Vector(p),Vector(q); d=b_-a_
+            bpy.ops.mesh.primitive_cone_add(vertices=64,radius1=r0,radius2=r1,depth=d.length,location=(a_+b_)/2,end_fill_type="NOTHING"); k=bpy.context.object
+            k.rotation_mode="QUATERNION"; k.rotation_quaternion=d.to_track_quat("Z","Y"); finish(k,"plum",0); ball(r1,*b_,"plum")
+        cyl(.555,.11,0,0,top+.01,"honey",.015,r2=.50); box(.18,.05,.16,.0,-.55,top-.015,"snow",.03)
+    elif name=="bunny":
+        for s_ in (-1,1):
+            o=ball(.17,s_*.27,.02,top+.30,"snow",(1,.6,2.5)); o.rotation_euler[1]=math.radians(s_*12)
+            o=ball(.10,s_*.275,-.08,top+.30,"rose",(1,.5,2.7)); o.rotation_euler[1]=math.radians(s_*12)
+    elif name=="hearts":
+        z=PZ-.03
+        for s_ in (-1,1):
+            pts=[]
+            for i in range(41): a=i*math.pi/20; pts.append((s_*.295+.0182*16*math.sin(a)**3,-1.05,z+.0182*(13*math.cos(a)-5*math.cos(2*a)-2*math.cos(3*a)-math.cos(4*a))+.05))
+            tube(pts,.040,"honey")
+        tube([(-.07,-1.05,z+.08),(0,-1.07,z+.10),(.07,-1.05,z+.08)],.027,"honey")
+        for s_ in (-1,1): tube([(s_*.585,-1.0,z+.09),(s_*.78,-.85,z+.09),(s_*.98,-.35,z+.09)],.024,"honey")
     elif name=="grad":
         cyl(.36,.2,0,0,top-.03,"navy",.04); o=box(.92,.92,.06,0,0,top+.16,"navy",.025,math.pi/4)
         ball(.04,0,0,top+.24,"honey"); tube([(0,0,top+.24),(.34,-.2,top+.235),(.5,-.3,top+.19),(.52,-.31,top-.02)],.018,"honey"); cyl(.03,.14,.52,-.31,top-.14,"honey",.01,r2=.045)
@@ -246,7 +271,7 @@ def wear(name):
         for i in range(7):
             a=-math.pi/2+i*2*math.pi/7; x,y=.37*math.cos(a),.37*math.sin(a); cyl(.12,.26,x,y,top+.11,"gold",.01,r2=.02); ball(.05,x*1.03,y*1.03,top+.39,"snow")
             ball(.045,x*1.08,y*1.08,top+.065,"coral" if i%2==0 else "bluebell")
-WEAR="santa flower bow glasses party scarf straw medal grad tophat crown".split()
+WEAR="witch bunny hearts santa flower bow glasses party scarf straw medal grad tophat crown".split()
 ALL.update({f"wear-{n}":(lambda n=n: wear(n)) for n in WEAR})
 def garden():
     "A little tree in the corner of a plot, for a session that never wandered."
@@ -257,14 +282,21 @@ def flag():
     cyl(.03,.97,x,y,.02,"snow",.01); ball(.055,x,y,.99,"gold")
     m=bpy.data.meshes.new("f"); m.from_pydata([(x+.02,y-.03,.93),(x+.02,y-.03,.53),(x+.50,y-.03,.73),(x+.02,y+.03,.93),(x+.02,y+.03,.53),(x+.50,y+.03,.73)],[],[(0,1,2),(3,5,4),(0,3,4,1),(1,4,5,2),(2,5,3,0)])
     o=bpy.data.objects.new("f",m); bpy.context.collection.objects.link(o); finish(o,"gold",.025)
+def present():
+    "Waits on the plot of the session that earns it."
+    box(.72,.72,.56,c="coral",b=.05); box(.80,.80,.16,z=.5,c="coral",b=.04)
+    box(.82,.17,.67,c="snow",b=.02); box(.17,.82,.67,c="snow",b=.02)
+    for s_ in (-1,1): o=ring(.15,.05,s_*.15,0,.76,"snow"); o.scale=(1.1,1,.8); o.rotation_euler[2]=math.radians(20)
+    ball(.08,0,0,.72,"snow")
 def head(): # the app icon
     pip("happy")
-ALL.update(garden=garden, flag=flag, head=head)
+ALL.update(present=present, garden=garden, flag=flag, head=head)
 C.update(ink=(.23,.11,.15), blush=(1,.55,.58), gold=(1,.74,.22), bluebell=(.36,.5,.86), mint=(.45,.76,.66), plum=(.42,.26,.5), straw=(.95,.8,.52), coal=(.2,.2,.24))
 ALL.update({f"pip-{m}":(lambda m=m: pip(m)) for m in MOODS})
 ALL.update({f"gold-{m}":(lambda m=m: pip(m,"gold")) for m in MOODS})
+ALL.update({"pip-body":body, "gold-body":lambda: body("gold"), **{f"tone-{t}-body":(lambda t=t: body(t)) for t in ("sky","mint","lilac","night")}}); ALL.update({f"eyes-{m}":(lambda m=m: look(m)) for m in MOODS})
 
-def frontal(n): return n in ("clock","head") or n.split("-")[0] in ("pip","gold","wear")
+def frontal(n): return n in ("clock","head") or n.split("-")[0] in ("pip","gold","wear","eyes","tone")
 def scene(name):
     bpy.ops.wm.read_factory_settings(use_empty=True); mats.clear()
     s=bpy.context.scene; s.render.engine="CYCLES"

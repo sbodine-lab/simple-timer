@@ -1,23 +1,21 @@
 import AppKit
 
-/// The first thing you see. Eight short pages with a real, working timer to play with.
+/// The first thing you see. Five short pages, and something to do on each: by the end Pip is yours and your town has a home.
 /// Return or the right arrow moves on, and closing it early just means it is there next time.
 final class Welcome {
-    enum Page: CaseIterable { case hello, type, keys, outfit, day, gifts, task, ready }
-    /// Someone who knows the timer already only meets Pip.
-    private var pages: [Page] { app.welcomed && !again ? [.hello, .day, .gifts, .task, .ready] : Page.allCases }
-    private var again = false
-    /// What Pip has on while you try the presents.
-    private var trying = "bow"
+    enum Page: CaseIterable { case hello, pip, build, work, day }
+    /// Someone who has a town keeps the kinds of work they already made.
+    private var pages: [Page] { app.welcomed ? [.hello, .pip, .build, .day] : Page.allCases }
+    private var chosen: [Label] = []
+    /// The practice timer has run, and the first home is up.
+    private var built = false
 
     private unowned let app: AppDelegate
     private(set) var window: QuietWindow?
     private(set) var page = Page.hello
-    private var tiles: [ThemeTile] = []
     private var demo: Demo?
     private let stage = NSView()
     private var bar: NSView?
-    private var keys: [KeyTile] = []
 
     static let size = NSSize(width: 580, height: 520)
 
@@ -25,11 +23,21 @@ final class Welcome {
 
     func show(takeFocus: Bool, again: Bool = false) {
         let fresh = window == nil || again
-        if fresh { self.again = again }
         let w = window ?? build()
-        if fresh { demo?.stop(); demo = nil; go(to: .hello) }
+        if fresh { demo?.stop(); demo = nil; built = false; go(to: .hello) }
+        let opens = !w.isVisible
         w.present(takeFocus: takeFocus)
+        if opens { enter() }
         if takeFocus { focus() }
+    }
+
+    /// The first moment: Pip drops in, and everything else comes up to meet it.
+    private func enter() {
+        guard Feel.on, let views = (stage.subviews.first as? NSStackView)?.views else { return }
+        guard page == .hello, let pip = views.first as? PipView else { return Feel.enter(views + [bar].compactMap { $0 }) }
+        pip.fall(from: 330)
+        app.sounds.play(.land, after: PipView.landing)
+        Feel.enter(Array(views.dropFirst()) + [bar].compactMap { $0 }, after: PipView.landing + 0.12, step: 0.09, rise: 22)
     }
 
     private func build() -> QuietWindow {
@@ -43,8 +51,7 @@ final class Welcome {
         w.setContentSize(Self.size)
         w.onArrow = { [weak self] step in
             guard let self else { return }
-            if page == .outfit { if let t = app.view.theme.neighbour(step) { pick(t) } }
-            else if step == 1 { next() } else if step == -1 { back() }
+            if step == 1 { next() } else if step == -1 { back() }
         }
         return w
     }
@@ -67,12 +74,11 @@ final class Welcome {
     func go(to page: Page, from side: CATransitionSubtype? = nil) {
         guard let window else { return }
         self.page = page
-        keys = []
         let stack = NSStackView(views: content(page))
         stack.orientation = .vertical
         stack.spacing = 14
         if let after = stack.views.first(where: { $0 is NSTextField && $0.identifier?.rawValue == "note" }) { stack.setCustomSpacing(24, after: after) }
-        if page != .hello, page != .ready { stack.setCustomSpacing(22, after: stack.views[stack.views.count - 2]) }
+        if page != .hello, page != .day, stack.views.count > 2 { stack.setCustomSpacing(22, after: stack.views[stack.views.count - 2]) }
         stack.translatesAutoresizingMaskIntoConstraints = false
         stage.subviews.forEach { $0.removeFromSuperview() }
         stage.addSubview(stack)
@@ -80,7 +86,7 @@ final class Welcome {
                                      stack.centerYAnchor.constraint(equalTo: stage.centerYAnchor, constant: 6)])
         if let side, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             let t = CATransition()
-            t.type = .push; t.subtype = side; t.duration = 0.24
+            t.type = .push; t.subtype = side; t.duration = 0.34
             t.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
             stage.layer?.add(t, forKey: "page")
         }
@@ -92,7 +98,7 @@ final class Welcome {
     }
 
     private func focus() {
-        if page == .type, demo?.model.phase == .input, let field = demo?.view.field { window?.makeFirstResponder(field) }
+        if page == .build, !built, demo?.model.phase == .input, let field = demo?.view.field { window?.makeFirstResponder(field) }
     }
 
     /// Back, where you are, and a way to skip ahead.
@@ -115,105 +121,104 @@ final class Welcome {
             v.addSubview(b)
         }
         if page != .hello { link("Back", false) { [weak self] in self?.back() } }
-        if page != .ready { link("Skip", true) { [weak self] in self?.app.sounds.play(.tap); self?.go(to: .ready, from: .fromRight) } }
+        if page != .day { link("Skip", true) { [weak self] in self?.app.sounds.play(.tap); self?.go(to: .day, from: .fromRight) } }
         return v
     }
 
     // MARK: Pages
 
     private func content(_ page: Page) -> [NSView] {
-        let forward = BubbleButton(page == .hello ? "Let's go" : "Next") { [weak self] in self?.next() }
+        func forward(_ title: String) -> BubbleButton { BubbleButton(title) { [weak self] in self?.next() } }
         switch page {
         case .hello:
             let pip = friend(.hello, 210)
-            DispatchQueue.main.async { pip.hop() }
-            return [pip, heading("Hi, I'm Pip!", 34), note("I'm a little clock who keeps you company\nwhile you get things done."), forward]
+            if window?.isVisible == true { DispatchQueue.main.async { pip.hop() } }
+            return [pip, heading("Hi, I'm Pip!", 34), note("I'll sit with you while you work."), forward("Hi, Pip")]
 
-        case .type:
-            let demo = freshDemo(NSSize(width: 330, height: 132))
-            demo.view.showsChips = false
-            demo.view.question = nil
-            if demo.model.hasTimer { demo.model.reset() }
-            let title = heading("Just type a time")
-            let words = note("Say it however you like, then press Return.\nAdd something to finish, and I'll check how it's going.")
-            demo.onStart = { [weak title, weak words] in title?.stringValue = "Just like that"; words?.stringValue = demo.view.aim == nil ? "Type anything, any way. I'll work it out." : "Halfway, I'll ask if you're on track. If you're stuck, we wrap up and\nmove on. Finish it, and its home gets a flag." }
-            demo.onEmptyReturn = { [weak self] in self?.next() }
-            let later = DateFormatter()
-            later.dateFormat = "h:mma"
-            let half = Date(timeIntervalSinceReferenceDate: ((Date().timeIntervalSinceReferenceDate + 1200) / 1800).rounded(.up) * 1800)
-            let examples = NSStackView(views: ["25", "1h 30m", "until " + later.string(from: half).lowercased(), "25 outline the essay"].map { s in
-                Pill(s) { [weak self] in self?.app.sounds.play(.tap); demo.fill(s) }
+        case .pip:
+            let dots = ToneDot.row(app)  { [weak self] in
+                guard let self else { return }
+                go(to: .pip)
+                pip?.hop()
+            }
+            return [friend(.happy, 210), heading("Make me yours"), note("Pick a color. Outfits come later."), dots, forward("That's you")]
+
+        case .build:
+            return built ? home(forward("Next")) : typing()
+
+        case .work:
+            let tiles = NSStackView(views: Self.work.map { l in
+                WorkTile(l, on: chosen.contains(l)) { [weak self] in
+                    guard let self else { return }
+                    if let i = chosen.firstIndex(of: l) { chosen.remove(at: i) } else { chosen.append(l) }
+                    app.sounds.play(.tap)
+                    go(to: .work)
+                }
             })
-            examples.spacing = 8
-            return [title, words, demo.view, examples, forward]
-
-        case .keys:
-            let demo = freshDemo(NSSize(width: 176, height: 72))
-            demo.view.showsChips = true
-            demo.view.question = nil
-            demo.view.wearing = app.game.wearing
-            demo.model.start(1500, remember: false)
-            demo.view.isHidden = false
-            let desk = Desk(demo.view)
-            keys = Key.allCases.map { k in KeyTile(k) { [weak self] in self?.use(k) } }
-            let row = NSStackView(views: keys)
-            row.spacing = 10
-            return [heading("Always in reach"), note("I float above everything. Click me to pause,\nand scroll on me to change the time."), desk, row, forward]
-
-        case .outfit:
-            tiles = Theme.allCases.map { t in ThemeTile(t) { [weak self] in self?.pick(t) } }
-            tiles.forEach { $0.isChosen = $0.theme == app.view.theme }
-            return [heading("Pick an outfit"), note("Change it whenever you like."), ThemeTile.grid(tiles), forward]
+            tiles.spacing = 4
+            return [heading("What do you work on?"), note("Pick a few. Each one builds something different."), tiles, forward("Next")]
 
         case .day:
-            let game = app.game
             let days = NSStackView(views: DaySize.allCases.map { d in
-                DayTile(d, on: d == game.size) { [weak self] in
-                    game.size = d
+                DayTile(d, on: d == app.game.size) { [weak self] in
+                    self?.app.game.size = d
+                    self?.app.sounds.play(.tap)
                     self?.go(to: .day)
-                    self?.build(first: true)
                 }
             })
             days.spacing = 8
-            let first = Session(at: Date(), seconds: 1500, label: "Personal", icon: "home")
-            let street = StreetView([first], plots: game.size.rawValue - 1, prize: nil, width: 480, oneRow: true)
-            self.street = street
-            return [heading("Let's build a town"), note("Every session of 10 minutes or more puts up a home,\nand it stays forever. How many today?"), days, street, forward]
-
-        case .gifts:
-            let pip = friend(.cheer, 160, [trying])
-            let tiles = NSStackView(views: Gift.all.prefix(6).map { g in
-                GiftTile(g, has: true, on: g.id == trying) { [weak self] in
-                    self?.trying = g.id
-                    self?.app.sounds.play(.tap)
-                    self?.go(to: .gifts)
-                    self?.pip?.hop()
-                }
-            })
-            tiles.spacing = 6
-            return [heading("Presents for Pip"), note("The more sessions you finish, the more I get to wear.\nThe first one comes after just one session."), pip, tiles,
-                    small("Finish the day's sessions to keep a streak. One day off a week is free."), forward]
-
-        case .task:
-            let demo = freshDemo(NSSize(width: 230, height: 96))
-            demo.model.start(1500, remember: false)
-            demo.view.isHidden = false
-            demo.view.wearing = app.game.wearing
-            demo.view.question = "YouTube"
-            let yes = BubbleButton("Keep me on task") { [weak self] in self?.app.setFocus(true); self?.next() }
-            let no = BubbleButton("Not now", filled: false) { [weak self] in self?.app.setFocus(false); self?.next() }
-            return [heading("Drifting off?"), note("If you wander to YouTube or Instagram, I'll ask.\nSay no, and I'll carry you right back to your work."), Desk(demo.view),
-                    small("Everything else counts as work. Your Mac will ask if I may see which website\nis in front. I only look during a session, and nothing leaves your Mac."), yes, no]
-
-        case .ready:
-            demo?.stop()
             let bubbles = NSStackView(views: presetMinutes.prefix(3).map { m in
                 BubbleButton("\(m)", big: true) { [weak self] in self?.finish(Double(m) * 60) }
             })
             bubbles.spacing = 16
-            return [friend(.happy, 130), heading("Ready, set…"), note("Tap some minutes to start.\nClick my icon any time to see your day."),
+            return [heading("How big is today?"), days, note("Tap some minutes and we're off.\n⌃⌥T brings me up from anywhere."),
                     bubbles, BubbleButton("Maybe later", filled: false) { [weak self] in self?.app.sounds.play(.tap); self?.finish(nil) }]
         }
+    }
+
+    /// What there is to pick from, and the building each one puts up.
+    static let work = [Label(name: "School", icon: "school"), Label(name: "Work", icon: "tower"), Label(name: "Recruiting", icon: "bank"),
+                       Label(name: "Side project", icon: "cabin"), Label(name: "Writing", icon: "lighthouse"), Label(name: "Personal", icon: "home")]
+
+    /// A real timer to type into. Its minutes fly by, and leave a home behind.
+    private func typing() -> [NSView] {
+        let demo = freshDemo(NSSize(width: 330, height: 132))
+        demo.view.showsChips = false
+        demo.view.question = nil
+        if demo.model.hasTimer { demo.model.reset() }
+        let title = heading("Type a time"), words = note("Say it however you like, then press Return.")
+        demo.onStart = { [weak self, weak title, weak words] in
+            title?.stringValue = "Get to work"
+            words?.stringValue = "I'll speed this one up."
+            demo.rush { self?.land() }
+        }
+        demo.onEmptyReturn = {}
+        let later = DateFormatter()
+        later.dateFormat = "h:mma"
+        let half = Date(timeIntervalSinceReferenceDate: ((Date().timeIntervalSinceReferenceDate + 1200) / 1800).rounded(.up) * 1800)
+        let examples = NSStackView(views: ["25", "1h 30m", "until " + later.string(from: half).lowercased(), "25 outline the essay"].map { s in
+            Pill(s) { [weak self] in self?.app.sounds.play(.tap); demo.fill(s) }
+        })
+        examples.spacing = 8
+        return [title, words, demo.view, examples]
+    }
+
+    /// The minutes are up, and the first home comes down on the island.
+    private func land() {
+        guard page == .build, window != nil else { return }
+        app.game.giveStarter()
+        built = true
+        go(to: .build, from: .fromRight)
+        app.sounds.play(.land, after: 0.62)
+    }
+    /// For taking pictures.
+    func showHome() { go(to: .build); land() }
+    private func home(_ forward: NSView) -> [NSView] {
+        let game = app.game, first = game.sessions.isEmpty
+        let town = TownScene(game.town, best: game.best, size: NSSize(width: 480, height: 270), weather: Weather(holiday: game.holiday),
+                             pip: Icon.fit(150, "pip cheer" + game.wearing.joined(separator: "+")) { Pip.picture(.cheer, game.wearing) }, rising: nil, fresh: 1)
+        town.onTap = { [weak self] in self?.app.sounds.play($0) }
+        return [heading(first ? "Your first home" : "One more for the town"), note(first ? "Every session builds one. This one's on me." : "Every session of 10 minutes or more builds one."), town, forward]
     }
 
     private weak var pip: PipView?
@@ -222,22 +227,6 @@ final class Welcome {
         pip = p
         return p
     }
-    private func small(_ s: String) -> NSTextField {
-        let l = NSTextField(labelWithString: s)
-        l.font = .systemFont(ofSize: 12)
-        l.textColor = .secondaryLabelColor
-        l.alignment = .center
-        l.maximumNumberOfLines = 0
-        return l
-    }
-
-    private weak var street: StreetView?
-    /// Drops the example house onto its plot.
-    private func build(first: Bool) {
-        street?.celebrate(all: false)
-        app.sounds.play(.land, after: 0.1)
-    }
-
     private func freshDemo(_ size: NSSize) -> Demo {
         let d = demo ?? Demo(app: app)
         demo = d
@@ -250,45 +239,14 @@ final class Welcome {
     /// The end: from now on the icon opens Today, and the timer moves to its corner.
     private func finish(_ seconds: Double?) {
         let middle = window.map { NSPoint(x: $0.frame.midX, y: $0.frame.midY) }
+        if !app.welcomed { app.game.giveStarter(); app.game.setLabels(chosen.isEmpty ? app.game.labels : chosen) }
         app.welcomed = true
         app.metPip = true
-        again = false
         demo?.stop(); demo = nil
         window?.close()
         window = nil
         if let seconds { app.startTimer(seconds) }
         if let middle { app.arrive(from: middle) }
-    }
-
-    private func pick(_ theme: Theme) {
-        app.setTheme(theme)
-        tiles.forEach { $0.isChosen = $0.theme == theme }
-    }
-
-    // MARK: Shortcuts
-
-    enum Key: String, CaseIterable {
-        case new = "T", pause = "P", hide = "H"
-        var title: String { switch self { case .new: "New time"; case .pause: "Pause"; case .hide: "Hide or show" } }
-    }
-
-    /// While the shortcuts page is in front, the real shortcuts work on the example.
-    func tried(_ key: Key) -> Bool {
-        guard page == .keys, let window, window.isVisible, window.isKeyWindow else { return false }
-        keys.first { $0.key == key }?.flash()
-        use(key)
-        return true
-    }
-
-    private func use(_ key: Key) {
-        guard let demo else { return }
-        switch key {
-        case .new: demo.view.isHidden = false; demo.focusInput()
-        case .pause:
-            demo.view.isHidden = false
-            if demo.model.phase != .timer { demo.model.start(1500, remember: false); app.sounds.play(.start) } else { demo.togglePause() }
-        case .hide: demo.hideTimer()
-        }
     }
 
     // MARK: Words
@@ -346,7 +304,20 @@ final class Demo: TimerViewDelegate {
         view.field.currentEditor()?.selectedRange = NSRange(location: s.count, length: 0)
         view.refresh()
     }
-    func stop() { if model.finished { app.sounds.stopAlarm() }; model.reset() }
+    private var rushing: Timer?
+    /// Lets the minutes fly by, then says so.
+    func rush(_ done: @escaping () -> Void) {
+        rushing?.invalidate()
+        let step = model.remaining / 44
+        var n = -14 // a moment to see it start
+        rushing = Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { [weak self] t in
+            guard let self, model.running else { return t.invalidate() }
+            n += 1
+            guard n > 0 else { return }
+            if n < 44 { model.add(-step); if n % 6 == 0 { app.sounds.play(.up) } } else { t.invalidate(); model.reset(); done() }
+        }
+    }
+    func stop() { rushing?.invalidate(); if model.finished { app.sounds.stopAlarm() }; model.reset() }
 
     func submit(_ text: String) {
         if text.trimmingCharacters(in: .whitespaces).isEmpty { return onEmptyReturn() }
@@ -431,83 +402,69 @@ final class Pill: NSButton {
     }
 }
 
-/// One shortcut, drawn as three little keys. Press it here or on the keyboard.
-final class KeyTile: NSButton {
-    let key: Welcome.Key
-    private let press: () -> Void
-    private var lit = false { didSet { needsDisplay = true } }
-    init(_ key: Welcome.Key, press: @escaping () -> Void) {
-        self.key = key; self.press = press
+/// A color for Pip.
+final class ToneDot: SoftButton {
+    override var swell: CGFloat { 1.14 }
+    let tone: Pip.Tone
+    private let on: Bool, press: () -> Void
+    init(_ tone: Pip.Tone, on: Bool, press: @escaping () -> Void) {
+        self.tone = tone; self.on = on; self.press = press
         super.init(frame: .zero)
-        title = key.title
+        title = tone.rawValue
         isBordered = false
         focusRingType = .none
         refusesFirstResponder = true
         target = self
         action = #selector(fire)
-        setAccessibilityLabel("\(key.title), Control Option \(key.rawValue)")
-        widthAnchor.constraint(equalToConstant: 134).isActive = true
-        heightAnchor.constraint(equalToConstant: 66).isActive = true
+        setAccessibilityLabel(tone.rawValue.capitalized + (on ? ", chosen" : ""))
+        widthAnchor.constraint(equalToConstant: 36).isActive = true
+        heightAnchor.constraint(equalToConstant: 36).isActive = true
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    static func row(_ app: AppDelegate, _ then: @escaping () -> Void) -> NSStackView {
+        let v = NSStackView(views: Pip.Tone.allCases.map { t in
+            ToneDot(t, on: t == app.game.tone) { app.game.tone = t; app.dressPip(); app.sounds.play(.pip); then() }
+        })
+        v.spacing = 10
+        return v
+    }
+    @objc private func fire() { tick(); press() }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func draw(_ dirtyRect: NSRect) {
+        let c = tone.color, r = bounds.insetBy(dx: 6, dy: 6)
+        NSGradient(starting: c.blended(withFraction: 0.35, of: .white)!, ending: c)!.draw(in: NSBezierPath(ovalIn: r), angle: isFlipped ? 90 : -90)
+        guard on else { return }
+        c.setStroke()
+        let ring = NSBezierPath(ovalIn: bounds.insetBy(dx: 2, dy: 2)); ring.lineWidth = 2; ring.stroke()
+    }
+}
+
+/// A kind of work and the building it puts up. Pick as many as you like.
+final class WorkTile: SoftButton {
+    private let icon: String, on: Bool, press: () -> Void
+    init(_ l: Label, on: Bool, press: @escaping () -> Void) {
+        icon = l.icon; self.on = on; self.press = press
+        super.init(frame: .zero)
+        title = l.name
+        isBordered = false
+        focusRingType = .none
+        refusesFirstResponder = true
+        target = self
+        action = #selector(fire)
+        setAccessibilityLabel(l.name + (on ? ", chosen" : ""))
+        widthAnchor.constraint(equalToConstant: 86).isActive = true
+        heightAnchor.constraint(equalToConstant: 112).isActive = true
     }
     required init?(coder: NSCoder) { fatalError() }
     @objc private func fire() { tick(); press() }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
     override var isFlipped: Bool { false }
-    func flash() {
-        lit = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self] in self?.lit = false }
-    }
     override func draw(_ dirtyRect: NSRect) {
-        let down = lit || isHighlighted
-        for (i, s) in ["⌃", "⌥", key.rawValue].enumerated() {
-            let r = NSRect(x: bounds.midX - 49 + CGFloat(i) * 34, y: down ? 27 : 29, width: 30, height: 30)
-            if !down {
-                NSColor.labelColor.withAlphaComponent(0.16).setFill()
-                NSBezierPath(roundedRect: r.offsetBy(dx: 0, dy: -2), xRadius: 8, yRadius: 8).fill()
-            }
-            (down ? coral : NSColor.controlBackgroundColor).setFill()
-            let cap = NSBezierPath(roundedRect: r, xRadius: 8, yRadius: 8)
-            cap.fill()
-            if !down { NSColor.labelColor.withAlphaComponent(0.14).setStroke(); cap.lineWidth = 1; cap.stroke() }
-            let a = NSAttributedString(string: s, attributes: [.font: roundedFont(14, .semibold), .foregroundColor: down ? NSColor.white : .labelColor])
-            a.draw(at: NSPoint(x: r.midX - a.size().width / 2, y: r.midY - a.size().height / 2))
-        }
-        let a = NSAttributedString(string: title, attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor])
-        a.draw(at: NSPoint(x: bounds.midX - a.size().width / 2, y: 4))
-    }
-}
-
-/// A pretend screen with a document on it and the timer floating in its corner.
-final class Desk: NSView {
-    init(_ timer: NSView) {
-        super.init(frame: .zero)
-        addSubview(timer)
-        timer.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: 430), heightAnchor.constraint(equalToConstant: 170),
-            timer.topAnchor.constraint(equalTo: topAnchor, constant: 14), timer.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
-        ])
-    }
-    required init?(coder: NSCoder) { fatalError() }
-    override func draw(_ dirtyRect: NSRect) {
-        let ink = NSColor.labelColor
-        let screen = NSBezierPath(roundedRect: bounds, xRadius: 20, yRadius: 20)
-        coral.withAlphaComponent(0.10).setFill()
-        screen.fill()
-        NSGraphicsContext.saveGraphicsState()
-        screen.addClip()
-        let page = NSRect(x: 46, y: -20, width: 270, height: 152)
-        NSColor.textBackgroundColor.setFill()
-        NSBezierPath(roundedRect: page, xRadius: 12, yRadius: 12).fill()
-        for i in 0..<3 {
-            ink.withAlphaComponent(0.14).setFill()
-            NSBezierPath(ovalIn: NSRect(x: page.minX + 14 + CGFloat(i) * 12, y: page.maxY - 20, width: 7, height: 7)).fill()
-        }
-        for (i, w) in [120.0, 214, 196, 226, 150].enumerated() {
-            ink.withAlphaComponent(i == 0 ? 0.16 : 0.08).setFill()
-            NSBezierPath(roundedRect: NSRect(x: page.minX + 20, y: page.maxY - 48 - CGFloat(i) * 20, width: w, height: i == 0 ? 9 : 7), xRadius: 4, yRadius: 4).fill()
-        }
-        NSGraphicsContext.restoreGraphicsState()
+        if on { coral.withAlphaComponent(0.13).setFill(); NSBezierPath(roundedRect: bounds, xRadius: 18, yRadius: 18).fill() }
+        Icon.image(icon).draw(in: NSRect(x: 5, y: 32, width: 76, height: 76), alpha: 1)
+        let a = NSAttributedString(string: title, attributes: [.font: roundedFont(13, .semibold), .foregroundColor: on ? coral : NSColor.labelColor])
+        a.draw(at: NSPoint(x: (bounds.width - a.size().width) / 2, y: 13))
     }
 }

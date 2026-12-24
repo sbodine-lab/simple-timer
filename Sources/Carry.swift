@@ -56,7 +56,7 @@ final class Carrier {
         p.contentView = root
 
         // Pip underneath, looking up at what it is holding.
-        let pip = PipView(.wow, app.game.wearing.filter { id in Gift.all.contains { $0.id == id && $0.spot != .head } }, side: 124)
+        let pip = PipView(.wow, app.game.wearing.filter { id in !(Gift.extras + Gift.all).contains { $0.id == id && $0.spot == .head } }, side: 124)
         pip.translatesAutoresizingMaskIntoConstraints = true
         pip.frame = NSRect(x: (Self.size.width - 124) / 2, y: 6, width: 124, height: 94)
         box.addSubview(pip)

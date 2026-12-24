@@ -2,7 +2,7 @@ import AppKit
 
 /// What changed in each version, from CHANGELOG.md. In the Help menu and behind the version number in Settings.
 final class News {
-    static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "6.1"
+    static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "7.0"
     private(set) var window: QuietWindow?
 
     static var text: String {

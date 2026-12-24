@@ -8,7 +8,7 @@ final class SetupWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
     private var tiles: [ThemeTile] = []
     private let size = NSSegmentedControl(labels: AppDelegate.sizes.map(\.0), trackingMode: .selectOne, target: nil, action: nil)
     private let alarm = NSSegmentedControl(labels: Alarm.allCases.map(\.title) + ["None"], trackingMode: .selectOne, target: nil, action: nil)
-    private let holiday = NSSegmentedControl(labels: Holiday.allCases.map(\.title), trackingMode: .selectOne, target: nil, action: nil)
+    private let holiday = NSSegmentedControl(labels: Holiday.Choice.allCases.map(\.title), trackingMode: .selectOne, target: nil, action: nil)
     private let presets = NSTextField()
     private let places = NSPopUpButton()
     private var switches: [(NSSwitch, get: () -> Bool, set: (Bool) -> Void)] = []
@@ -28,7 +28,7 @@ final class SetupWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
         let now = app.panel.frame.size
         size.selectedSegment = AppDelegate.sizes.firstIndex { abs($0.1.width - now.width) < 2 && abs($0.1.height - now.height) < 2 } ?? -1
         alarm.selectedSegment = app.sounds.ringing.flatMap(Alarm.allCases.firstIndex) ?? Alarm.allCases.count
-        holiday.selectedSegment = app.game.holiday.rawValue
+        holiday.selectedSegment = app.game.holidays.rawValue
         if presets.currentEditor() == nil { presets.stringValue = presetMinutes.map(String.init).joined(separator: ", ") }
         menuNeedsUpdate(places.menu!)
         for (control, get, _) in switches { control.state = get() ? .on : .off }
@@ -47,8 +47,8 @@ final class SetupWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
 
         holiday.target = self
         holiday.action = #selector(holidayPicked)
-        holiday.toolTip = "Santa, snow and jingles, from December 1 through New Year's Day"
-        holiday.setAccessibilityLabel("Christmas")
+        holiday.toolTip = "Pip and the town dress up for the holidays"
+        holiday.setAccessibilityLabel("Holidays")
         for c in [size, alarm, holiday] { c.selectedSegmentBezelColor = coral }
         size.target = self
         size.action = #selector(sizePicked)
@@ -66,7 +66,7 @@ final class SetupWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
         presets.setAccessibilityLabel("Quick times in minutes")
         presets.widthAnchor.constraint(equalToConstant: 178).isActive = true
 
-        var rows: [NSView] = [row("Size", size), row("Alarm", alarm), row("Christmas", holiday), row("Quick times", presets)]
+        var rows: [NSView] = [row("Size", size), row("Alarm", alarm), row("Holidays", holiday), row("Quick times", presets)]
         rows.append(toggle("Pip on the timer", { [app] in app.pipOnTimer }, { [app] in app.pipOnTimer = $0 }))
         rows.append(toggle("Keep me on task", { [app] in app.focus.on }, { [app] in app.setFocus($0) }))
         places.target = self
@@ -152,7 +152,7 @@ final class SetupWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
         refresh()
     }
     @objc private func alarmPicked() { app.setAlarm(alarm.selectedSegment < Alarm.allCases.count ? Alarm.allCases[alarm.selectedSegment] : nil) }
-    @objc private func holidayPicked() { app.setHoliday(Holiday(rawValue: holiday.selectedSegment) ?? .season); refresh() }
+    @objc private func holidayPicked() { app.setHolidays(Holiday.Choice(rawValue: holiday.selectedSegment) ?? .calendar); refresh() }
     @objc private func sizePicked() {
         app.setSize(AppDelegate.sizes[size.selectedSegment].1)
         app.sounds.play(.tap)

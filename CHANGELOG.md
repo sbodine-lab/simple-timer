@@ -1,3 +1,20 @@
+# 7.0
+December 24, 2026
+- A new welcome. Color Pip, type a time, and your first home goes up before it's over.
+- The town keeps the calendar: petals in spring, fireflies on summer nights, leaves in fall, rain some days, and tonight's real moon.
+- Holidays come and go by themselves. Pumpkins and bats, lanterns, eggs, hearts, a harvest, fireworks, and your town's own birthday.
+- Do a session during a holiday and Pip keeps that outfit for good.
+- Finish a day and someone new moves in. Click a neighbor to say hello.
+- Finish today and look up: a rainbow by day, northern lights at night.
+- Five colors for Pip, next to the outfits.
+
+# 6.2
+December 24, 2026
+- Pick Pip up and move them around, on Today or in the town. They hold on to their spot and spring back when you let go.
+- Pip blinks, and looks at your pointer.
+- Today says less. A present waits on the plot that earns it, and deadlines are under the size of your day.
+- Windows open softly, and buttons give a little when you press them.
+
 # 6.1
 December 24, 2026
 - Christmas: Pip gets a Santa hat, the town has a big lit tree, a snowman and lights, and Santa flies over with his reindeer. Click him, or the tree.
