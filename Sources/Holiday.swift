@@ -111,13 +111,12 @@ extension AppDelegate {
     /// Puts a holiday up or away. What you had on before comes back by itself.
     func decorate() {
         game.turnSeason()
-        sounds.festive = game.holiday == .christmas
         dressPip()
     }
     func setHolidays(_ h: Holiday.Choice) {
         game.holidays = h
         decorate()
-        sounds.play(sounds.festive ? .jingle : .tap)
+        sounds.play(.tap)
         today.refresh()
     }
 }

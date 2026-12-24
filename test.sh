@@ -12,7 +12,7 @@
 #   ./test.sh saved D P      opens a copy of the saved settings in the file P, with pictures into D
 #   ./test.sh all D          all checks and all pictures
 #
-# NOBUILD=1 uses what was built last. FLAGS=-Onone builds faster. SOLID=1 is less transparency and FIRM=1 more
+# NOBUILD=1 uses what was built last. FLAGS=-Onone builds faster. FIRM=1 is more
 # contrast. PHOTO=1 takes the pictures from the screen, with shadows and glass.
 set -e
 cd "${0:A:h}"
@@ -36,8 +36,8 @@ app() {
   return $bad
 }
 gallery() {
-  part g1 gallery "$1" original paper mono & part g2 gallery "$1" subtle glass sunset & part g3 gallery "$1" ocean starry matcha &
-  part g4 gallery "$1" lilac candy christmas & part g5 gallery "$1" sizes &
+  part g1 gallery "$1" original mono tide & part g2 gallery "$1" horizon clay matcha &
+  part g3 gallery "$1" blossom christmas & part g5 gallery "$1" sizes &
 }
 setup() { part setup setup "$1" --start 10m; }
 hands() { part hands hands "$1" --start 10m; }

@@ -281,7 +281,6 @@ final class PipView: NSView {
         held = true
         if link == nil { usual = mood }
         mood = .wow
-        Self.sound(.up)
         Touch.feel(.lift)
         layer?.removeAnimation(forKey: "spring")
         // In front of everything else on the page while it is away.
@@ -297,7 +296,6 @@ final class PipView: NSView {
         held = false
         goal = .zero
         mood = .cheer
-        Self.sound(.release)
         Touch.feel(.notch)
         start()
         guard Feel.on else { return rest() }

@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 
 /// The home window. Today has one plot for each session you want to do and a building for each you finished;
 /// Town has everything you ever built, and Pip has the presents.
@@ -165,7 +164,7 @@ final class Today: NSObject, NSTextFieldDelegate {
     private func todayPage() -> [NSView] {
         let done = game.today.count, left = game.size.rawValue - done
         let words = left <= 0 ? "Done for today" : done == 0 ? game.greeting : left == 1 ? "One to go" : "\(left) to go"
-        let street = StreetView(game.today, plots: max(0, left), prize: left <= 0 ? game.size.prize : nil, width: Self.width, snowy: game.holiday == .christmas,
+        let street = StreetView(game.today, plots: max(0, left), prize: left <= 0 ? game.prize : nil, width: Self.width, snowy: game.holiday == .christmas,
                                 present: game.nextGift.map { done + $0.at - game.best - 1 })
         street.onRemove = { [weak self] s in
             self?.app.sounds.play(.tap)
@@ -212,12 +211,8 @@ final class Today: NSObject, NSTextFieldDelegate {
         }
         var low: [NSView] = [sizes]
         if undo != nil { low = [text("Removed", 13, .medium, .secondaryLabelColor), BubbleButton("Undo", filled: false) { [weak self] in self?.putBack() }] }
-        else if offersLogin {
-            low = [text("Open when you log in?", 13, .medium, .secondaryLabelColor), BubbleButton("Yes", filled: false) { [weak self] in self?.login(true) },
-                   BubbleButton("No", filled: false) { [weak self] in self?.login(false) }]
-        }
         else if offersFocus {
-            low = [text("If you drift to YouTube, should Pip ask?", 13, .medium, .secondaryLabelColor), BubbleButton("Yes", filled: false) { [weak self] in self?.keep(true) },
+            low = [text("Should Pip bring you back when you drift?", 13, .medium, .secondaryLabelColor), BubbleButton("Yes", filled: false) { [weak self] in self?.keep(true) },
                    BubbleButton("No", filled: false) { [weak self] in self?.keep(false) }]
         }
         let bottom = NSStackView(views: low)
@@ -230,7 +225,7 @@ final class Today: NSObject, NSTextFieldDelegate {
     private var dating = false { didSet { if dating != oldValue { dateless = "" } } }
     /// What was typed without a date in it, while Pip asks when it is.
     private var dateless = ""
-    private var dateHint: String { dateless.isEmpty ? "Superday Jan 14, final in 3 days" : "When is \(dateless.count > 18 ? dateless.prefix(17) + "…" : dateless[...])?" }
+    private var dateHint: String { dateless.isEmpty ? "Essay Jan 14, exam in 3 days" : "When is \(dateless.count > 18 ? dateless.prefix(17) + "…" : dateless[...])?" }
     /// The next big thing, if there is one. Click it for the others.
     private func deadlineLine() -> NSView? {
         if dating, let window {
@@ -289,7 +284,7 @@ final class Today: NSObject, NSTextFieldDelegate {
         guard let view = due ?? stage else { return }
         let m = NSMenu(), found = app.deadlines.found(label: game.label.name)
         if found.isEmpty {
-            let none = NSMenuItem(title: "Nothing in the next 90 days sounds like a deadline", action: nil, keyEquivalent: ""); none.isEnabled = false
+            let none = NSMenuItem(title: "No deadlines found", action: nil, keyEquivalent: ""); none.isEnabled = false
             m.addItem(none)
             m.addItem(ActionItem("Add a Google account to this Mac…") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension")!) })
         }
@@ -301,7 +296,7 @@ final class Today: NSObject, NSTextFieldDelegate {
 
     private func townPage() -> [NSView] {
         // Under the island, only what the week was like.
-        let low = NSStackView(views: goalRow() + [week()])
+        let low = NSStackView(views: [week()])
         low.orientation = .vertical
         low.spacing = 14
         let things = game.town, size = NSSize(width: Self.width + 60 - 24, height: max(330, high - 48 - 20 - low.fittingSize.height - 24))
@@ -336,16 +331,6 @@ final class Today: NSObject, NSTextFieldDelegate {
     /// What is going up while you work rises with the time.
     private func moveOn() { if app.model.total > 0 { town?.progress(1 - app.model.remaining / app.model.total) } }
 
-    private func goalRow() -> [NSView] {
-        let tries = app.aims.records.count, reached = app.aims.finished
-        if tries > 0 {
-            let row = NSStackView(views: [text("\(reached) of \(tries) goal\(tries == 1 ? "" : "s") finished", 15, .semibold), NSView(), text(app.aims.paceWords, 12, .medium, .secondaryLabelColor)])
-            row.widthAnchor.constraint(equalToConstant: Self.width - 24).isActive = true
-            return [row]
-        }
-        return []
-    }
-
     // MARK: Pip
 
     private func pipPage() -> [NSView] {
@@ -354,22 +339,19 @@ final class Today: NSObject, NSTextFieldDelegate {
                 guard let self, game.has(g) else { self?.app.sounds.play(.reject); return }
                 game.wear(g, !game.wearing.contains(g.id))
                 app.dressPip()
-                app.sounds.play(g == .santa && game.wearing.contains(g.id) ? .jingle : .tap)
+                app.sounds.play(.tap)
                 build()
                 pip?.hop()
             }
         }
-        let from = game.gifts.last { $0.at <= game.best }?.at ?? 0
-        let bar = Bar(game.nextGift.map { CGFloat(game.best - from) / CGFloat($0.at - from) } ?? 1)
-        return [friend(game.best == 0 ? .happy : .cheer, 190), title("Pip"), text(nextLine, 13, .medium, .secondaryLabelColor), bar, ToneDot.row(app) { [weak self] in self?.build(); self?.pip?.hop() }, FlowView(tiles, width: Self.width, line: GiftTile.side.height, gap: 4),
+        return [friend(game.best == 0 ? .happy : .cheer, 190), text(nextLine, 15, .semibold), ToneDot.row(app) { [weak self] in self?.build(); self?.pip?.hop() }, FlowView(tiles, width: Self.width, line: GiftTile.side.height, gap: 4),
                 BubbleButton("Done") { [weak self] in self?.open(.today) }]
     }
 
     /// Shown once, right after the session that earned it.
     private func giftPage(_ g: Gift) -> [NSView] {
         [friend(.cheer, 250), title(g == .gold ? "Pip turned gold!" : "Pip got a \(g.title)!"),
-         text(nextLine, 13, .medium, .secondaryLabelColor),
-         BubbleButton("Love it") { [weak self] in self?.game.newGift = nil; self?.app.sounds.play(.gift); self?.tab = .today; self?.build(from: 1) }]
+         BubbleButton("Love it") { [weak self] in self?.game.newGift = nil; self?.app.sounds.play(.day); self?.tab = .today; self?.build(from: 1) }]
     }
 
     /// A row of icons with names underneath. The one in use is underlined.
@@ -458,22 +440,14 @@ final class Today: NSObject, NSTextFieldDelegate {
         changed()
     }
 
-    /// Asked once there is something to protect: after the second session, and never next to the question above.
+    /// Asked once, when there is something to protect: after the second session.
     private var offersFocus: Bool { state == "none" && game.sessions.count > 1 && !app.focus.on && !app.defaults.bool(forKey: "askedFocus") && !dating }
     private func keep(_ yes: Bool) {
         app.sounds.play(.tap)
         app.defaults.set(true, forKey: "askedFocus")
-        if yes { note = "Your Mac may ask if Pip can see which site is in front. Nothing leaves your Mac."; app.setFocus(true) }
+        if yes { note = "Your Mac may ask to let Pip see which site is open."; app.setFocus(true) }
         build()
     }
-    private var offersLogin: Bool { state == "none" && !game.sessions.isEmpty && !app.defaults.bool(forKey: "askedLogin") && SMAppService.mainApp.status == .notRegistered && !dating }
-    private func login(_ yes: Bool) {
-        app.sounds.play(.tap)
-        app.defaults.set(true, forKey: "askedLogin")
-        if yes { try? SMAppService.mainApp.register(); if SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() } }
-        build()
-    }
-
     private var weekBack = 0
     private func turn(_ n: Int) { weekBack = max(0, weekBack + n); app.sounds.play(.tap); build() }
 

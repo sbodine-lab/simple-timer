@@ -28,8 +28,7 @@ enum Browser {
     func choose(_ address: String, _ pid: pid_t) -> Bool {
         func get(_ what: NSAppleEventDescriptor) -> NSAppleEventDescriptor? { (try? Self.send(AEEventID(kAEGetData), what, to: pid)) ?? nil }
         func set(_ what: NSAppleEventDescriptor, _ value: NSAppleEventDescriptor) -> Bool { ((try? Self.send(AEEventID(kAESetData), what, to: pid, value)) ?? nil) != nil }
-        var ordinal = Self.code("all ").bigEndian
-        let every = NSAppleEventDescriptor(descriptorType: Self.code("abso"), bytes: &ordinal, length: 4)!
+        let every = Self.every
         for i in 1...12 {
             let window = Self.window(i)
             guard let list = get(Self.property(url, of: Self.object(tab, "indx", every, of: window))) else { break }
@@ -42,7 +41,36 @@ enum Browser {
         return false
     }
 
+    /// Sends every tab that `page` has an answer for to that answer, in every window. A browser keeps all its profiles in one program,
+    /// so this is all of them, private windows included. `front` is the address of the tab in front, if that was one.
+    func turnAway(_ pid: pid_t, _ page: (String) -> String?) -> (front: String?, denied: Bool) {
+        func get(_ what: NSAppleEventDescriptor) -> NSAppleEventDescriptor? { (try? Self.send(AEEventID(kAEGetData), what, to: pid)) ?? nil }
+        func list(_ d: NSAppleEventDescriptor?) -> [NSAppleEventDescriptor] { d.map { d in d.numberOfItems > 0 ? (1...d.numberOfItems).compactMap(d.atIndex) : [] } ?? [] }
+        let every = Self.every, windows: [NSAppleEventDescriptor]
+        do { windows = list(try Self.send(AEEventID(kAEGetData), Self.property(url, of: Self.object(tab, "indx", every, of: Self.object("cwin", "indx", every, of: .null()))), to: pid)) }
+        catch { return (nil, (error as NSError).code == errAEEventNotPermitted) }
+        guard windows.contains(where: { list($0).contains { $0.stringValue.flatMap(page) != nil } }) else { return (nil, false) } // almost always
+        let inFront = address(pid).0
+        for i in 1...windows.count {
+            let addresses = list(windows[i - 1])
+            guard addresses.contains(where: { $0.stringValue.flatMap(page) != nil }) else { continue }
+            var tabs: [NSAppleEventDescriptor]
+            if self == .chrome { // by number, which stays right when tabs or windows change places
+                guard let id = get(Self.property("ID  ", of: Self.window(i))) else { continue }
+                let window = Self.object("cwin", "ID  ", id, of: .null())
+                tabs = list(get(Self.property("ID  ", of: Self.object(tab, "indx", every, of: window)))).map { Self.object(tab, "ID  ", $0, of: window) }
+            } else { tabs = addresses.indices.map { Self.object(tab, "indx", .init(int32: Int32($0 + 1)), of: Self.window(i)) } }
+            for t in tabs { // asked once more right before, so no other page is ever lost
+                guard let now = get(Self.property(url, of: t))?.stringValue, let to = page(now) else { continue }
+                _ = try? Self.send(AEEventID(kAESetData), Self.property(url, of: t), to: pid, .init(string: to))
+            }
+        }
+        return (inFront.flatMap { page($0) == nil ? nil : $0 }, false)
+    }
+
     // MARK: Apple Events
+
+    private static var every: NSAppleEventDescriptor { var all = code("all ").bigEndian; return NSAppleEventDescriptor(descriptorType: code("abso"), bytes: &all, length: 4)! }
 
     private static func code(_ s: String) -> OSType { s.utf8.reduce(0) { $0 << 8 | OSType($1) } }
     private static func object(_ want: String, _ form: String, _ data: NSAppleEventDescriptor, of parent: NSAppleEventDescriptor) -> NSAppleEventDescriptor {

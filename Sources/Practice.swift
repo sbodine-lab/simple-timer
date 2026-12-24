@@ -50,7 +50,6 @@ final class Demo: TimerViewDelegate {
             guard n > 0 else { return }
             if n >= 44 { return hurry() }
             model.add(-step)
-            if n % 6 == 0 { app.sounds.play(.up) }
         }
         RunLoop.main.add(t, forMode: .common)
         rushing = t
@@ -91,7 +90,6 @@ final class Demo: TimerViewDelegate {
     func answer(_ work: Bool) {}
     func addTime(_ seconds: Double, scrolling: Bool) { if !scrolling { hurry() } }
     func stepped(up: Bool) { app.sounds.play(up ? .up : .down) }
-    func released() { app.sounds.play(.release) }
     // The example stays where it is.
     func windowMoved() {}
     func windowResized() {}

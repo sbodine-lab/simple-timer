@@ -40,6 +40,7 @@ struct Weather: Equatable {
     var dark: Bool { light == .night }
     /// From the water at the front up to the top of the sky.
     var colors: [NSColor] {
+        let clear = Look.air.map { a in self.clear.map { $0.blended(withFraction: dark ? 0.14 : 0.26, of: a) ?? $0 } } ?? self.clear
         guard rain else { return clear }
         let grey = dark ? NSColor(srgbRed: 0.14, green: 0.17, blue: 0.27, alpha: 1) : NSColor(srgbRed: 0.66, green: 0.73, blue: 0.79, alpha: 1)
         return clear.map { $0.blended(withFraction: 0.55, of: grey) ?? $0 }

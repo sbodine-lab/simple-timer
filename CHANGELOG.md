@@ -1,3 +1,17 @@
+# 8.0
+December 24, 2026
+- When you drift off, Pip takes the pointer and walks you back to your work. Move the mouse or press any key and Pip lets go. It never clicks, types or closes anything, and you can turn it off or try it in Settings.
+- Block the sites that pull you in, in every window and profile of Chrome and Safari. You see Pip and your own reminder instead. Always, or only during sessions.
+- Eight themes, picked by hand. Each one now colors Today, the town and Settings too. New: Tide goes out, Horizon's sun goes down, and Clay, Matcha and Blossom are soft. Classic is as it was. If yours is gone, you have the closest one.
+- When time is up, the building you just made lands next to the words. Good days take turns between a balloon, a Ferris wheel and a castle, and now and then a home comes out grander.
+- Fewer sounds, all lower and softer. Harp is a new alarm; Bell and Beep are gone.
+- The welcome is for any kind of work, and you can type your own.
+- Less in the way. Pip no longer asks how it's going halfway, a yes to a site lasts all day, and Settings keeps the rarely used things under More.
+
+# 7.3
+December 24, 2026
+- The alarm is much softer and shorter, Jingle Bells most of all. All six are now about equally loud.
+
 # 7.2
 December 24, 2026
 - Changed your mind? Close the window and the timer that's running stays as it was. A break picked for later no longer counts as one now.

@@ -61,12 +61,12 @@ extension AppDelegate {
         NSApp.activate()
         guard !all.isEmpty else {
             a.messageText = "No backups yet"
-            a.informativeText = "Your town is copied once a day, as soon as there's something in it."
+            a.informativeText = "The first one is made tomorrow."
             a.runModal()
             return
         }
         a.messageText = "Go back to an earlier day?"
-        a.informativeText = "Your sessions, goals, deadlines and Pip's outfit go back to how they were. What you have now is kept aside."
+        a.informativeText = "Your town, deadlines and outfits go back to that day. What you have now is kept too."
         let pick = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 240, height: 26))
         for c in all { pick.menu?.addItem(NSMenuItem(title: "\(read.date(from: c.day).map(show.string) ?? c.day), \(c.sessions) session\(c.sessions == 1 ? "" : "s")", action: nil, keyEquivalent: "")) }
         a.accessoryView = pick

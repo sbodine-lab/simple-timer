@@ -112,9 +112,9 @@ final class WorkTile: StandingButton {
     }
     required init?(coder: NSCoder) { fatalError() }
     override func draw(_ dirtyRect: NSRect) {
-        if on { Touch.well(bounds, radius: corner, dark: Touch.dark(effectiveAppearance), fill: coral.withAlphaComponent(0.12)) }
+        if on { Touch.well(bounds, radius: corner, dark: Touch.dark(effectiveAppearance), fill: accent.withAlphaComponent(0.12)) }
         thing.place(NSRect(x: 5, y: 32, width: 76, height: 76), Icon.at(76, icon).cgImage(forProposedRect: nil, context: nil, hints: nil))
-        let a = NSAttributedString(string: title, attributes: [.font: roundedFont(13, .semibold), .foregroundColor: on ? coral : NSColor.labelColor])
+        let a = NSAttributedString(string: title, attributes: [.font: roundedFont(13, .semibold), .foregroundColor: on ? accent : NSColor.labelColor])
         a.draw(at: NSPoint(x: (bounds.width - a.size().width) / 2, y: 13))
     }
 }
@@ -177,7 +177,7 @@ final class GiftTile: SoftButton {
     }
     override func draw(_ dirtyRect: NSRect) {
         // What Pip has on is out of its place.
-        if on { Touch.well(bounds.insetBy(dx: 2, dy: 3), radius: corner, dark: Touch.dark(effectiveAppearance), fill: coral.withAlphaComponent(0.12)) }
+        if on { Touch.well(bounds.insetBy(dx: 2, dy: 3), radius: corner, dark: Touch.dark(effectiveAppearance), fill: accent.withAlphaComponent(0.12)) }
         let name = gift == .gold ? "gold-happy" : "wear-" + gift.id, size: CGFloat = has ? 42 : 32
         let r = NSRect(x: (bounds.width - size) / 2, y: has ? (bounds.height - size) / 2 : 24, width: size, height: size)
         if has { thing?.place(r, Icon.at(size, name, small: true).cgImage(forProposedRect: nil, context: nil, hints: nil)); return }

@@ -17,7 +17,6 @@ final class CapsuleButton: NSButton {
 
     var onPress: () -> Void = {}
     /// The lighter click of letting go.
-    var onRelease: () -> Void = {}
     /// A little larger, when the timer has space for it.
     var roomy = false { didSet { if roomy != oldValue { layout(look) } } }
     private var text: String
@@ -78,7 +77,7 @@ final class CapsuleButton: NSButton {
         display()
         onPress()
     }
-    override func mouseUp(with event: NSEvent) { if held { onRelease() }; held = false; pressed = false; needsDisplay = true }
+    override func mouseUp(with event: NSEvent) { held = false; pressed = false; needsDisplay = true }
     override func viewDidHide() { super.viewDidHide(); pressed = false; needsDisplay = true }
 
     private var isStop: Bool { if case .stop = look { true } else { false } }

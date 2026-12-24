@@ -1,7 +1,7 @@
 import AppKit
 
-/// The one accent. Pip, the main buttons and whatever is chosen.
-let coral = NSColor(srgbRed: 0.98, green: 0.28, blue: 0.38, alpha: 1)
+/// The one accent: the main buttons and whatever is chosen. Coral, unless the theme has its own.
+var accent: NSColor { Look.accent }
 
 /// What everything you can press is made of. The app's pictures are small clay things under one lamp, a little above
 /// and to the left, and the controls belong to the same world:
@@ -9,16 +9,14 @@ let coral = NSColor(srgbRed: 0.98, green: 0.28, blue: 0.38, alpha: 1)
 ///   well    pressed into the page: where you type, what fills up, what a chosen thing sits in
 ///   page    flat, for reading: words never move, scale or cast anything
 ///   slab    lies on the page: the chosen tab, small round buttons. Quiet buttons only become one when you come near
-///   key     the one main button: thick, coral, goes down under your finger
+///   key     the one main button: thick, in the accent, goes down under your finger
 ///   thing   Pip, buildings, icons: stand on the page with a shadow, and lift towards you
 ///
 /// Nearer means a longer, softer, paler shadow. Pressing always goes down at once and comes back on a spring (`Feel`).
 /// Nothing here runs by itself: with the pointer still, there is nothing to do and nothing is drawn.
 enum Touch {
     // MARK: What macOS was asked for. The tests set these.
-    static var solidOverride: Bool?, firmOverride: Bool?
-    /// Reduce Transparency.
-    static var solid: Bool { solidOverride ?? NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
+    static var firmOverride: Bool?
     /// Increase Contrast: every edge gets a line.
     static var firm: Bool { firmOverride ?? NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
 
@@ -98,8 +96,8 @@ enum Touch {
         around.fill()
     }
 
-    /// A small round coral bead, lit from above.
-    static func bead(_ r: NSRect, _ color: NSColor = coral) {
+    /// A small round bead, lit from above.
+    static func bead(_ r: NSRect, _ color: NSColor = accent) {
         let round = min(r.width, r.height) / 2, shape = NSBezierPath(roundedRect: r, xRadius: round, yRadius: round)
         NSGradient(starting: color.blended(withFraction: 0.16, of: .white)!, ending: color.blended(withFraction: 0.08, of: .black)!)!.draw(in: shape, angle: -90)
     }
@@ -205,16 +203,13 @@ final class QuietFace {
     }
 }
 
-/// The main button: a coral cap standing on a darker foot, with its words on top. It travels when pressed.
+/// The main button: a cap standing on a darker foot, with its words on top. It travels when pressed.
 final class KeyCap {
     static let travel: CGFloat = 2
     private let foot = CALayer(), cap = CALayer(), shine = CAGradientLayer()
-    private var size = CGSize.zero, words = "", down = false
-    private static let dark = CGColor(srgbRed: 0.83, green: 0.15, blue: 0.28, alpha: 1)
+    private var size = CGSize.zero, words = "", down = false, color: NSColor?
 
     init(in host: CALayer) {
-        foot.backgroundColor = Self.dark
-        foot.shadowColor = CGColor(srgbRed: 0.70, green: 0.08, blue: 0.22, alpha: 1)
         for l in [foot, cap] { host.addSublayer(l) }
         cap.masksToBounds = true
         cap.contentsGravity = .resize
@@ -225,19 +220,23 @@ final class KeyCap {
         cap.addSublayer(shine)
     }
     func layout(_ r: CGSize, _ text: NSAttributedString, scale: CGFloat) {
-        guard size != r || words != text.string || cap.contentsScale != scale else { return }
-        size = r; words = text.string
+        guard size != r || words != text.string || color != accent || cap.contentsScale != scale else { return }
+        size = r; words = text.string; color = accent
+        let base = accent
+        func shade(_ k: CGFloat) -> NSColor { base.blended(withFraction: abs(k), of: k < 0 ? .black : .white)! }
         let face = CGRect(x: 0, y: Self.travel, width: r.width, height: r.height - Self.travel), round = face.height / 2
         CATransaction.begin(); CATransaction.setDisableActions(true)
+        foot.backgroundColor = shade(-0.2).cgColor
+        foot.shadowColor = Look.now.night ? .black : shade(-0.3).cgColor
         foot.frame = CGRect(x: 0, y: 0, width: r.width, height: face.height)
         foot.shadowPath = CGPath(roundedRect: foot.bounds, cornerWidth: round, cornerHeight: round, transform: nil)
         cap.bounds = CGRect(origin: .zero, size: face.size); cap.position = CGPoint(x: face.midX, y: face.midY)
         foot.cornerRadius = round; cap.cornerRadius = round
         cap.contentsScale = scale
         cap.contents = Touch.picture(face.size, scale: scale) { b in
-            // With more contrast asked for, a deeper red under the white words.
-            if Touch.firm { NSColor(srgbRed: 0.78, green: 0.12, blue: 0.24, alpha: 1).setFill(); b.fill() } else {
-                NSGradient(colors: [NSColor(srgbRed: 1, green: 0.36, blue: 0.44, alpha: 1), coral, NSColor(srgbRed: 0.95, green: 0.24, blue: 0.35, alpha: 1)])!.draw(in: b, angle: -90)
+            // With more contrast asked for, a deeper color under white words.
+            if Touch.firm { (Look.now.night ? base : shade(-0.24)).setFill(); b.fill() } else {
+                NSGradient(colors: [shade(0.1), base, shade(-0.05)])!.draw(in: b, angle: -90)
             }
             // Light along the top edge.
             Touch.rim(b, round, NSColor(white: 1, alpha: 0.42), from: 1, to: 0.45)

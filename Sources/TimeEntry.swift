@@ -45,7 +45,7 @@ final class TimeEntry: NSView, NSTextFieldDelegate {
         note.stringValue = words
         // Knowing your own pace is half of not getting stuck.
         if let (time, _) = splitAim(field.stringValue, app.game), let r = understand(time), let more = app.aims.likely(r.seconds) {
-            note.stringValue = "Things usually take you longer. \(spoken(more)) is more like it"
+            note.stringValue = "More like \(spoken(more)), going by the others"
         }
     }
     func submit() {

@@ -5,7 +5,7 @@ func cost() {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     let d = AppDelegate()
-    d.sounds.volume = 0; d.focus.looks = false; d.welcomed = true; d.metPip = true
+    d.sounds.volume = 0; d.focus.looks = false; d.blocker.looks = false; d.carrier.hands = StillHands(); d.welcomed = true; d.metPip = true
     d.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
     for _ in 0..<2 { _ = d.game.finish(worked: 1500) }; d.game.newGift = nil
     d.model.start(1500)

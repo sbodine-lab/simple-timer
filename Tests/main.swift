@@ -21,7 +21,6 @@ UserDefaults().removePersistentDomain(forName: suite)
 let store = UserDefaults(suiteName: suite)!
 
 // What macOS can be asked for, to see how it looks: SOLID=1 less transparency, FIRM=1 more contrast.
-Touch.solidOverride = ProcessInfo.processInfo.environment["SOLID"].map { _ in true }
 Touch.firmOverride = ProcessInfo.processInfo.environment["FIRM"].map { _ in true }
 
 switch CommandLine.arguments.dropFirst().first {

@@ -2,14 +2,15 @@
 <h1 align="center">Simple Timer</h1>
 <p align="center">Type a time. Get to work.<br><a href="https://sbodine-lab.github.io/simple-timer/">See it in action</a> · <a href="https://github.com/sbodine-lab/simple-timer/releases/latest/download/Simple-Timer.zip">Download for Mac</a></p>
 
-A small timer that floats on your screen, and Pip, who helps you finish.
+A small Mac timer that floats over your windows. Pip, the round one, can bring you back when you drift off.
 
-- **Type it any way you like.** `25`, `1h 30m`, `until 3pm`, or `25 outline the essay`.
-- **Pip notices.** Open YouTube halfway through and Pip asks if it's for this. Say no, and Pip carries you back. You decide if you want that on.
-- **Every session builds your town.** The longer you stay with it, the bigger the building. The town keeps your hours and your seasons.
-- **Pip keeps count.** Add a deadline and Pip knows how many days are left.
+- **Type it any way you like.** `25`, `1h 30m`, `until 3pm` or `25 outline the essay`.
+- **Pip brings you back.** Open YouTube during a timer and Pip asks if it's for this. Say no and Pip carries your mouse pointer back to your work. Move the mouse and Pip lets go. This is off until you turn it on.
+- **Block the sites you waste time on.** Open one and your own reminder takes its place, whenever Simple Timer is open or only during timers.
+- **Your sessions build a town.** Work for 10 minutes or more and a building goes up. Longer sessions build bigger ones. It's night in the town when it's night for you, and the seasons change too.
+- **Pip counts the days to your deadlines.** Type one in or let Pip find them in your calendar.
 
-No account, no ads, no tracking. Nothing leaves your Mac.
+You don't need an account and there are no ads or tracking. Nothing leaves your Mac.
 
 ## Install
 
@@ -41,7 +42,7 @@ open "build/Simple Timer.app"
 
 Only if you turn these on:
 
-- **Your browser**, so Pip can see which website is in front during a session. Works with Chrome, Safari and similar.
+- **Your browser**, so Simple Timer can read the web addresses of your tabs, to bring you back to work and to block sites. It never reads what's on the pages. Works with Chrome, Safari, Edge, Brave, Arc, Vivaldi and Dia, not Firefox.
 - **Your calendar**, so Pip can find deadlines in it.
 
 ## Where things are
@@ -56,7 +57,7 @@ Only if you turn these on:
 | `TimerModel.swift` | Counting, saving and restoring |
 | `Understand.swift` | Reads typed times such as "54min and 2sec" |
 | `TimerView.swift`, `Controls.swift` | Layout, typing, mouse, scroll and pinch, and the capsule buttons |
-| `Backgrounds.swift` | The themes |
+| `Backgrounds.swift`, `Look.swift` | The themes on the timer, and what each does to the windows |
 | `Placing.swift` | Where the timer is and how large: snapping, resizing, staying on the screen |
 | **The windows** | |
 | `Window.swift` | The plain window they all are |
@@ -72,8 +73,9 @@ Only if you turn these on:
 | **Pip and the town** | |
 | `Pip.swift` | Moods, the slow breath and the hop, presents and when each is earned |
 | `Game.swift` | Sessions (10 minutes, or 3 for a goal reached; ending early counts), labels, streaks, presents |
-| `Aims.swift`, `Deadlines.swift` | Goals ("25 outline the essay") and the question halfway, and the big days coming up |
-| `Focus.swift`, `Browser.swift`, `Carry.swift` | Which app or website is in front, asking the browser, and Pip carrying you back |
+| `Aims.swift`, `Deadlines.swift` | Goals ("25 outline the essay") and how long they really take, and the big days coming up |
+| `Focus.swift`, `Browser.swift`, `Carry.swift` | Which app or website is in front, asking the browser, and Pip taking the pointer back to your work |
+| `Block.swift` | The sites that stay shut, and the page you see instead |
 | `Town.swift`, `TownArt.swift` | The living island, and its pictures |
 | `Weather.swift`, `Holiday.swift` | Time of day, seasons and the moon, and each holiday with its greeting and outfit |
 
@@ -83,19 +85,21 @@ All of these are in `Sources`. The checks are in `Tests`. `Art/make-icons.py` an
 
 The pictures are small clay things under one lamp, so everything you press belongs to the same world. Not glass.
 
-- Light comes from above, and nearer means a longer, softer shadow. Fields are pressed into the page, and each page has one thick coral key.
+- Light comes from above, and nearer means a longer, softer shadow. Fields are pressed into the page, and each page has one thick key in the theme's accent.
 - Down is instant, up is a spring. Words never move.
-- Nothing starts moving because of this. With the pointer still there is nothing to draw.
+- These effects only run when you move or press something. With the pointer still there is nothing to draw.
 - For a new button, subclass `SoftButton` and give it a `Thing`, `QuietFace` or `KeyCap` from `Touch.swift`. `Pill` is the shortest example. To pick from pictures, use `StandingButton` in `Tiles.swift`.
 
 ## Good to know
 
 - Writing words for the app or the page? Read [VOICE.md](VOICE.md) first.
 - The town and the icons were made in Blender by the scripts in `Art`, and every sound is made in code. Jingle Bells is an old tune that belongs to everyone.
-- The town on the website is drawn by the app itself: run `Art/page/make.sh` after changing it.
+- The town and the timers on the website are drawn by the app itself: run `Art/page/make.sh` after changing them.
 - Every version starts at the top of `CHANGELOG.md`. The app takes its version from there.
 - Buttons act when pressed, not after release, and sounds play on their own queue, so a click never waits.
-- The tests keep their own settings and never look at your screen or touch your town.
+- The tests keep their own settings. They never look at your screen, move your pointer or touch your town.
+- Blocking changes nothing on the Mac. While a browser is in front, Simple Timer checks its tabs about once a second and sends blocked ones to a page in `~/Library/Application Support/Simple Timer/Blocked`. With the app closed, nothing is blocked.
+- A theme needs a case in `Theme`, its drawing in `Backgrounds.swift` and its colors in `Look.swift`.
 
 ## License
 

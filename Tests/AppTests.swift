@@ -10,9 +10,15 @@ func launch(with saved: [String: Any] = [:]) -> AppDelegate {
     let d = AppDelegate()
     NSApplication.shared.setActivationPolicy(.accessory)
     d.sounds.volume = 0
-    d.focus.looks = false; d.metPip = true
+    d.focus.looks = false; d.blocker.looks = false; d.metPip = true
+    d.carrier.hands = StillHands()
     d.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
     return d
+}
+/// A mouse nobody has: the checks say where it is and when it is touched, and the real one is never moved.
+final class StillHands: Hands {
+    var place = NSPoint(x: 700, y: 500), moved = 100.0, pressed = 100.0, holding = false, puts = 0
+    func put(_ p: NSPoint) { place = p; puts += 1 }
 }
 /// Forgets everything the run saved. It has a name of its own, so this is never the real app's.
 func forget() { UserDefaults().removePersistentDomain(forName: ProcessInfo.processInfo.processName) }
@@ -21,7 +27,7 @@ func forget() { UserDefaults().removePersistentDomain(forName: ProcessInfo.proce
 func use() {
     let d = launch()
     d.welcomed = true; d.model.reset()
-    goals(d); next(d); dates(d); practice(d)
+    goals(d); next(d); dates(d); practice(d); blocking(d)
     result("use"); forget()
 }
 /// How it feels and what the season does to it.
@@ -156,7 +162,7 @@ func ui() {
     let clicksBefore = d.sounds.count, wasAlarm = d.sounds.alarm
     d.setAlarm(.marimba); check(d.sounds.count, clicksBefore + 1, "picking an alarm plays it"); check(d.sounds.alarm, .marimba, "picks it")
     d.setAlarm(nil); d.sounds.playAlarm(); check(d.sounds.count, clicksBefore + 2, "None only taps")
-    d.sounds.clicksOn = false; d.setAlarm(.bell); d.sounds.play(.tap); check(d.sounds.count, clicksBefore + 3, "clicks off still rings")
+    d.sounds.clicksOn = false; d.setAlarm(.harp); d.sounds.play(.tap); check(d.sounds.count, clicksBefore + 3, "clicks off still rings")
     d.setAlarm(wasAlarm); d.sounds.stopAlarm(); d.sounds.clicksOn = true
     _ = since(); d.today.show(takeFocus: false); d.today.window!.displayIfNeeded(); CATransaction.flush()
     let first = since(); d.today.show(takeFocus: false); d.today.window!.displayIfNeeded(); CATransaction.flush()
@@ -165,7 +171,7 @@ func ui() {
     d.today.show(takeFocus: false, built: true); wait(0.1); check(app.keyWindow == nil, true, "today does not take the keyboard")
     d.today.choose(d.game.labels[0]); check(d.game.today.count, 1, "one session so far"); d.today.window!.close()
 
-    model.reset(); d.setTheme(.paper); d.settings.show(takeFocus: false)
+    model.reset(); d.setTheme(.clay); d.settings.show(takeFocus: false)
     wait(0.3)
     if let w = app.windows.first(where: { $0.title == "Simple Timer" && $0 !== panel && $0.isVisible }) {
         let tile = w.contentView!.hitTest(NSPoint(x: 80, y: w.contentView!.bounds.height - 80))!
@@ -203,7 +209,7 @@ func ui() {
     bubble("Next"); inWelcome(DayTile.self)[1].performClick(nil); check(d.game.size, .medium, "picks a day"); check(d.welcome.page, .day, "and stays to show it")
     bubble("Back"); bubble("Back"); bubble("Back"); check(d.welcome.page, .pip, "back"); bubble("Skip"); check(d.welcome.page, .day, "skip goes to the end")
     let place = panel.frame
-    bubble("10"); check(model.displayText, "10 min", "welcome starts a timer"); check(d.welcome.window == nil, true, "and closes"); check(d.welcomed, true, "and is done"); check(d.game.labels.map(\.name), ["Writing", "School"], "with the work that was picked")
+    bubble("10"); check(model.displayText, "10 min", "welcome starts a timer"); check(d.welcome.window == nil, true, "and closes"); check(d.welcomed, true, "and is done"); check(d.game.labels.map(\.name), ["Creative", "School"], "with the work that was picked")
     wait(0.8); checkAwake(panel.frame, place, "the timer lands in its place")
 
     // Someone who saw an earlier welcome keeps their own kinds of work.
@@ -216,14 +222,13 @@ func ui() {
     d.setFocus(true); d.startTimer(1500); var t = 100.0
     func be(_ p: Focus.Place, for s: Double) { d.focus.arrive(p, at: t); t += s; d.focus.arrive(p, at: t) }
     be(docs, for: 60); check(view.question, nil, "work is never questioned"); be(tube, for: 2); check(view.question, nil, "a glance is fine")
-    be(tube, for: 4); check(view.question, "YouTube", "then Pip asks"); check(model.running, true, "while time goes on"); check(buttons(view).map(\.toolTip!), ["It's for this session", "Take me back to work"], "yes or no")
-    be(docs, for: 1); check(view.question, nil, "leaving answers it"); be(tube, for: 5); press("It's for"); check(view.question, nil, "yes"); be(docs, for: 1); be(tube, for: 60); check(model.running, true, "yes lasts for the session"); check(d.focus.wandered, false, "and is not wandering")
+    be(tube, for: 4); check(view.question, "YouTube", "then Pip asks"); check(model.running, true, "while time goes on"); check(buttons(view).map(\.toolTip!), ["It's fine today", "Take me back to work"], "yes or no")
+    be(docs, for: 1); check(view.question, nil, "leaving answers it"); be(tube, for: 5); press("It's fine"); check(view.question, nil, "yes"); be(docs, for: 1); be(tube, for: 60); check(model.running, true, "yes lasts for the session"); check(d.focus.wandered, false, "and is not wandering")
+    d.startTimer(1500); be(tube, for: 60); check(model.running, true, "and for the day"); d.focus.forget()
     d.startTimer(1500); be(tube, for: 5); press("Take me back"); check(model.held, true, "no makes the time wait"); check(model.running, false, "really"); check(d.focus.wandered, true, "and counts as wandering")
-    check(d.carrier.panel?.isVisible, true, "Pip comes to get you"); check(app.keyWindow == nil, true, "without taking the keyboard"); wait(1)
-    let carried = d.carrier.panel!.frame, screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }!.visibleFrame; check(abs(carried.midX - screen.midX) < 2, true, "to the middle of the screen")
-    d.carrier.leave(); wait(1); checkAwake(d.carrier.panel == nil, true, "and goes home")
+    carrying(d)
     be(docs, for: 0.1); check(model.running, true, "coming back carries on"); be(tube, for: 3); check(model.running, true, "a moment to turn round"); be(tube, for: 3); check(model.held, true, "then it waits without asking")
-    click(NSPoint(x: 115, y: 70)); check(model.running, true, "a click says it was work after all"); be(tube, for: 60); check(model.running, true, "for this session")
+    click(NSPoint(x: 115, y: 70)); check(model.running, true, "a click says it was work after all"); be(tube, for: 60); check(model.running, true, "for the day"); d.focus.forget()
     d.startTimer(1500); be(tube, for: 11); check(model.held, true, "remembered next time"); d.setFocus(false); check(model.running, true, "switching it off lets go"); d.focus.unmark(tube.id); d.setFocus(true)
     d.togglePause(); check(model.held, false, "your own pause is just a pause"); d.togglePause(); d.resetTimer(); check(view.question, nil, "nothing left over"); d.setFocus(false); d.startTimer(600)
 
@@ -286,23 +291,21 @@ func goals(_ d: AppDelegate) {
     let before = d.game.sessions.count
     func skip(_ s: Double) { d.model.add(-s) }
     check(d.begin("25 outline the essay"), true, "a goal starts a timer"); check(d.model.total, 1500, "for 25 minutes"); check(d.view.aim, "Outline the essay", "it is shown")
-    d.aims.asked(); d.reached()
+    d.reached()
     check(d.model.hasTimer, false, "done early ends it"); check(d.game.sessions.count, before, "seconds of work build nothing"); check(d.aims.records.last?.done, true, "but it is remembered"); check(d.view.praise != nil, true, "a kind word")
-    d.begin("25 outline the essay"); d.checkIn(); check(d.view.ask, .halfway, "Pip asks")
-    d.answer(false); check(d.model.remaining <= 300, true, "stuck leaves five minutes"); check(d.view.ask == nil, true, "question gone"); check(d.view.aim, "5 more, then move on", "and says so")
-    skip(299); wait(1.2)
+    d.begin("25 outline the essay"); skip(1499); wait(1.2)
     check(d.model.finished, true, "time is up"); check(d.view.ending, .done, "did you finish?")
     d.stopAlarm(); check(d.model.finished, true, "the first tap only quiets it")
-    d.ended(false); check(d.view.ending, .moveOn(5), "time to move on?")
-    d.ended(false); check(d.model.remaining > 298, true, "five more"); check(d.aims.now?.round, 2, "second round")
-    skip(299); wait(1.2); d.ended(false); d.ended(true)
+    d.ended(false); check(d.view.ending, .moveOn(10), "time to move on?")
+    d.ended(false); check(d.model.remaining > 598, true, "ten more"); check(d.aims.now?.round, 2, "second round")
+    skip(599); wait(1.2); d.ended(false); d.ended(true)
     check(d.model.hasTimer, false, "moved on"); check(d.aims.now == nil, true, "goal let go")
     // Work that ends early counts, breaks never do, and scrolling cannot end anything.
     func pretend(_ s: Double) { d.model.pretendWorked(s) }
     var n = d.game.sessions.count
     d.game.onBreak = false; d.game.label = d.game.labels[1]
     d.begin("45"); pretend(2400); d.resetTimer(); check(d.game.sessions.count, n + 1, "40 of 45 minutes counts"); check(d.game.sessions.last?.seconds, 2400, "for the time worked"); n += 1
-    d.begin("45"); pretend(700); d.begin("25 ib"); check(d.game.sessions.count, n + 1, "so does moving to a new timer"); check(d.game.sessions.last?.label, d.game.labels[1].name, "under the old label"); n += 1
+    d.begin("45"); pretend(700); d.begin("25 school"); check(d.game.sessions.count, n + 1, "so does moving to a new timer"); check(d.game.sessions.last?.label, d.game.labels[1].name, "under the old label"); n += 1
     d.begin("10 min break"); check(d.game.sessions.count, n, "too short to count"); check(d.model.lastDuration, 1500, "a break is not the usual time")
     pretend(900); d.begin("25"); check(d.game.sessions.count, n, "a break builds nothing"); check(d.game.onBreak, false, "back to work")
     d.begin("25"); pretend(1499); skip(1499); wait(1.2); n += 1; check(d.view.rests, true, "work ends with a break"); d.ended(false); check(d.game.onBreak, true, "the button starts it"); check(d.model.total, 300, "five minutes"); skip(299); wait(1.2); check(d.view.rests, false, "a break ends with work"); d.stopAlarm()
@@ -313,10 +316,10 @@ func goals(_ d: AppDelegate) {
     d.today.window?.close(); d.game.newGift = nil
     // Every question fits, even on a tiny timer.
     for size in [NSSize(width: 150, height: 56), NSSize(width: 100, height: 36)] {
-        d.panel.setFrame(NSRect(origin: d.panel.frame.origin, size: size), display: true); d.begin("25 outline the essay"); d.checkIn()
+        d.panel.setFrame(NSRect(origin: d.panel.frame.origin, size: size), display: true); d.begin("25 outline the essay"); d.view.question = "YouTube"
         let shown = d.view.subviews.compactMap { $0 as? CapsuleButton }.filter { !$0.isHidden }
         check(shown.count, 2, "both answers on \(Int(size.width))"); check(shown.allSatisfy { d.view.bounds.contains($0.frame) }, true, "inside it")
-        d.answer(true); check(d.panel.frame.size, size, "back to its size"); d.resetTimer()
+        d.view.question = nil; check(d.panel.frame.size, size, "back to its size"); d.resetTimer()
     }
     d.panel.setFrame(NSRect(origin: d.panel.frame.origin, size: NSSize(width: 230, height: 96)), display: true)
     d.begin("25 a second goal"); d.begin("10"); check(d.aims.now == nil, true, "a plain timer has no goal"); check(d.view.aim == nil, true, "and shows none")
@@ -447,14 +450,12 @@ func holiday(_ d: AppDelegate) {
     defer { g.now = was; g.store.removeObject(forKey: "pip.kept"); g.holidays = .calendar; d.decorate() }
     g.holidays = .calendar; g.now = { at(1, 5) }; d.sounds.alarm = .chime; d.decorate(); g.now = { at(12, 20) }; d.decorate()
     let hat = Gift.all.first { $0.id == "straw" }!, had = g.wearing.filter { $0 != "santa" }
-    check(g.wearing.contains("santa"), true, "a Santa hat by itself"); check(d.sounds.ringing, .jingle, "and the jingle"); check(d.sounds.alarm, .chime, "without losing the chime"); check(g.nextGift?.id != "santa", true, "not a present to wait for")
-    d.sounds.pick(.bowl); check(d.sounds.ringing, .bowl, "another alarm wins"); d.sounds.pick(.jingle); check(d.sounds.ringing, .jingle, "and back"); check(d.sounds.alarm, .bowl, "the usual one is remembered")
-    d.sounds.pick(nil); check(d.sounds.ringing, nil, "silence stays silent"); d.sounds.pick(.chime)
+    check(g.wearing.contains("santa"), true, "a Santa hat by itself"); check(d.sounds.alarm, .chime, "and your own alarm"); check(g.nextGift?.id != "santa", true, "not a present to wait for")
     if g.has(hat) { g.wear(hat, true); check(g.wearing.contains("santa"), false, "another hat replaces it"); check(g.wearing.contains("straw"), true, "and is on") }
     g.wear(.santa, true); check(g.wearing.contains("santa"), true, "Santa again"); check(g.wearing.contains("straw"), false, "one hat at a time")
-    g.now = { at(1, 2) }; d.decorate(); check(g.wearing.contains("santa"), false, "gone after New Year"); check(d.sounds.ringing, .chime, "the usual alarm is back"); check(Set(had).isSubset(of: g.wearing), true, "and what was on before")
+    g.now = { at(1, 2) }; d.decorate(); check(g.wearing.contains("santa"), false, "gone after New Year"); check(Set(had).isSubset(of: g.wearing), true, "and what was on before")
     // Working through a holiday keeps its outfit.
-    g.now = { at(10, 30) }; d.decorate(); check(g.wearing.contains("witch"), true, "a witch hat"); check(d.sounds.ringing, .chime, "and no jingle")
+    g.now = { at(10, 30) }; d.decorate(); check(g.wearing.contains("witch"), true, "a witch hat")
     let gift = g.newGift; g.newGift = nil; g.store.removeObject(forKey: "pip.kept"); let s = g.finish(worked: 1500)!; check(g.newGift, .witch, "earned for good"); g.newGift = nil
     g.now = { at(11, 5) }; d.decorate(); check(g.wearing.contains("witch"), false, "put away"); check(g.gifts.contains(.witch), true, "but in the wardrobe"); check(g.gifts.contains(.santa), false, "unlike one never earned")
     g.wear(.witch, true); check(g.wearing.contains("witch"), true, "any day of the year"); g.wear(.witch, false); g.remove(s); g.newGift = gift
@@ -516,4 +517,43 @@ func practice(_ d: AppDelegate) {
     w.show(takeFocus: false); check(w.page, .build, "back where it was"); check(w.built, false, "to try again"); w.demo!.submit(""); check(w.demo!.model.running, true, "Return alone takes the pale time"); w.go(to: .pip); check(w.demo!.model.hasTimer, false, "leaving the page stops it")
     w.window!.close(); d.welcomed = true; d.metPip = true
     d.defaults.set(was, forKey: "town.starter")
+}
+
+/// Pip takes the pointer to your work, and never once you touch anything.
+func carrying(_ d: AppDelegate) {
+    let hands = d.carrier.hands as! StillHands, c = d.carrier, area = NSScreen.screens[0].visibleFrame
+    let work = NSRect(x: area.midX - 100, y: area.midY - 200, width: 500, height: 400), goal = NSPoint(x: work.midX, y: work.midY + 40)
+    c.leave(); wait(1)
+    var opened = 0
+    func go(takes: Bool = true) { hands.moved = 100; hands.pressed = 100; hands.holding = false; hands.puts = 0; opened = 0; hands.place = NSPoint(x: area.minX + 300, y: area.minY + 300)
+        c.show(.init(title: "Hey. Back we go.", reason: "Exam is tomorrow."), from: d.panel.frame, takes: takes, target: { work }) { opened += 1 } }
+    func until(_ s: Carrier.Step, _ most: Double = 3) -> Bool { let t = CACurrentMediaTime(); while c.step != s, CACurrentMediaTime() - t < most { wait(0.01) }; return c.step == s }
+    // Not in the middle of a word, a click or a drag.
+    go(); c.leave(); wait(1.2); hands.pressed = 0.1
+    c.show(.init(title: "a", reason: "b"), from: d.panel.frame, takes: true, target: { work }) { opened += 1 }
+    wait(0.5); check(c.step, .wait, "waits while you type"); check(c.panel == nil, true, "out of sight"); hands.pressed = 100; hands.holding = true; wait(0.3); check(c.step, .wait, "and while you drag"); c.leave(); check(c.step, .none, "nothing to undo")
+    guard !locked else { return }
+    go(); check(until(.carry), true, "takes hold"); check(opened, 1, "your work comes up then"); check(NSApplication.shared.keyWindow == nil, true, "without taking the keyboard")
+    check(until(.tell), true, "gets there"); check(abs(hands.place.x - goal.x) < 2 && abs(hands.place.y - goal.y) < 2, true, "in the middle of your work, \(hands.place) for \(goal)"); check(hands.puts > 20, true, "smoothly, in \(hands.puts) steps")
+    let n = hands.puts; wait(0.5); check(hands.puts, n, "and lets go of it there"); hands.place.x += 400; hands.pressed = 0; wait(1.5); check(c.step, .none, "gone as soon as you work again")
+    go(); _ = until(.carry); wait(0.25); hands.moved = 0; wait(0.1); let left = hands.puts; check(c.step, .leave, "a hand on the mouse and Pip lets go"); wait(0.4); check(hands.puts, left, "for good"); _ = until(.none)
+    go(); _ = until(.carry); wait(0.1); hands.pressed = 0; wait(0.05); check(c.step, .leave, "so does any key, like Escape"); _ = until(.none)
+    go(); _ = until(.reach); hands.pressed = 0; wait(0.05); check(opened, 0, "and before Pip had hold of it nothing opens"); _ = until(.none)
+    go(takes: false); check(until(.tell), true, "switched off, Pip only comes along"); check(hands.puts, 0, "and the mouse is yours"); check(opened, 1, "your work still comes up"); c.leave(); _ = until(.none)
+}
+
+/// The sites that stay shut.
+func blocking(_ d: AppDelegate) {
+    let b = d.blocker
+    check(Blocker.read("Instagram, https://www.reddit.com/r/all  m.youtube.com, instagram.com"), ["instagram.com", "reddit.com", "youtube.com"], "reads a list")
+    b.set(["instagram.com", "example.org"])
+    check(b.match("https://www.instagram.com/reels/"), "instagram.com", "any page of it"); check(b.match("http://l.instagram.com"), "instagram.com", "any part of it"); check(b.match("https://notinstagram.com"), nil, "but not a lookalike"); check(b.match("https://example.com/?u=instagram.com"), nil, "or a mention"); check(b.match("file:///instagram.com"), nil, "or a file")
+    check(b.on, true, "always"); b.always = false; check(b.on, false, "or only"); b.working = true; check(b.on, true, "with a timer"); b.working = false; b.always = true
+    let again = Blocker(defaults: d.defaults); check(again.sites, b.sites, "remembered")
+    check(b.words, Blocker.usualWords, "something kind to start with"); b.words = "Say <hi> & \"go\""
+    let page = Blocker.page("instagram.com", b.words)!, html = try! String(contentsOf: page, encoding: .utf8)
+    check(html.contains("Not Instagram"), true, "says which"); check(html.contains("Say &lt;hi&gt; &amp; &quot;go&quot;"), true, "in your words, as typed"); check(html.contains("http://") || html.contains("https://"), false, "and asks nothing of the internet"); check(html.contains("base64,iVBOR"), true, "with Pip"); check(Blocker.isOwn(page.absoluteString), true, "known as our own")
+    b.words = "  "; check(b.words, Blocker.usualWords, "empty is the kind one again")
+    d.settings.block("example.org", sure: { gone in gone.isEmpty }); check(b.sites, ["instagram.com", "example.org"], "thinking again keeps it")
+    d.settings.block("example.org", sure: { _ in true }); check(b.sites, ["example.org"], "or lets it go"); d.settings.block("", sure: { _ in true }); check(b.on, false, "nothing on the list, nothing blocked")
 }

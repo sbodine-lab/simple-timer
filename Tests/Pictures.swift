@@ -7,7 +7,7 @@ func setupPictures(_ folder: String) {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     let d = AppDelegate()
-    d.sounds.volume = 0; d.focus.looks = false
+    d.sounds.volume = 0; d.focus.looks = false; d.blocker.looks = false; d.carrier.hands = StillHands()
     d.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
     d.panel.orderOut(nil)
     app.applicationIconImage = NSImage(contentsOfFile: "AppIcon.icns")
@@ -23,7 +23,15 @@ func setupPictures(_ folder: String) {
     for (name, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
         w.appearance = NSAppearance(named: look); shoot(w, "setup-\(name)")
     }
+    d.focus.on = true; d.blocker.set(["instagram.com", "reddit.com"]); d.settings.refresh(); w.appearance = nil; shoot(w, "setup-blocks"); d.focus.on = false; d.blocker.set([])
     w.close()
+    d.welcomed = true; d.metPip = true
+    for t in Theme.allCases {
+        d.setTheme(t); d.openHome(takeFocus: false); d.today.open(.today); d.today.stage?.settle(); shoot(d.today.window!, "look-\(t.rawValue)-today")
+        d.today.open(.town); d.today.stage?.settle(); shoot(d.today.window!, "look-\(t.rawValue)-town"); d.today.window!.close()
+        d.settings.show(takeFocus: false); shoot(w, "look-\(t.rawValue)-settings"); w.close()
+    }
+    d.setTheme(.original); d.welcomed = false; d.metPip = false
     d.welcome.show(takeFocus: false)
     for (i, p) in Welcome.Page.allCases.enumerated() { d.welcome.go(to: p); shoot(d.welcome.window!, "welcome-\(i + 1)") }
     d.welcome.go(to: .build); d.welcome.demo!.submit("0:01"); for _ in 0..<60 where !d.welcome.built { wait(0.1) }; shoot(d.welcome.window!, "welcome-3b")
@@ -33,7 +41,7 @@ func setupPictures(_ folder: String) {
     let g = d.game
     g.size = .medium
     d.model.reset()
-    d.welcomed = true; d.metPip = true; d.focus.looks = false
+    d.welcomed = true; d.metPip = true; d.focus.looks = false; d.blocker.looks = false; d.carrier.hands = StillHands()
     d.today.show(takeFocus: false); shoot(d.today.window!, "today-1fresh")
     d.today.open(.town); shoot(d.today.window!, "town-1empty"); d.today.open(.pip); shoot(d.today.window!, "pip-1fresh"); d.today.open(.today)
     let first = g.finish(worked: 1500)!; d.dressPip(); d.today.show(takeFocus: false, built: true); shoot(d.today.window!, "gift-1"); g.newGift = nil; g.remove(first); d.today.window!.close()
@@ -44,16 +52,17 @@ func setupPictures(_ folder: String) {
         for i in 0..<n { g.label = g.labels[i % 3]; _ = g.finish(worked: 1500, done: i % 2 == 0) }
     }
     g.now = { real }
-    g.addLabel("Case club")
+    g.addLabel("Reading")
     for (i, m) in [25, 50, 45].enumerated() { g.label = g.labels[i]; _ = g.finish(worked: Double(m) * 60) }
     g.label = g.labels[0]; g.newGift = nil
     d.today.show(takeFocus: false); shoot(d.today.window!, "today-2going")
     d.today.window!.appearance = NSAppearance(named: .darkAqua); shoot(d.today.window!, "today-3dark")
     d.today.open(.town); shoot(d.today.window!, "town-3dark"); d.today.window!.appearance = nil; d.today.open(.pip); shoot(d.today.window!, "pip-2going"); d.today.open(.town); shoot(d.today.window!, "town-2going"); d.today.open(.today)
-    d.deadlines.add(d.deadlines.read("Superday in 3 days", label: "")!); d.today.show(takeFocus: false); shoot(d.today.window!, "date-1")
+    d.deadlines.add(d.deadlines.read("Exam in 3 days", label: "")!); d.today.show(takeFocus: false); shoot(d.today.window!, "date-1")
     for (i, look) in [NSAppearance.Name.aqua, .darkAqua].enumerated() {
         let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first!
-        d.carrier.show(.init(title: i == 0 ? "Hey. Back we go." : "I can do this all day.", reason: d.deadlines.nudge(d.deadlines.coming[0])), work: Spot(app: finder, address: nil, place: .init(id: "f", name: "Finder")), from: d.panel.frame, forWork: {}, halfway: {})
+        _ = finder
+        d.carrier.show(.init(title: i == 0 ? "Hey. Back we go." : "Again? Come on.", reason: d.deadlines.nudge(d.deadlines.coming[0])), from: d.panel.frame, takes: true, target: { nil }, forWork: i == 0 ? {} : nil) {}
         d.carrier.panel!.appearance = NSAppearance(named: look); wait(0.8); shoot(d.carrier.panel!, "carry-\(i)")
     }
     d.carrier.leave()
@@ -69,7 +78,7 @@ func setupPictures(_ folder: String) {
     p.setFrameOrigin(NSPoint(x: 40, y: 120))
     v.mouseEntered(with: NSEvent())
     for (i, s) in ["", "54min and 2sec", "45 min school", "until 3:45pm", "banana", "25 outline the essay"].enumerated() { v.field.stringValue = s; v.refresh(); shoot(p, "typed-\(i)") }
-    d.setTheme(.matcha); v.field.stringValue = "an hour and a half"; v.refresh(); shoot(p, "typed-9")
+    d.setTheme(.clay); v.field.stringValue = "an hour and a half"; v.refresh(); shoot(p, "typed-9")
     v.field.stringValue = ""; v.mouseExited(with: NSEvent()); d.model.start(1); wait(1.1); v.refresh(); shoot(p, "typed-6done")
     forget()
 }
@@ -95,7 +104,7 @@ func hands(_ folder: String) {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     let d = AppDelegate()
-    d.sounds.volume = 0; d.focus.looks = false; d.welcomed = true; d.metPip = true
+    d.sounds.volume = 0; d.focus.looks = false; d.blocker.looks = false; d.carrier.hands = StillHands(); d.welcomed = true; d.metPip = true
     d.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
     d.panel.orderOut(nil); d.model.reset()
     let g = d.game
@@ -159,9 +168,9 @@ func gallery(_ folder: String) {
         shot("\(t.rawValue)-6pip", t, medium) { m, v in v.wearing = ["bow"]; running(m, v) }
         shot("\(t.rawValue)-7asks", t, medium) { m, v in v.wearing = []; running(m, v); v.question = "YouTube" }
         shot("\(t.rawValue)-8waits", t, medium) { m, v in v.wearing = []; running(m, v); m.hold() }
-        for (i, a) in [Ask.halfway, .place("Instagram"), .moveOn(10)].enumerated() { shot("\(t.rawValue)-s\(i)", t, NSSize(width: 150, height: 56)) { m, v in v.wearing = []; running(m, v); v.ask = a } }
+        for (i, a) in [Ask.place("YouTube"), .place("Instagram"), .moveOn(10)].enumerated() { shot("\(t.rawValue)-s\(i)", t, NSSize(width: 150, height: 56)) { m, v in v.wearing = []; running(m, v); v.ask = a } }
         shot("\(t.rawValue)-g1aim", t, medium) { m, v in v.wearing = []; running(m, v); v.aim = "Outline the history essay for Monday" }
-        shot("\(t.rawValue)-g2half", t, medium) { m, v in v.wearing = []; running(m, v); v.ask = .halfway }
+        shot("\(t.rawValue)-g2built", t, medium) { m, v in v.wearing = ["bow"]; v.built = "school"; finished(m, v); v.rests = true; v.refresh() }
         shot("\(t.rawValue)-g3hover", t, medium, hover: true) { m, v in v.wearing = []; running(m, v); v.aim = "Outline" }
         shot("\(t.rawValue)-g4done", t, medium) { m, v in v.wearing = []; v.ending = .done; finished(m, v) }
         shot("\(t.rawValue)-g5move", t, medium) { m, v in v.wearing = []; v.ending = .moveOn(10); finished(m, v) }

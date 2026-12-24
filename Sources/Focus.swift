@@ -16,7 +16,7 @@ final class Focus {
     /// Drifted off at least once in this session.
     private(set) var wandered = false
     /// The Mac has been told not to let us see websites.
-    private(set) var blocked = false { didSet { if blocked != oldValue { onBlocked() } } }
+    var blocked = false { didSet { if blocked != oldValue { onBlocked() } } }
     var onBlocked: () -> Void = {}
     var onChange: (State, State) -> Void = { _, _ in }
 
@@ -25,7 +25,8 @@ final class Focus {
     /// How often this session.
     private(set) var drifts = 0
     private var since = 0.0
-    private var excused: Set<String> = []
+    /// What you said yes to today, so the same question never comes twice in a day.
+    private var excused: Set<String> = [], excusedOn = 0
     private var timer: Timer?
     private let queue = DispatchQueue(label: "focus", qos: .utility)
     private var asking = false, round = 0
@@ -41,8 +42,14 @@ final class Focus {
 
     // MARK: Watching
 
-    /// A new session starts with a clean slate.
-    func begin() { excused = []; wandered = false; drifts = 0; work = nil; strayed = nil; since = 0; place = nil; state = .fine }
+    /// A new session starts with a clean slate, apart from today's answers.
+    func begin() {
+        let day = Calendar.current.ordinality(of: .day, in: .era, for: Date().addingTimeInterval(-4 * 3600)) ?? 0
+        if day != excusedOn { excused = []; excusedOn = day }
+        wandered = false; drifts = 0; work = nil; strayed = nil; since = 0; place = nil; state = .fine
+    }
+    /// Asks about everything again.
+    func forget() { excused = [] }
 
     /// Looks around while there is something to look after, and does nothing at all otherwise.
     func watch(_ active: Bool) {
@@ -79,6 +86,7 @@ final class Focus {
                 self.asking = false
                 self.blocked = denied
                 guard mine == self.round, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+                if Blocker.isOwn(address) { return } // where a blocked site was: neither work nor drifting
                 // A blank tab, or a browser that will not say, is just the browser.
                 let p = address.flatMap(Self.host).map(Self.site) ?? Place(id: id, name: name)
                 self.arrive(p, at: Self.now, spot: Spot(app: front, address: address, place: p))
@@ -104,7 +112,7 @@ final class Focus {
 
     // MARK: Answering
 
-    /// Yes counts for this session only, so tomorrow's videos still get the question.
+    /// Yes counts for today, so tomorrow's videos still get the question.
     func answer(_ work: Bool) {
         guard case .asking(let p) = state else { return }
         if work { excused.insert(p.id); state = .fine } else { mark(p); drift(p) }
@@ -115,7 +123,7 @@ final class Focus {
         excused.insert(p.id)
         state = .fine
     }
-    /// It was work after all, for the rest of this session.
+    /// It was work after all, for the rest of the day.
     func excuse(_ p: Place) { excused.insert(p.id); place = nil; state = .fine }
     func mark(_ p: Place) { distractions[p.id] = p.name; excused.remove(p.id); defaults.set(distractions, forKey: "focus.places") }
     func unmark(_ id: String) { distractions[id] = nil; excused.insert(id); defaults.set(distractions, forKey: "focus.places") }

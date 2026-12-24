@@ -96,7 +96,7 @@ final class BubbleButton: SoftButton {
     private var words: NSAttributedString {
         NSAttributedString(string: title, attributes: [
             .font: roundedFont(big ? 26 : filled ? 15 : 12, filled ? .bold : .medium),
-            .foregroundColor: filled ? NSColor.white : .secondaryLabelColor])
+            .foregroundColor: filled ? Look.word : .secondaryLabelColor])
     }
     override func draw(_ dirtyRect: NSRect) {
         // A key has its words on its cap.

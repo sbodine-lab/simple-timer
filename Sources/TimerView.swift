@@ -82,8 +82,7 @@ struct Edges: OptionSet {
 /// Something Pip asks, in place of the time. The first answer is the main one.
 struct Ask: Equatable {
     var text: String, yes = "Yes", no = "No", yesTip = "", noTip = "", mood = Mood.wow
-    static func place(_ name: String) -> Ask { Ask(text: name + " for this?", yesTip: "It's for this session", noTip: "Take me back to work") }
-    static let halfway = Ask(text: "On track?", yes: "Yes", no: "Stuck", yesTip: "Carry on", noTip: "Five more minutes, then on to something else", mood: .happy)
+    static func place(_ name: String) -> Ask { Ask(text: name + " for this?", yesTip: "It's fine today", noTip: "Take me back to work") }
     static let done = Ask(text: "Did you finish?", yes: "Did it", no: "Not yet", yesTip: "Plant a flag", noTip: "See what to do next", mood: .happy)
     static func moveOn(_ minutes: Int) -> Ask { Ask(text: "Time to move on?", yes: "Move on", no: "\(minutes) more", yesTip: "Let it go for now", noTip: "Keep at it for \(minutes) minutes", mood: .wow) }
 }
@@ -106,7 +105,6 @@ protocol TimerViewDelegate: AnyObject {
     func makeRoom(_ needed: Bool)
     func describe(_ typed: String) -> String
     func stepped(up: Bool)
-    func released()
     func windowMoved()
     func windowResized()
     func resize(edges: Edges, from start: NSRect, by delta: NSSize, keepShape: Bool)
@@ -149,7 +147,6 @@ final class TimerView: NSView, NSTextFieldDelegate {
     let field = NSTextField()
     private let background = BackgroundView()
     private let words = TextLayerView()
-    private var glass: NSView?
     private var controls: ControlRow!
     private var pauseButton: CapsuleButton!
     private var chips: [CapsuleButton] = []
@@ -158,6 +155,9 @@ final class TimerView: NSView, NSTextFieldDelegate {
     private var yesButton: CapsuleButton!
     private var noButton: CapsuleButton!
     private let pip = PipView(.work, [])
+    /// What the session that just ended has built. It comes down next to the words.
+    var built: String? { didSet { if built != oldValue { refresh() } } }
+    private let home = NSImageView()
     private var hovering = false { didSet { if hovering != oldValue { refresh() } } }
 
     init(model: TimerModel, theme: Theme, frame: NSRect) {
@@ -173,8 +173,13 @@ final class TimerView: NSView, NSTextFieldDelegate {
 
         pip.isHidden = true
         addSubview(pip)
-        yesButton = CapsuleButton(text: "Yes", tip: "It's for this session") { [weak self] in self?.delegate?.answer(true) }
-        noButton = CapsuleButton(text: "No", tip: "Wait for me while I'm there") { [weak self] in self?.delegate?.answer(false) }
+        home.isHidden = true
+        home.wantsLayer = true
+        home.imageScaling = .scaleProportionallyUpOrDown
+        home.setAccessibilityElement(false)
+        addSubview(home)
+        yesButton = CapsuleButton(text: "Yes", tip: "It's fine today") { [weak self] in self?.delegate?.answer(true) }
+        noButton = CapsuleButton(text: "No", tip: "Take me back to work") { [weak self] in self?.delegate?.answer(false) }
         addSubview(yesButton)
         addSubview(noButton)
         pauseButton = CapsuleButton(symbol: "pause.fill", tip: "Pause (⌃⌥P)") { [weak self] in self?.delegate?.togglePause() }
@@ -195,7 +200,6 @@ final class TimerView: NSView, NSTextFieldDelegate {
         againButton = CapsuleButton(text: "Again", tip: "Start the same timer again") { [weak self] in self?.delegate?.ended(false) }
         addSubview(stopButton)
         addSubview(againButton)
-        (controls.buttons + [stopButton, againButton, yesButton, noButton]).forEach(clickOnRelease)
 
         field.isBordered = false
         field.drawsBackground = false
@@ -212,8 +216,6 @@ final class TimerView: NSView, NSTextFieldDelegate {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    private func clickOnRelease(_ b: CapsuleButton) { b.onRelease = { [weak self] in self?.delegate?.released() } }
-
     /// Rebuilds the quick time buttons after they change in Settings.
     func makeChips() {
         chips.forEach { $0.removeFromSuperview() }
@@ -221,7 +223,6 @@ final class TimerView: NSView, NSTextFieldDelegate {
             CapsuleButton(text: "\(m)", tip: "Start \(m) minutes") { [weak self] in self?.delegate?.startTimer(Double(m) * 60) }
         }
         chips.forEach(addSubview)
-        chips.forEach(clickOnRelease)
         fieldLayout = nil
         if field.superview != nil { refresh() }
     }
@@ -229,29 +230,6 @@ final class TimerView: NSView, NSTextFieldDelegate {
     // MARK: Showing the state
 
     private func applyTheme() {
-        glass?.removeFromSuperview()
-        glass = nil
-        if theme == .glass {
-            let v: NSView
-            if #available(macOS 26, *) {
-                let g = NSGlassEffectView()
-                g.style = .regular
-                v = g
-            } else {
-                let g = NSVisualEffectView()
-                g.material = .hudWindow
-                g.blendingMode = .behindWindow
-                g.state = .active
-                g.wantsLayer = true
-                g.layer?.masksToBounds = true
-                g.layer?.cornerCurve = .continuous
-                v = g
-            }
-            v.frame = bounds
-            v.autoresizingMask = [.width, .height]
-            addSubview(v, positioned: .below, relativeTo: background)
-            glass = v
-        }
         fieldLayout = nil
         // Only its own window: the examples in the welcome and settings must not darken theirs.
         if window?.contentView === self { window?.appearance = NSAppearance(named: theme.isLight ? .aqua : .darkAqua) }
@@ -269,7 +247,6 @@ final class TimerView: NSView, NSTextFieldDelegate {
         let w = bounds.width, h = bounds.height, phase = model.phase
         let middle = CGPoint(x: w / 2, y: h / 2)
         background.update(theme: theme, model: model, alarmHovered: hovering)
-        updateGlass()
         let ink = theme.ink(finished: model.finished)
         words.ink = ink
         controls.tint(ink)
@@ -309,7 +286,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
         case .input:
             words.item = nil
         }
-        if phase != .finished { setHidden(stopButton, true); setHidden(againButton, true) }
+        if phase != .finished { setHidden(home, true); setHidden(stopButton, true); setHidden(againButton, true) }
         if !asks { setHidden(yesButton, true); setHidden(noButton, true) }
         if phase == .timer, !asks { walk(!showControls && !showsSize) } else if phase == .input { setHidden(pip, true) }
         layoutInput(visible: phase == .input)
@@ -317,17 +294,6 @@ final class TimerView: NSView, NSTextFieldDelegate {
     }
 
     private func setHidden(_ v: NSView, _ hidden: Bool) { if v.isHidden != hidden { v.isHidden = hidden } }
-
-    private func updateGlass() {
-        let radius = BackgroundView.cornerRadius(bounds.height)
-        if #available(macOS 26, *), let g = glass as? NSGlassEffectView {
-            g.cornerRadius = radius
-            let tint = model.finished ? hsb(0, 0.85, 0.95, 0.2) : hsb(0.34 * model.fraction, 0.8, 0.9, 0.2)
-            g.tintColor = model.hasTimer ? NSColor(cgColor: tint) : nil
-        } else {
-            glass?.layer?.cornerRadius = radius
-        }
-    }
 
     /// Pip peeks over the bottom edge, right where the time has got to.
     private func walk(_ shown: Bool) {
@@ -347,27 +313,34 @@ final class TimerView: NSView, NSTextFieldDelegate {
     private func layoutPair(_ text: String, _ first: CapsuleButton, _ second: CapsuleButton, _ mood: Mood) {
         let w = bounds.width, h = bounds.height
         if h >= 50, w >= 140 {
-            let friend = wearing != nil && h >= 70 && w >= 150, size = min(timeSize(text.count + (friend ? 4 : 0), true), h * 0.36)
+            let friend = wearing != nil && h >= 70 && w >= 150, new = h >= 70 && w >= 200 && model.finished ? built : nil
+            let size = min(timeSize(text.count + (friend ? 4 : 0) + (new == nil ? 0 : 4), true), h * 0.36)
             let textSize = TextLayerView.size(of: text, size), textHeight = textSize.height
             let side = friend ? max(size * 2, h * 0.48) : 0, dot = side * PipView.dot, space = friend ? size * 0.35 : 0
+            let lot = new == nil ? 0 : h * 0.42, beside = new == nil ? 0 : size * 0.3 // the building and the air next to it
             first.layout(.stop(min(max(0.13 * h, h < 70 ? 11 : 12), 22)))
             let rowHeight = max(first.frame.height, second.frame.height), gap = 0.06 * h
             let bottom = (h - max(textHeight, dot) - gap - rowHeight) / 2, middle = bottom + rowHeight + gap + max(textHeight, dot) / 2
-            words.item = .init(text: text, size: size, center: CGPoint(x: (w + dot + space) / 2, y: middle), alpha: 1)
+            words.item = .init(text: text, size: size, center: CGPoint(x: (w + dot + space - lot - beside) / 2, y: middle), alpha: 1)
             if friend {
                 pip.mood = mood
                 pip.rim = true
                 let was = pip.isHidden || pip.frame.minY < 0
-                pip.frame = NSRect(x: ((w - textSize.width - dot - space - (side - dot)) / 2).rounded(), y: (middle - side * PipView.middle).rounded(), width: side, height: side * PipView.shape)
+                pip.frame = NSRect(x: ((w - textSize.width - dot - space - lot - beside - (side - dot)) / 2).rounded(), y: (middle - side * PipView.middle).rounded(), width: side, height: side * PipView.shape)
                 setHidden(pip, false)
                 if was { pip.hop(0.14) }
             } else { setHidden(pip, true) }
+            if let new {
+                let r = NSRect(x: ((w + textSize.width + dot + space + beside - lot) / 2).rounded(), y: (middle - lot * 0.5).rounded(), width: lot, height: lot)
+                if home.frame != r || home.image == nil || home.isHidden { home.frame = r; home.image = Icon.at(lot, new) }
+                if home.isHidden { setHidden(home, false); comeDown() }
+            } else { setHidden(home, true) }
             let x = (w - first.frame.width - 8 - second.frame.width) / 2
             place(first, x, bottom + rowHeight / 2)
             place(second, x + first.frame.width + 8, bottom + rowHeight / 2)
             setHidden(second, false)
         } else {
-            setHidden(pip, true)
+            setHidden(pip, true); setHidden(home, true)
             let size = max(10, min(0.42 * h, 0.86 * w / 10.2)), textWidth = TextLayerView.size(of: text, size).width
             first.layout(.stop(0.8 * size))
             let x = (w - textWidth - 0.5 * size - first.frame.width) / 2
@@ -376,6 +349,15 @@ final class TimerView: NSView, NSTextFieldDelegate {
             setHidden(second, true)
         }
         setHidden(first, false)
+    }
+
+    /// Set down from above, with a little weight.
+    private func comeDown() {
+        guard Feel.on, let layer = home.layer else { return }
+        let a = CASpringAnimation(keyPath: "transform.translation.y"), b = CABasicAnimation(keyPath: "opacity")
+        a.fromValue = bounds.height * 0.5; a.toValue = 0; a.stiffness = 260; a.damping = 19; a.duration = min(a.settlingDuration, 1)
+        b.fromValue = 0; b.toValue = 1; b.duration = 0.12
+        for x in [a, b] { x.beginTime = CACurrentMediaTime() + 0.25; x.fillMode = .backwards; layer.add(x, forKey: x.keyPath) }
     }
 
     private func place(_ v: NSView, _ x: CGFloat, _ middleY: CGFloat) {

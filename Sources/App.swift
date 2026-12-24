@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     let deadlines: Deadlines
     let news = News()
     let backups: Backups
+    let blocker: Blocker
     private(set) lazy var carrier = Carrier(app: self)
     private(set) var panel: FloatingPanel!
     private(set) var view: TimerView!
@@ -70,6 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         aims = Aims(defaults: defaults)
         deadlines = Deadlines(defaults: defaults)
         backups = Backups(defaults: defaults)
+        blocker = Blocker(defaults: defaults)
         super.init()
     }
 
@@ -89,6 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         model.onChange = { [weak self] in self?.modelChanged() }
         model.onFinish = { [weak self] in self?.timeIsUp() }
         focus.onChange = { [weak self] in self?.focusChanged(from: $0, to: $1) }
+        blocker.onCaught = { [weak self] in self?.caught($0) }
+        blocker.onDenied = { [weak self] in self?.focus.blocked = $0 }
         focus.onBlocked = { [weak self] in self?.settings.refresh() }
         PipView.sound = { [weak self] in self?.sounds.play($0) }
         decorate()
@@ -112,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
             let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             if let app, app != .current { self?.previousApp = app }
+            self?.blocker.check()
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in self?.keepOnScreen() }
@@ -134,6 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             }
         }
         modelChanged()
+        blocker.check()
         watchTheDay()
         QuietWindow.onClose = { [weak self] in
             guard let self, NSApp.isActive, ![welcome.window, today.window, settings.window, news.window].contains(where: { $0?.isVisible == true }) else { return }
@@ -217,7 +223,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             stopAlarm()
             return true
         }
-        view = TimerView(model: model, theme: Theme(rawValue: defaults.string(forKey: "theme") ?? "") ?? .original, frame: frame)
+        view = TimerView(model: model, theme: .named(defaults.string(forKey: "theme")), frame: frame)
+        Look.wear(view.theme)
         view.delegate = self
         view.menu = menu
         panel.contentView = view
@@ -231,9 +238,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private func modelChanged() {
         // Still looking while Pip waits, to notice when you are back.
         focus.watch((model.running || model.held) && !resting)
-        view.aim = model.hasTimer && !model.finished ? aims.now.map { $0.stuck ? "5 more, then move on" : $0.text } : nil
-        if model.running, !checking, view.ask == nil, aims.due(worked: model.worked, total: model.total) { checkIn() }
-        if checking, !model.running { checking = false }
+        blocker.working = (model.running || model.held) && !resting
+        view.aim = model.hasTimer && !model.finished ? aims.now?.text : nil
         view.refresh()
         if today.window?.isVisible == true { today.timeChanged() }
         let text = model.finished ? " done" : model.hasTimer ? " \(model.displayText)" : ""
@@ -272,7 +278,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         dropPlan()
         let before = game.goalMet, late = model.late, end = model.endedAt
         var built: Session?
-        checking = false
         if let a = aims.now { // one home for one thing, however many rounds it takes
             if !a.built { built = game.finish(worked: a.before + model.worked, at: end) }
             if built != nil { aims.built() }
@@ -285,6 +290,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             view.rests = built != nil
         }
         dressPip()
+        view.built = built?.icon
         game.onBreak = false
         view.refresh()
         dayDone = game.goalMet && !before
@@ -319,7 +325,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         game.onBreak = now
         breakAsked = false; leaving = nil; dayDone = false
         aims.close(done: false, worked: model.worked)
-        checking = false
         view.praise = nil
         today.note = nil
         if let aim { aims.begin(aim, guess: seconds) }
@@ -388,7 +393,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     /// Picking an alarm plays it, so there is no separate preview button.
     func setAlarm(_ alarm: Alarm?) {
-        sounds.pick(alarm)
+        sounds.alarm = alarm
         if alarm == nil { sounds.play(.tap) } else { sounds.playAlarm() }
         settings.refresh()
     }
@@ -411,22 +416,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         guard built != nil else { return }
         dressPip()
         if today.window?.isVisible == true || (game.goalMet && !before) || game.newGift != nil { today.show(takeFocus: false, built: true) }
-    }
-
-    /// Pip's question halfway. No answer is fine too: it goes away by itself.
-    private(set) var checking = false {
-        didSet { if checking != oldValue { view.ask = checking ? .halfway : view.question.map(Ask.place) } }
-    }
-    func checkIn() {
-        aims.asked()
-        checking = true
-        showPanel()
-        sounds.play(.pip)
-        let mine = aims.now
-        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in
-            guard let self, checking, aims.now?.text == mine?.text else { return }
-            checking = false
-        }
     }
 
     /// Finished it, early or on time: a flag goes up on its home.
@@ -455,10 +444,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if asked == .done {
             if first { return reached() }
             sounds.play(.tap)
-            view.ending = .moveOn(a.round == 1 && !a.stuck ? 10 : 5)
+            view.ending = .moveOn(a.round == 1 ? 10 : 5)
         } else if first { stopAlarm() } else {
             aims.again(worked: model.worked)
-            model.start(a.round == 1 && !a.stuck ? Aims.more : Aims.last, remember: false)
+            model.start(a.round == 1 ? Aims.more : Aims.last, remember: false)
             sounds.play(.start)
             giveBackFocus()
         }
@@ -555,7 +544,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             c.duration = 0.55
             c.timingFunction = CAMediaTimingFunction(controlPoints: 0.5, 0, 0.1, 1)
             panel.animator().setFrame(home, display: true)
-        }, completionHandler: { [weak self] in self?.sounds.play(.snap) })
+        })
     }
 
     func focusInput() {
@@ -592,31 +581,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     private func focusChanged(from old: Focus.State, to new: Focus.State) {
         if case .asking(let p) = new {
-            checking = false
             view.question = p.name
             showPanel()
-            sounds.play(.pip)
         } else { view.question = nil }
         if case .away(let p) = new {
-            if model.running { model.hold(); sounds.play(.pause) }
-            if case .away = old { return } // one lift for each time you drift
+            if model.running { model.hold() }
+            if case .away = old { return } // one trip for each time you drift
             carryBack(from: p)
-        } else if model.held { model.unhold(); sounds.play(.start) }
+        } else if model.held {
+            model.unhold()
+            if carrier.step == .wait { carrier.leave() } // back by yourself
+        }
     }
 
-    /// Pip picks you up, puts you back where you were working and says why it matters.
+    /// Pip takes the pointer in the settings, by itself unless switched off.
+    var pipTakesPointer: Bool {
+        get { defaults.object(forKey: "pip.pointer") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "pip.pointer") }
+    }
+    /// Pip takes you back to where you were working and says why it matters.
     private func carryBack(from p: Focus.Place) {
-        let work = focus.work, strayed = focus.strayed
-        let titles = ["Hey. Back we go.", "Again? Come on.", "I can do this all day.", "We talked about this."]
-        var reason = work.map { "You were in \($0.place.name)." } ?? "\(p.name) can wait."
-        if let a = aims.now { reason = "“\(a.text)” isn't done yet." }
-        if let d = deadlines.next(for: game.label.name) { reason = deadlines.nudge(d) }
-        carrier.show(.init(title: titles[min(max(focus.drifts, 1), titles.count) - 1], reason: reason), work: work, from: panel.frame, forWork: { [weak self] in
+        let titles = ["Hey. Back we go.", "Again? Come on.", "I can do this all day."], strayed = focus.strayed
+        carry(titles[min(max(focus.drifts, 1), titles.count) - 1], why(p.name)) { [weak self] in
             guard let self else { return }
             sounds.play(.tap)
             focus.excuse(p)
             strayed?.open()
-        }, halfway: { [weak self] in self?.sounds.play(.land); work?.open() })
+        }
+    }
+    private func why(_ place: String) -> String {
+        if let d = deadlines.next(for: game.label.name) { return deadlines.nudge(d) }
+        if let a = aims.now { return "“\(a.text)” isn't done yet." }
+        return place + " can wait."
+    }
+    private func carry(_ title: String, _ reason: String, forWork: (() -> Void)? = nil) {
+        let work = focus.work
+        carrier.show(.init(title: title, reason: reason), from: panel.frame, takes: pipTakesPointer && work != nil,
+                     target: { work.flatMap { Carrier.window(of: $0.app) } }, forWork: forWork) { work?.open() }
+    }
+    /// From Settings: the real thing, only to the timer instead of to your work.
+    func tryCarrying() {
+        showPanel()
+        carrier.show(.init(title: "Like that.", reason: "Move the mouse and I let go."), from: panel.frame, takes: true, target: { [weak self] in self?.panel.frame }) {}
+    }
+    private var lastCaught = -1000.0
+    /// A blocked site was opened. The page is gone already; with a timer running Pip takes you back as well.
+    func caught(_ name: String) {
+        guard focus.on, model.running, focus.work != nil, carrier.step == .none, Focus.now - lastCaught > 15 else { return }
+        lastCaught = Focus.now
+        carry("Not \(name).", why(name))
     }
 
     /// The Mac asks its own question about websites the first time this is switched on.
@@ -628,11 +641,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func answer(_ work: Bool) {
         sounds.play(.tap)
-        if checking { // on track, or stuck
-            checking = false
-            if !work { aims.stuck(); if model.remaining > Aims.last { model.add(Aims.last - model.remaining) }; modelChanged() }
-            return
-        }
         focus.answer(work)
     }
 
@@ -650,9 +658,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let before = game.goalMet, built = bank()
         game.onBreak = false
         aims.close(done: false, worked: model.worked)
-        checking = false
         model.reset()
-        sounds.play(.stop)
+        sounds.play(.pause)
         welcomeHome(built, before)
     }
 
@@ -664,18 +671,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         quieted = false
         aims.close(done: false, worked: model.worked)
         model.reset()
-        sounds.play(dayDone ? .day : .stop)
+        sounds.play(dayDone ? .day : .pause)
         dayDone = false
         giveBackFocus()
     }
 
     func stepped(up: Bool) { sounds.play(up ? .up : .down) }
-    func released() { sounds.play(.release) }
 
     func setTheme(_ theme: Theme) {
         view.theme = theme
+        Look.wear(theme)
         defaults.set(theme.rawValue, forKey: "theme")
-        sounds.play(theme == .christmas ? .jingle : .tap)
+        sounds.play(.tap)
         settings.refresh()
         if settings.window?.isVisible != true { today.refresh() }
     }
@@ -686,11 +693,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func hideTimer() {
         panel.orderOut(nil)
-        sounds.play(.hide)
     }
 
     func toggleVisible() {
-        if panel.isVisible { hideTimer() } else { showPanel(); sounds.play(.show) }
+        if panel.isVisible { hideTimer() } else { showPanel() }
     }
 
     /// Lets the app you were using have the keyboard again.

@@ -39,7 +39,7 @@ final class QuietWindow: NSPanel {
         isReleasedWhenClosed = false
         hidesOnDeactivate = false
         animationBehavior = .none
-        backgroundColor = .textBackgroundColor
+        dress()
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     }

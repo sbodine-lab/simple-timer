@@ -2,7 +2,7 @@ import AppKit
 
 /// The first thing you see. Five short pages, and something to do on each: by the end Pip is yours and your town has a home.
 /// Return or the right arrow moves on, and closing it early just means it is there next time.
-final class Welcome {
+final class Welcome: NSObject, NSTextFieldDelegate {
     enum Page: CaseIterable { case hello, pip, build, work, day }
     /// Someone who has a town keeps the kinds of work they already made.
     private var pages: [Page] { app.welcomed ? [.hello, .pip, .build, .day] : Page.allCases }
@@ -106,7 +106,7 @@ final class Welcome {
     private func bottomBar() -> NSView {
         let v = NSView(frame: NSRect(x: 0, y: 16, width: Self.size.width, height: 26))
         let dots = NSStackView(views: pages.map { p in
-            let d = NSImageView(image: symbol("circle.fill", 6, .regular, p == page ? coral : .tertiaryLabelColor)!)
+            let d = NSImageView(image: symbol("circle.fill", 6, .regular, p == page ? accent : .tertiaryLabelColor)!)
             d.setAccessibilityElement(false)
             return d
         })
@@ -142,13 +142,14 @@ final class Welcome {
                 go(to: .pip)
                 pip?.hop()
             }
-            return [friend(.happy, 210), heading("Make me yours"), note("Pick a color. Outfits come later."), dots, forward("That's you")]
+            return [friend(.happy, 210), heading("Make me yours"), dots, forward("That's you")]
 
         case .build:
             return built ? home(forward("Next")) : typing()
 
         case .work:
-            let tiles = NSStackView(views: Self.work.map { l in
+            let made = chosen.filter { !Self.work.contains($0) }
+            let tiles = NSStackView(views: (Self.work.dropLast(made.count) + made).map { l in
                 WorkTile(l, on: chosen.contains(l)) { [weak self] in
                     guard let self else { return }
                     if let i = chosen.firstIndex(of: l) { chosen.remove(at: i) } else { chosen.append(l) }
@@ -157,7 +158,15 @@ final class Welcome {
                 }
             })
             tiles.spacing = 4
-            return [heading("What do you work on?"), note("Pick a few. Each one builds something different."), tiles, forward("Next")]
+            let own = NSTextField()
+            own.placeholderString = "Something else"
+            own.font = .systemFont(ofSize: 14)
+            own.bezelStyle = .roundedBezel
+            own.alignment = .center
+            own.delegate = self
+            own.setAccessibilityLabel("Something else you work on")
+            own.widthAnchor.constraint(equalToConstant: 190).isActive = true
+            return [heading("What do you work on?"), note("Each one builds something different."), tiles, own, forward("Next")]
 
         case .day:
             let days = NSStackView(views: DaySize.allCases.map { d in
@@ -172,14 +181,33 @@ final class Welcome {
                 BubbleButton("\(m)", big: true) { [weak self] in self?.finish(Double(m) * 60) }
             })
             bubbles.spacing = 16
-            return [heading("How big is today?"), days, note("Tap some minutes and we're off.\n⌃⌥T brings me up from anywhere."),
+            return [heading("How big is today?"), days, note("Tap some minutes and we're off."),
                     bubbles, BubbleButton("Maybe later", filled: false) { [weak self] in self?.app.sounds.play(.tap); self?.finish(nil) }]
         }
     }
 
     /// What there is to pick from, and the building each one puts up.
-    static let work = [Label(name: "School", icon: "school"), Label(name: "Work", icon: "tower"), Label(name: "Recruiting", icon: "bank"),
-                       Label(name: "Side project", icon: "cabin"), Label(name: "Writing", icon: "lighthouse"), Label(name: "Personal", icon: "home")]
+    static let work = [Label(name: "School", icon: "school"), Label(name: "Work", icon: "tower"), Label(name: "Business", icon: "shop"),
+                       Label(name: "Projects", icon: "cabin"), Label(name: "Creative", icon: "lighthouse"), Label(name: "Personal", icon: "home")]
+
+    /// Your own kind of work takes the place of the last ones on offer.
+    func add(_ typed: String) {
+        let name = String(typed.trimmingCharacters(in: .whitespacesAndNewlines).prefix(18))
+        guard !name.isEmpty else { return }
+        if let known = Self.work.first(where: { $0.name.lowercased() == name.lowercased() }) { if !chosen.contains(known) { chosen.append(known) } }
+        else if !chosen.contains(where: { $0.name.lowercased() == name.lowercased() }) {
+            let made = chosen.filter { !Self.work.contains($0) }.count
+            guard made < 3 else { return }
+            chosen.append(Label(name: name, icon: ["bank", "hall", "home"][made]))
+        }
+        app.sounds.play(.tap)
+    }
+    func controlTextDidEndEditing(_ note: Notification) {
+        guard let f = note.object as? NSTextField, page == .work, !f.stringValue.isEmpty else { return }
+        add(f.stringValue)
+        f.stringValue = ""
+        DispatchQueue.main.async { [weak self] in if self?.page == .work { self?.go(to: .work) } }
+    }
 
     /// A real timer to type into. Its minutes fly by, and leave a home behind.
     private func typing() -> [NSView] {

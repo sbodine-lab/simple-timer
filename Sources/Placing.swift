@@ -63,7 +63,7 @@ extension AppDelegate {
             if f.minY - area.minY < reach { f.origin.y = area.minY + margin }
             else if area.maxY - f.maxY < reach { f.origin.y = area.maxY - f.height - margin }
         }
-        if f.origin != panel.frame.origin { sounds.play(.snap); Touch.feel(.notch) }
+        if f.origin != panel.frame.origin { Touch.feel(.notch) }
         setFrame(f)
     }
 

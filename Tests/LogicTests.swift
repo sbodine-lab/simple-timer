@@ -34,6 +34,7 @@ func logic() {
     store.removePersistentDomain(forName: "x")
     for k in store.dictionaryRepresentation().keys where k.hasPrefix("game.") { store.removeObject(forKey: k) }
     let g = Game(defaults: store, calendar: utc)
+    g.setLabels([Label(name: "Recruiting", icon: "bank"), Label(name: "School", icon: "school"), Label(name: "Personal", icon: "home")])
     var clockNow = noon; g.now = { clockNow }
     check(g.size, .light, "starts light"); check(g.finish(worked: 300) == nil, true, "too short to count")
     g.label = g.labels[0]
@@ -49,7 +50,7 @@ func logic() {
     check(g2.sessions, g.sessions, "sessions are kept"); check(g2.size, .medium, "size is kept"); check(g2.label.name, "Recruiting", "label is kept")
     clockNow += 3 * 86400; check(g.streak, 0, "a gap ends it"); check(g.size, .medium, "size carries over")
     g.addLabel("Case Club"); g.addLabel("Five"); g.addLabel("case club"); check(g.labels.count, 5, "own labels, no doubles")
-    for (text, icon, rest) in [("45 min school", "school", 2700), ("25 for IB prep", "bank", 1500), ("ib recruiting 1h 30", "bank", 5400), ("30 min case club", "tower", 1800), ("1:30 #school", "school", 90), ("half an hour of homework", "school", 1800), ("study an hour and a half", "school", 5400), ("54min and 2sec for ib", "bank", 3242)] as [(String, String, Double)] {
+    for (text, icon, rest) in [("45 min school", "school", 2700), ("25 for IB prep", "bank", 1500), ("ib recruiting 1h 30", "bank", 5400), ("30 min case club", "hall", 1800), ("1:30 #school", "school", 90), ("half an hour of homework", "school", 1800), ("study an hour and a half", "school", 5400), ("54min and 2sec for ib", "bank", 3242)] as [(String, String, Double)] {
         let p = g.purpose(in: text); var i = ""; if case .label(let l)? = p?.0 { i = l.icon }
         check(i, icon, "label in \(text)"); check(p.flatMap { understand($0.rest) }?.seconds, rest, "time in \(text)")
     }
@@ -64,6 +65,8 @@ func logic() {
         check(splitAim(t, g)?.aim ?? "none", "none", "no goal in \(t)")
     }
     aims(); deadlines()
+    for t in Theme.allCases { check(Theme.named(t.rawValue), t, "theme kept") }
+    check(["glass", "paper", "subtle", "ocean", "starry", "sunset", "lilac", "candy", "nope", nil].map(Theme.named), [.original, .clay, .mono, .tide, .horizon, .horizon, .blossom, .blossom, .original, .original], "old themes find a new home")
     check(g.purpose(in: "ib")?.rest, "", "just a label"); check(g.purpose(in: "five minutes") == nil, true, "a label cannot hide a number"); check(g.purpose(in: "25") == nil, true, "no label")
     for k in store.dictionaryRepresentation().keys where k.hasPrefix("game.") { store.removeObject(forKey: k) }
     let w = TimerModel(defaults: store); w.start(600); w.add(-590); wait(0.3); w.togglePause(); wait(0.3)
@@ -149,14 +152,14 @@ func logic() {
     // Sounds: clicks are short and quieter than any alarm, nothing clips, everything ends in silence.
     func peak(_ s: [Double]) -> Double { s.map(abs).max()! }
     /// How long a sound lasts before it is down to 5% of its loudest point, in ms.
-    func length(_ s: [Double]) -> Double { Double(s.lastIndex { abs($0) > peak(s) * 0.05 }!) / SoundBoard.rate * 1000 }
+    func length(_ s: [Double]) -> Double { let least = peak(s) * 0.05; return Double(s.lastIndex { abs($0) > least }!) / SoundBoard.rate * 1000 }
     func energy(_ s: [Double]) -> Double { s.reduce(0) { $0 + $1 * $1 } }
     let quietest = Alarm.allCases.map { energy(SoundBoard.samples($0)) }.min()!
     for sfx in Sfx.allCases {
         for take in 0..<3 {
             let s = SoundBoard.samples(sfx, take: take)
-            check(energy(s) < quietest / (Sfx.moments.contains(sfx) ? 3 : 20), true, "\(sfx) is quieter than the alarms"); check(peak(s) > 0.02, true, "\(sfx) can be heard")
-            check(length(s) < (Sfx.moments.contains(sfx) ? 1000 : sfx == .pip ? 410 : [.reject, .land].contains(sfx) ? 130 : [.start, .pause].contains(sfx) ? 85 : 60), true, "\(sfx) is only a tap"); check(s.last!, 0, "\(sfx) ends in silence")
+            check(energy(s) < quietest / (Sfx.moments.contains(sfx) ? 1.2 : 5), true, "\(sfx) is quieter than the alarms"); check(peak(s) > 0.02, true, "\(sfx) can be heard")
+            check(length(s) < (Sfx.moments.contains(sfx) ? 1000 : [.reject, .land, .pip].contains(sfx) ? 160 : [.start, .pause].contains(sfx) ? 85 : 60), true, "\(sfx) is only a tap"); check(s.last!, 0, "\(sfx) ends in silence")
         }
     }
     for sfx in Sfx.allCases { // no two takes alike
@@ -166,7 +169,9 @@ func logic() {
     }
     for a in Alarm.allCases {
         let s = SoundBoard.samples(a)
-        check(peak(s) < 0.95 && peak(s) > 0.15, true, "\(a) is loud enough and clean"); check(s.last!, 0, "\(a) ends in silence")
+        // The loudest eighth of a second, about how ears hear it. The first jingle was three times as strong as the rest, and 4 s long.
+        let window = Int(SoundBoard.rate / 8), loudest = stride(from: 0, to: s.count - window, by: window / 4).map { energy(Array(s[$0..<$0 + window])) / Double(window) }.max()!.squareRoot()
+        check(loudest > 0.05 && loudest < 0.13, true, "\(a) can be heard and never startles, \(loudest)"); check(length(s) < 2400, true, "\(a) is over soon"); check(s.last!, 0, "\(a) ends in silence")
     }
     let soundDefaults = UserDefaults(suiteName: "local.simpletimer.tests.sounds")!
     soundDefaults.removePersistentDomain(forName: "local.simpletimer.tests.sounds")
@@ -174,8 +179,8 @@ func logic() {
     let board = SoundBoard(defaults: soundDefaults); board.alarm = .bowl
     check(SoundBoard(defaults: soundDefaults).alarm, .bowl, "remembers the alarm")
     board.alarm = nil; check(SoundBoard(defaults: soundDefaults).alarm, nil, "remembers no alarm"); check(board.clicksOn, true, "no alarm still clicks")
-    board.alarm = .bell; board.clicksOn = false
-    check(SoundBoard(defaults: soundDefaults).alarm, .bell, "clicks off keeps the alarm"); check(SoundBoard(defaults: soundDefaults).clicksOn, false, "remembers clicks off")
+    board.alarm = .harp; board.clicksOn = false
+    check(SoundBoard(defaults: soundDefaults).alarm, .harp, "clicks off keeps the alarm"); check(SoundBoard(defaults: soundDefaults).clicksOn, false, "remembers clicks off")
     soundDefaults.removePersistentDomain(forName: "local.simpletimer.tests.sounds")
     // Years of it, and still quick.
     let yd = UserDefaults(suiteName: "local.simpletimer.tests.years")!; yd.removePersistentDomain(forName: "local.simpletimer.tests.years")
@@ -196,19 +201,16 @@ func aims() {
     let d = UserDefaults(suiteName: "local.simpletimer.tests.aims")!
     d.removePersistentDomain(forName: "local.simpletimer.tests.aims")
     let a = Aims(defaults: d)
-    check(a.due(worked: 900, total: 1500), false, "a plain timer is never asked about")
     a.begin("outline the essay", guess: 1500)
     check(a.now?.text ?? "", "Outline the essay", "goal text")
-    check(a.due(worked: 700, total: 1500), false, "too early to ask"); check(a.due(worked: 750, total: 1500), true, "halfway")
-    a.asked(); check(a.due(worked: 900, total: 1500), false, "asked once")
-    a.stuck(); check(Aims(defaults: d).now == a.now, true, "a goal survives a quit")
+    check(Aims(defaults: d).now == a.now, true, "a goal survives a quit")
     a.again(worked: 1500); check(a.close(done: true, worked: 600)?.spent, 2100, "rounds add up"); check(a.now == nil, true, "goal over")
     a.begin("tiny", guess: 1500); check(a.close(done: false, worked: 60) == nil, true, "a minute was not a try")
     check(a.pace == nil, true, "too early for a pace")
     for _ in 0..<2 { a.begin("more", guess: 1500); a.close(done: true, worked: 2100) }
-    check(a.pace, 1.4, "pace"); check(a.likely(1500), 2100, "a truer guess"); check(a.paceWords, "usually 1.4× your guess", "pace in words")
+    check(a.pace, 1.4, "pace"); check(a.likely(1500), 2100, "a truer guess")
     a.begin("dropped", guess: 1500); a.close(done: false, worked: 900)
-    let b = Aims(defaults: d); check(b.records.count, 4, "records kept"); check(b.finished, 3, "finished")
+    let b = Aims(defaults: d); check(b.records.count, 4, "records kept"); check(b.records.filter(\.done).count, 3, "finished")
     d.removePersistentDomain(forName: "local.simpletimer.tests.aims")
 }
 

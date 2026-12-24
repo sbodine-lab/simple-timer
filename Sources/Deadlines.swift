@@ -1,7 +1,7 @@
 import EventKit
 import Foundation
 
-/// The big things coming up, typed the way you would say them: "Superday Jan 14", "final exam in 3 days".
+/// The big things coming up, typed the way you would say them: "essay Jan 14", "final exam in 3 days".
 /// They can also be picked out of the Mac's own calendar, which includes Google's when that account is added to it.
 final class Deadlines {
     struct Deadline: Equatable { var title: String, day: Date, label: String }
@@ -48,7 +48,7 @@ final class Deadlines {
         case ...3: return "\(t) is \(n) days out. I'm counting."
         case ...7: return "\(t) is \(n) days out. That's this week."
         case ...21: return "\(t) is \(n) days out. They go fast."
-        default: return "\(t) is \(n) days out. It won't prep itself."
+        default: return "\(t) is \(n) days out. It won't do itself."
         }
     }
 

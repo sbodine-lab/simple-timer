@@ -27,24 +27,101 @@ struct Spot {
     }
 }
 
-/// Pip jumps out of the timer, holds up what you should be doing and carries it to the middle of the screen.
+/// The pointer, and whether a hand is on it. Moving it needs no permission, and neither does noticing that you do.
+/// Nothing here can click, type or close anything.
+protocol Hands: AnyObject {
+    var place: NSPoint { get }
+    func put(_ p: NSPoint)
+    /// Seconds since the mouse was last moved by you. Pip moving the pointer does not count.
+    var moved: Double { get }
+    /// Seconds since you last pressed a key, clicked or scrolled.
+    var pressed: Double { get }
+    /// A button is down, so something may be on its way somewhere.
+    var holding: Bool { get }
+}
+
+final class RealHands: Hands {
+    private func ago(_ kinds: [CGEventType]) -> Double { kinds.map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min()! }
+    var place: NSPoint { NSEvent.mouseLocation }
+    var moved: Double { ago([.mouseMoved, .leftMouseDragged, .rightMouseDragged]) }
+    var pressed: Double { ago([.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]) }
+    var holding: Bool { NSEvent.pressedMouseButtons != 0 }
+    func put(_ p: NSPoint) {
+        // The checks have no bundle, so they can never touch the real pointer.
+        guard Bundle.main.bundleIdentifier != nil, let top = NSScreen.screens.first?.frame.maxY, NSScreen.screens.contains(where: { NSMouseInRect(p, $0.frame, false) }) else { return }
+        CGWarpMouseCursorPosition(CGPoint(x: p.x, y: top - p.y))
+        CGAssociateMouseAndMouseCursorPosition(1) // or the mouse would be dead for a moment
+    }
+}
+
+/// Pip comes out of the timer, takes hold of the pointer and carries it to where you were working.
+/// Touch the mouse or any key and Pip lets go.
 final class Carrier {
+    struct Words { var title: String, reason: String }
+    /// `wait` is for a quiet moment, `reach` on the way to the pointer, `carry` with it in hand.
+    enum Step { case none, wait, reach, carry, tell, leave }
+
     private unowned let app: AppDelegate
+    var hands: Hands = RealHands()
     private(set) var panel: NSPanel?
-    private var stage: NSView?, link: CADisplayLink?, last: CFTimeInterval?
-    private var x = Spring(0), y = Spring(0), grow = Spring(1)
-    private var leaving = false, landed: (() -> Void)?
-    private var round = 0
-    private static let size = NSSize(width: 360, height: 330)
+    private(set) var step = Step.none
+    private var stage: NSView?, bubble: NSView?, pip: PipView?, link: CADisplayLink?, last: CFTimeInterval?, clock: Timer?
+    private var x = Spring(0), y = Spring(0), grow = Spring(1), lean = Spring(0, pull: 14)
+    private var since = 0.0, touches = 0, takes = true
+    private var home = NSRect.zero, target: () -> NSRect? = { nil }, open: () -> Void = {}, made: (() -> Void)?
+    private static let size = NSSize(width: 280, height: 252)
+    /// Where the tip of the pointer is while Pip holds it: just over the head.
+    static let grip = NSPoint(x: 136, y: 236)
+    private static let middle = NSPoint(x: 140, y: 186)
 
     init(app: AppDelegate) { self.app = app }
     private static var still: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || !Stage.moves }
+    private static var now: Double { ProcessInfo.processInfo.systemUptime }
 
-    struct Words { var title: String, reason: String }
+    /// `takes` is whether Pip may have the pointer. `target` is asked again on the way, because the window may only be coming up.
+    func show(_ words: Words, from home: NSRect, takes: Bool, target: @escaping () -> NSRect?, forWork: (() -> Void)? = nil, open: @escaping () -> Void) {
+        gone()
+        self.home = home; self.takes = takes; self.target = target; self.open = open
+        made = { [weak self] in self?.build(words, forWork) }
+        since = Self.now
+        step = .wait
+        // Never in the middle of a word or a drag.
+        clock = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.quiet() }
+        quiet()
+    }
+    private func quiet() {
+        guard step == .wait, !hands.holding, hands.pressed > 0.5, hands.moved > 0.25 else { return }
+        clock?.invalidate(); clock = nil
+        made?(); made = nil
+        guard let panel else { return }
+        let start = NSPoint(x: home.midX - Self.middle.x, y: home.midY - Self.middle.y)
+        let to = takes ? origin(hands.place) : origin(goal)
+        x = Spring(start.x, to: to.x, pull: 13); y = Spring(start.y, to: to.y, pull: 13); grow = Spring(0.3, to: 1, pull: 15); lean = Spring(0, pull: 14)
+        since = Self.now; touches = 0
+        step = .reach
+        if Self.still {
+            open()
+            let g = goal, o = origin(g)
+            x = Spring(o.x); y = Spring(o.y); grow = Spring(1)
+            if takes { hands.put(g) }
+            tell()
+        }
+        place()
+        panel.orderFrontRegardless()
+        if !Self.still { run() }
+    }
 
-    func show(_ words: Words, work: Spot?, from home: NSRect, forWork: @escaping () -> Void, halfway: @escaping () -> Void) {
-        gone() // the last one may still be on its way home
-        leaving = false
+    private func origin(_ tip: NSPoint) -> NSPoint { NSPoint(x: tip.x - Self.grip.x, y: tip.y - Self.grip.y) }
+    /// The middle of your work, with room for Pip and a few words underneath.
+    private var goal: NSPoint {
+        let from = hands.place, screens = NSScreen.screens
+        let r = target() ?? (screens.first { NSMouseInRect(from, $0.frame, false) } ?? NSScreen.main)?.visibleFrame ?? home
+        let mid = NSPoint(x: r.midX, y: r.midY + 40)
+        guard let area = (screens.first { NSMouseInRect(mid, $0.frame, false) } ?? screens.first { $0.frame.intersects(r) } ?? NSScreen.main)?.visibleFrame else { return mid }
+        return NSPoint(x: min(max(mid.x, area.minX + Self.grip.x), area.maxX - Self.size.width + Self.grip.x), y: min(max(mid.y, area.minY + Self.grip.y), area.maxY - 24))
+    }
+
+    private func build(_ words: Words, _ forWork: (() -> Void)?) {
         let p = NSPanel(contentRect: NSRect(origin: .zero, size: Self.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false
         p.level = .statusBar; p.hidesOnDeactivate = false; p.isReleasedWhenClosed = false; p.animationBehavior = .none
@@ -54,64 +131,91 @@ final class Carrier {
         root.addSubview(box)
         p.contentView = root
 
-        // Pip underneath, looking up at what it is holding.
-        let pip = PipView(.wow, app.game.wearing.filter { id in !(Gift.extras + Gift.all).contains { $0.id == id && $0.spot == .head } }, side: 124)
+        // Nothing on the head: that is where the pointer goes.
+        let pip = PipView(.wow, app.game.wearing.filter { id in !(Gift.extras + Gift.all).contains { $0.id == id && $0.spot == .head } }, side: 108)
         pip.translatesAutoresizingMaskIntoConstraints = true
-        pip.frame = NSRect(x: (Self.size.width - 124) / 2, y: 6, width: 124, height: 94)
+        pip.frame = NSRect(x: (Self.size.width - 108) / 2, y: 144, width: 108, height: 82)
         box.addSubview(pip)
-        let card = Card(frame: NSRect(x: 16, y: 88, width: Self.size.width - 32, height: 226))
-        box.addSubview(card)
         func text(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight, _ color: NSColor) -> NSTextField {
             let l = NSTextField(wrappingLabelWithString: s)
             l.font = roundedFont(size, weight); l.textColor = color; l.alignment = .center; l.isSelectable = false
-            l.maximumNumberOfLines = 2
-            l.widthAnchor.constraint(equalToConstant: card.frame.width - 44).isActive = true
+            l.maximumNumberOfLines = 4
+            l.preferredMaxLayoutWidth = 216
             return l
         }
-        let icon = NSImageView(image: work?.app.icon ?? Icon.image("clock"))
-        icon.widthAnchor.constraint(equalToConstant: 46).isActive = true
-        icon.heightAnchor.constraint(equalToConstant: 46).isActive = true
-        icon.imageScaling = .scaleProportionallyUpOrDown
-        let back = BubbleButton("Back to it") { [weak self] in self?.app.sounds.play(.tap); self?.leave() }
-        back.keyEquivalent = ""
-        let stack = NSStackView(views: [icon, text(words.title, 21, .bold, .labelColor), text(words.reason, 13, .medium, .secondaryLabelColor), back,
-                                        BubbleButton("This is for work", filled: false) { [weak self] in self?.leave(); forWork() }])
+        let stack = NSStackView(views: [text(words.title, 17, .bold, .labelColor), text(words.reason, 13, .medium, .secondaryLabelColor)].filter { !$0.stringValue.isEmpty })
         stack.orientation = .vertical
-        stack.spacing = 6
-        stack.setCustomSpacing(12, after: stack.views[2])
+        stack.spacing = 3
+        if let forWork {
+            stack.addArrangedSubview(BubbleButton("This is for work", filled: false) { [weak self] in self?.leave(); forWork() })
+            stack.setCustomSpacing(6, after: stack.views[stack.views.count - 2])
+        }
+        stack.edgeInsets = NSEdgeInsets(top: 12, left: 0, bottom: forWork == nil ? 14 : 8, right: 0)
         stack.translatesAutoresizingMaskIntoConstraints = false
+        let card = Card()
+        card.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(stack)
-        NSLayoutConstraint.activate([stack.centerXAnchor.constraint(equalTo: card.centerXAnchor), stack.centerYAnchor.constraint(equalTo: card.centerYAnchor)])
-
-        let mouse = NSEvent.mouseLocation, area = (NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main)?.visibleFrame ?? home
-        let start = NSPoint(x: home.midX - Self.size.width / 2, y: home.midY - 50)
-        x = Spring(start.x, to: area.midX - Self.size.width / 2, pull: 9)
-        y = Spring(start.y, to: area.midY - Self.size.height / 2, pull: 9)
-        grow = Spring(0.25, to: 1, pull: 13)
-        panel = p; stage = box
-        landed = nil
-        if Self.still { x.settle(); y.settle(); grow.settle() }
-        place()
-        p.orderFrontRegardless()
-        app.sounds.play(.whoosh)
-        if Self.still { halfway() } else { run(); let mine = round; DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in if self?.round == mine { halfway() } } }
-        let mine = round
-        DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [weak self] in if self?.round == mine { self?.leave() } }
+        box.addSubview(card)
+        NSLayoutConstraint.activate([stack.topAnchor.constraint(equalTo: card.topAnchor), stack.bottomAnchor.constraint(equalTo: card.bottomAnchor),
+                                     stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 18), stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -18),
+                                     card.centerXAnchor.constraint(equalTo: box.centerXAnchor), card.topAnchor.constraint(equalTo: box.topAnchor, constant: Self.size.height - 138)])
+        card.isHidden = true
+        self.pip = pip; bubble = card; panel = p; stage = box
     }
+
+    /// Yours again, and Pip goes home. What has not been opened yet stays closed.
+    func letGo() { if step == .reach || step == .carry { leave() } }
 
     /// Back into the timer.
     func leave() {
-        guard let panel, !leaving else { return }
-        leaving = true
+        clock?.invalidate(); clock = nil
+        if step == .wait { return gone() }
+        guard let panel, step != .leave, step != .none else { return }
+        step = .leave
         guard !Self.still, app.panel.isVisible else { return gone() }
-        let home = app.panel.frame
-        x.to = home.midX - Self.size.width / 2; y.to = home.midY - 50; grow.to = 0.12
+        let h = app.panel.frame
+        x.to = h.midX - Self.middle.x; y.to = h.midY - Self.middle.y; grow.to = 0.12; lean.to = 0
         x.pull = 15; y.pull = 15; grow.pull = 17
+        bubble?.isHidden = true
         panel.ignoresMouseEvents = true
-        landed = { [weak self] in self?.gone() }
         run()
     }
-    private func gone() { round += 1; link?.invalidate(); link = nil; panel?.orderOut(nil); panel = nil; stage = nil }
+    private func gone() {
+        clock?.invalidate(); clock = nil; link?.invalidate(); link = nil
+        panel?.orderOut(nil); panel = nil; stage = nil; bubble = nil; pip = nil; made = nil
+        step = .none
+    }
+
+    private func take() {
+        step = .carry
+        since = Self.now
+        app.sounds.play(.land)
+        pip?.hop()
+        open()
+        let p = hands.place
+        x = Spring(origin(p).x, pull: 6.5); y = Spring(origin(p).y, pull: 6.5)
+    }
+    private func tell() {
+        step = .tell
+        since = Self.now
+        lean.to = 0
+        pip?.mood = .happy
+        bubble?.isHidden = false
+        if !Self.still { bubble?.layer?.add(Self.pop, forKey: "pop") }
+        clock = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+            guard let self, step == .tell else { return }
+            // Long enough to read, or until you are working again.
+            let t = Self.now - since, over = panel?.frame.contains(hands.place) == true && hands.moved < t
+            if t > (over ? 9 : 5) || t > 0.6 && !over && hands.pressed < 0.25 { leave() }
+        }
+    }
+    private static var pop: CAAnimation {
+        let a = CABasicAnimation(keyPath: "opacity"), b = CASpringAnimation(keyPath: "transform.translation.y"), g = CAAnimationGroup()
+        a.fromValue = 0; a.toValue = 1; a.duration = 0.12
+        b.fromValue = 14; b.toValue = 0; b.stiffness = 420; b.damping = 24; b.duration = b.settlingDuration
+        g.animations = [a, b]; g.duration = 0.5
+        return g
+    }
 
     private func run() {
         guard link == nil else { return }
@@ -123,22 +227,54 @@ final class Carrier {
     @objc private func tock(_ l: CADisplayLink) {
         let dt = CGFloat(min(last.map { l.targetTimestamp - $0 } ?? l.duration, 1 / 30))
         last = l.targetTimestamp
-        x.step(dt); y.step(dt); grow.step(dt)
-        // Small enough to be hidden by the timer: no need to wait for the very end.
-        if x.rests(leaving ? 12 : 0.25), y.rests(leaving ? 12 : 0.25), grow.rests(leaving ? 0.06 : 0.003) {
-            link?.invalidate(); link = nil
-            if !leaving { x.settle(); y.settle(); grow.settle(); place() }
-            landed?()
-        } else { place() }
+        let t = Self.now - since, fresh = Double(dt) * 1.6
+        switch step {
+        case .reach:
+            guard takes else { // no pointer to fetch: straight to your work
+                if t > 0.25 { let o = open; open = {}; o() }
+                let o = origin(goal); x.to = o.x; y.to = o.y
+                if near(1) { tell() }
+                break
+            }
+            if hands.pressed < fresh { return leave() }
+            let o = origin(hands.place); x.to = o.x; y.to = o.y // after it, wherever it goes
+            if near(3), hands.moved > 0.2, !hands.holding { take() } else if t > 6 { return leave() }
+        case .carry:
+            // One stray count is a shaky desk. Two is a hand.
+            if hands.moved < fresh { touches += 1 }
+            if touches > 1 || hands.pressed < fresh { return leave() }
+            if t > 0.16 {
+                let o = origin(goal); x.to = o.x; y.to = o.y
+                lean.to = max(-0.3, min(0.3, -x.v / 4200))
+                if t > 0.5, near(1) { tell() }
+            }
+        default: break
+        }
+        x.step(dt); y.step(dt); grow.step(dt); lean.step(dt)
+        if step == .carry { hands.put(NSPoint(x: x.x + Self.grip.x, y: y.x + Self.grip.y)) }
+        if step == .leave, x.rests(12), y.rests(12), grow.rests(0.06) { return gone() }
+        if step == .tell, near(0.25), grow.rests(0.003), lean.rests(0.002) { x.settle(); y.settle(); grow.settle(); lean.settle(); link?.invalidate(); link = nil }
+        place()
     }
+    private func near(_ d: CGFloat) -> Bool { abs(x.x - x.to) < d && abs(y.x - y.to) < d }
     private func place() {
         guard let panel, let layer = stage?.layer else { return }
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        let c = Self.size.width / 2, k = grow.x
-        layer.setAffineTransform(CGAffineTransform(translationX: c, y: 50).scaledBy(x: k, y: k).translatedBy(x: -c, y: -50))
-        layer.opacity = Float(leaving ? min(1, max(0, (k - 0.12) * 4)) : min(1, k * 1.6))
+        let c = Self.middle, k = grow.x
+        layer.setAffineTransform(CGAffineTransform(translationX: c.x, y: c.y).rotated(by: lean.x).scaledBy(x: k, y: k).translatedBy(x: -c.x, y: -c.y))
+        layer.opacity = Float(step == .leave ? min(1, max(0, (k - 0.12) * 4)) : min(1, k * 1.6))
         CATransaction.commit()
         panel.setFrameOrigin(NSPoint(x: x.x.rounded(), y: y.x.rounded()))
+    }
+
+    /// The window in front of an app. Its place is all that is asked, never what is in it.
+    static func window(of app: NSRunningApplication) -> NSRect? {
+        guard let top = NSScreen.screens.first?.frame.maxY, let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return nil }
+        for w in all where w[kCGWindowOwnerPID as String] as? pid_t == app.processIdentifier && w[kCGWindowLayer as String] as? Int == 0 {
+            guard let b = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b), r.width > 200, r.height > 150 else { continue }
+            return NSRect(x: r.minX, y: top - r.maxY, width: r.width, height: r.height)
+        }
+        return nil
     }
 
     private final class Card: NSView {
@@ -146,8 +282,8 @@ final class Carrier {
             super.init(frame: frame)
             wantsLayer = true
             shadow = NSShadow()
-            layer?.cornerRadius = 26; layer?.cornerCurve = .continuous
-            layer?.shadowOpacity = 0.28; layer?.shadowRadius = 14; layer?.shadowOffset = CGSize(width: 0, height: -5)
+            layer?.cornerRadius = 20; layer?.cornerCurve = .continuous
+            layer?.shadowOpacity = 0.24; layer?.shadowRadius = 12; layer?.shadowOffset = CGSize(width: 0, height: -4)
         }
         required init?(coder: NSCoder) { fatalError() }
         override var wantsUpdateLayer: Bool { true }

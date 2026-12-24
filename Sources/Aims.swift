@@ -1,12 +1,11 @@
 import Foundation
 
-/// One thing to finish, instead of only a time to sit through. Halfway, Pip asks if it is going well.
-/// If you are stuck you get five more minutes and then move on, so nothing eats the whole evening.
-/// Looking back, it knows how often you finish and how good your guesses are.
+/// One thing to finish, instead of only a time to sit through. When the time is up,
+/// not yet means a little more and then moving on, so nothing eats the whole evening. It learns how good your guesses are.
 final class Aims {
     struct Record: Equatable { var at: Date, text: String, guess: Double, spent: Double, done: Bool }
     /// `before` is time from earlier rounds on the same thing. `built` means it has put up its home already.
-    struct Aim: Equatable { var text: String, guess: Double, before = 0.0, round = 1, asked = false, stuck = false, built = false
+    struct Aim: Equatable { var text: String, guess: Double, before = 0.0, round = 1, built = false
         /// The round that is over, while it is not yet known if it got done.
         var spent = 0.0
     }
@@ -28,12 +27,12 @@ final class Aims {
         }
         if let d = defaults.dictionary(forKey: "aim"), let text = d["text"] as? String, let guess = d["guess"] as? Double {
             now = Aim(text: text, guess: guess, before: d["before"] as? Double ?? 0, round: d["round"] as? Int ?? 1,
-                      asked: d["asked"] as? Bool ?? false, stuck: d["stuck"] as? Bool ?? false, built: d["built"] as? Bool ?? false, spent: d["spent"] as? Double ?? 0)
+                      built: d["built"] as? Bool ?? false, spent: d["spent"] as? Double ?? 0)
         }
     }
     private func save() {
         guard let a = now else { return defaults.removeObject(forKey: "aim") }
-        defaults.set(["text": a.text, "guess": a.guess, "before": a.before, "round": a.round, "asked": a.asked, "stuck": a.stuck, "built": a.built, "spent": a.spent] as [String: Any], forKey: "aim")
+        defaults.set(["text": a.text, "guess": a.guess, "before": a.before, "round": a.round, "built": a.built, "spent": a.spent] as [String: Any], forKey: "aim")
     }
 
     func begin(_ text: String, guess: Double) {
@@ -41,13 +40,6 @@ final class Aims {
         now = t.isEmpty ? nil : Aim(text: t.prefix(1).uppercased() + String(t.dropFirst().prefix(59)), guess: guess)
     }
 
-    /// Halfway through is the moment to ask: late enough to know, early enough to do something about it.
-    func due(worked: Double, total: Double) -> Bool {
-        guard let a = now, !a.asked, a.round == 1, total >= 600 else { return false }
-        return worked >= total / 2
-    }
-    func asked() { now?.asked = true }
-    func stuck() { now?.stuck = true }
     func built() { now?.built = true }
     func over(worked: Double) { now?.spent = worked }
     func again(worked: Double) { now?.spent = 0; now?.before += worked; now?.round += 1 }
@@ -66,15 +58,10 @@ final class Aims {
 
     // MARK: Looking back
 
-    var finished: Int { records.filter(\.done).count }
     /// How long things take next to the guess: 1.4 is almost half as long again. The middle one of the last twenty, once there are three.
     var pace: Double? {
         let r = records.filter { $0.done && $0.guess > 0 }.suffix(20).map { $0.spent / $0.guess }.sorted()
         return r.count < 3 ? nil : r[r.count / 2]
-    }
-    var paceWords: String {
-        guard let p = pace else { return "Pip is learning your pace" }
-        return p > 1.12 ? String(format: "usually %.1f× your guess", p) : p < 0.88 ? "usually quicker than you guess" : "right about when you guess"
     }
     /// What this would really take, going by the others. Only when that is worth knowing.
     func likely(_ guess: Double) -> Double? {

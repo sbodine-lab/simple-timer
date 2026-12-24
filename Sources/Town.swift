@@ -65,7 +65,8 @@ final class TownScene: NSView, Drifts {
     }
     /// Short sessions put up something small, long ones something grand.
     static func piece(_ icon: String, seconds: Double, seed: Int) -> (name: String, scale: CGFloat) {
-        let size = seconds < 1490 ? 0 : seconds < 2690 ? 1 : 2
+        var size = seconds < 1490 ? 0 : seconds < 2690 ? 1 : 2
+        if abs(seed) % 5 == 4, size == 1 { size = 2 } // now and then a usual one comes out grander
         switch icon {
         case "home": return (["cottage", "home", "villa"][size] + ["", "-b", "-h"][abs(seed) % 3], 1)
         case "bank": return (["branch", "bank", "hq"][size], 1)
@@ -791,7 +792,7 @@ final class TownScene: NSView, Drifts {
     private func carry(_ event: NSEvent) {
         guard let pip, home != nil else { return }
         let w = inWorld(convert(event.locationInWindow, from: nil)), was = pip.position
-        if pip.zPosition != 900 { onTap?(.up); Touch.feel(.lift) }
+        if pip.zPosition != 900 { Touch.feel(.lift) }
         CATransaction.begin(); CATransaction.setDisableActions(true)
         pip.removeAnimation(forKey: "position.y"); pip.removeAnimation(forKey: "back")
         pip.zPosition = 900
@@ -804,7 +805,6 @@ final class TownScene: NSView, Drifts {
         self.home = nil
         guard pip.zPosition == 900 else { return }
         let from = pip.position, tilt = pip.transform
-        onTap?(.release)
         Touch.feel(.notch)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         CATransaction.setCompletionBlock { [weak self] in
@@ -840,7 +840,7 @@ final class TownScene: NSView, Drifts {
         guard dragged <= 3, event.clickCount == 1 else { return }
         let p = convert(event.locationInWindow, from: nil), w = inWorld(p)
         if let pip, pip.frame.insetBy(dx: 6, dy: 4).contains(w) { bounce(pip, 0.25); onTap?(.pip); return }
-        if let ship, ship.frame.insetBy(dx: ship.frame.width * 0.32, dy: ship.frame.height * 0.2).contains(w) { onTap?(.whoosh); launch(ship); return }
+        if let ship, ship.frame.insetBy(dx: ship.frame.width * 0.32, dy: ship.frame.height * 0.2).contains(w) { onTap?(.land); launch(ship); return }
         if let sleigh, let f = (sleigh.presentation() ?? sleigh).frame as CGRect?, f.insetBy(dx: f.width * 0.1, dy: f.height * 0.25).contains(w) { bounce(sleigh, 0.05); onTap?(.jingle); return }
         if let tree, tree.frame.insetBy(dx: tree.frame.width * 0.3, dy: tree.frame.height * 0.14).contains(w) { bounce(tree, 0.05); onTap?(weather.festive ? .jingle : .tap); return }
         if let n = neighbours.first(where: { ($0.layer.presentation() ?? $0.layer).frame.insetBy(dx: -4, dy: -2).contains(w) }) {

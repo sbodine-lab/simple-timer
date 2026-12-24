@@ -1,16 +1,16 @@
 import AVFoundation
 
-/// Every click is a small piece of one wooden clock: its tick, its tock, and the teeth of its winder.
-/// Short, dry and soft. Only the moments that matter have a few notes: something finished, a day complete, a present, Pip or a rocket flying off, and sleigh bells.
+/// Few and soft, like a felt pad on wood. You hear what you do, and nothing the app does by itself except what is worth hearing:
+/// something finished, a day complete, Pip taking hold. Sleigh bells are only for whoever clicks the sleigh.
 enum Sfx: Int, CaseIterable {
-    case start, pause, tap, up, down, release, stop, show, hide, snap, land, reject, pip
-    case done, day, gift, whoosh, jingle
-    static let moments: Set<Sfx> = [.done, .day, .gift, .whoosh, .jingle]
+    case start, pause, tap, up, down, land, reject, pip
+    case done, day, jingle
+    static let moments: Set<Sfx> = [.done, .day, .jingle]
 }
 
 /// What plays when time is up. This is the only real sound in the app.
 enum Alarm: String, CaseIterable {
-    case chime, marimba, bowl, bell, beep, jingle
+    case chime, marimba, bowl, harp, jingle
     var title: String { rawValue.capitalized }
 }
 
@@ -30,19 +30,14 @@ final class SoundBoard {
 
     /// Things that undo each other are the same two taps the other way round, with the weight on the last one.
     private static let recipes: [Sfx: [Tap]] = [
-        .start: [Tap(gain: 0.36, pitch: 640), Tap(at: 0.05, gain: 0.95, pitch: 980)],      // tock, tick: off it goes
-        .pause: [Tap(gain: 0.42, pitch: 980), Tap(at: 0.05, gain: 0.9, pitch: 640)],       // tick, tock: and it rests
-        .tap: [Tap(gain: 0.6, pitch: 860)],
-        .up: [Tap(gain: 0.3, pitch: 1320, soft: 0.35)],                                    // winding it up
-        .down: [Tap(gain: 0.32, pitch: 1060, soft: 0.35)],                                 // and back
-        .release: [Tap(gain: 0.2, pitch: 1150, soft: 0.6)],
-        .stop: [Tap(gain: 1, pitch: 460, soft: 0.6)],
-        .show: [Tap(gain: 0.24, pitch: 760), Tap(at: 0.028, gain: 0.52, pitch: 1060)],
-        .hide: [Tap(gain: 0.3, pitch: 1060), Tap(at: 0.028, gain: 0.5, pitch: 760)],
-        .snap: [Tap(gain: 0.6, pitch: 720, soft: 0.35)],
-        .land: [Tap(gain: 1, pitch: 330, soft: 0.7), Tap(at: 0.07, gain: 0.3, pitch: 370, soft: 0.7)], // a block set down, with its small bounce
-        .reject: [Tap(gain: 0.6, pitch: 400, soft: 0.8), Tap(at: 0.085, gain: 0.6, pitch: 380, soft: 0.8)],
-        .pip: [Tap(gain: 0.6, pitch: 940, soft: 0.6), Tap(at: 0.37, gain: 0.75, pitch: 620, soft: 0.7)], // a tick going up, a tock coming down
+        .start: [Tap(gain: 0.36, pitch: 430, soft: 0.8), Tap(at: 0.05, gain: 0.95, pitch: 640, soft: 0.8)], // tock, tick: off it goes
+        .pause: [Tap(gain: 0.42, pitch: 640, soft: 0.8), Tap(at: 0.05, gain: 0.9, pitch: 430, soft: 0.8)],  // tick, tock: and it rests
+        .tap: [Tap(gain: 0.6, pitch: 560, soft: 0.8)],
+        .up: [Tap(gain: 0.34, pitch: 760, soft: 0.7)],                                      // winding it up
+        .down: [Tap(gain: 0.34, pitch: 640, soft: 0.7)],                                    // and back
+        .land: [Tap(gain: 0.95, pitch: 300, soft: 0.9), Tap(at: 0.07, gain: 0.28, pitch: 330, soft: 0.9)], // set down, with its small bounce
+        .reject: [Tap(gain: 0.6, pitch: 330, soft: 0.9), Tap(at: 0.085, gain: 0.55, pitch: 310, soft: 0.9)],
+        .pip: [Tap(gain: 0.6, pitch: 520, soft: 0.8), Tap(at: 0.09, gain: 0.7, pitch: 700, soft: 0.8)],
     ]
     /// The same sound twice in a row is what gets tiring, and real things never make it. The busy ones get the most takes.
     static func takes(_ sfx: Sfx) -> Int { [.tap, .up, .down].contains(sfx) ? 10 : [.start, .pause, .pip].contains(sfx) ? 6 : 4 }
@@ -56,19 +51,6 @@ final class SoundBoard {
 
     /// Only the clicks. The alarm has its own setting.
     var clicksOn: Bool { didSet { defaults.set(clicksOn, forKey: "clickSounds") } }
-    /// In season the jingle rings instead of the usual alarm, until you pick another one.
-    var festive = false {
-        didSet {
-            if !festive { defaults.removeObject(forKey: "noJingle") }
-            if festive != oldValue { loadAlarm() }
-        }
-    }
-    var ringing: Alarm? { alarm == nil ? nil : festive && !defaults.bool(forKey: "noJingle") ? .jingle : alarm }
-    /// Chosen in Settings. The jingle picked at Christmas leaves with it, and the one from before comes back.
-    func pick(_ a: Alarm?) {
-        if festive { defaults.set(a != .jingle, forKey: "noJingle") }
-        if festive, a == .jingle { if alarm == nil { alarm = .chime } else { loadAlarm() } } else { alarm = a }
-    }
     /// `nil` is a silent finish.
     var alarm: Alarm? {
         didSet {
@@ -113,7 +95,7 @@ final class SoundBoard {
 
     /// Called on the queue's behalf: builds the chosen alarm, silencing the one before it.
     private func loadAlarm() {
-        let wanted = ringing
+        let wanted = alarm
         queue.async { [self] in
             guard ringer?.0 != wanted else { return }
             ringer?.1.stop()
@@ -155,7 +137,7 @@ final class SoundBoard {
             // No two takes are hit in quite the same place, at the same moment or equally hard.
             let pitch = tap.pitch * (1 + 0.025 * random()), gain = tap.gain * (1 + 0.12 * random())
             let start = tap.at + (n > 0 ? 0.002 * random() : 0), place = (0..<modes.count).map { _ in 1 + 0.25 * random() }
-            let rise = 0.0004 + 0.001 * tap.soft // a rounded beginning, still too fast to feel late
+            let rise = 0.0006 + 0.002 * tap.soft // a rounded beginning, still too fast to feel late
             var a = 0.0, b = 0.0
             for i in Int((start * rate).rounded(.up))..<out.count {
                 let t = Double(i) / rate - start
@@ -167,47 +149,38 @@ final class SoundBoard {
                     body += level * place[k] * (1 - 0.5 * tap.soft * Double(min(k, 1))) * sin(2 * .pi * f * t) * exp(-t * .pi * f * damping)
                 }
                 let edge = t < rise ? 0.5 - 0.5 * cos(.pi * t / rise) : 1
-                out[i] += gain * edge * (body * 0.75 + 1.5 * b * exp(-t / 0.0016))
+                out[i] += gain * edge * (body * 0.75 + 0.8 * b * exp(-t / 0.0016))
             }
         }
         // The noise differs in every take, so the loudness is set last: a little up or down, never a jump.
-        let loudest = taps.map(\.gain).max()! * 0.23 * (1 + 0.12 * random()), peak = out.map(abs).max()!
+        let loudest = taps.map(\.gain).max()! * 0.13 * (1 + 0.12 * random()), peak = out.map(abs).max()!
         return faded(out.map { $0 * loudest / peak }, over: 0.01)
     }
 
     // MARK: Moments
 
-    /// Small notes on the same wooden bars and a few little bells. Quiet, and over within a second.
+    /// Low, round notes, like a piano with the soft pedal down. Quiet, and over within a second.
     private static func moment(_ sfx: Sfx, _ take: Int) -> [Double] {
         var seed = UInt32(take &+ 1) &* 2_654_435_761 &+ UInt32(sfx.rawValue)
         func random() -> Double { seed = seed &* 1_664_525 &+ 1_013_904_223; return Double(seed >> 8) / 8_388_608 - 1 }
         for _ in 0..<4 { _ = random() }
-        let bar = [(1.0, 1.0, 0.20), (3.93, 0.22, 0.05), (9.2, 0.04, 0.015)], glass = [(1.0, 1.0, 0.24), (2.76, 0.22, 0.09), (5.4, 0.07, 0.03)]
+        let felt = [(1.0, 1.0, 0.24), (2.0, 0.12, 0.12), (3.0, 0.03, 0.06)]
         func play(_ notes: [(Double, Double, Double)], _ partials: [(Double, Double, Double)], _ length: Double, _ level: Double) -> [Double] {
             let made = notes.map { n in (n.0 * (1 + 0.0015 * random()), n.1 + 0.004 * abs(random()), n.2 * (1 + 0.1 * random())) }
             return faded((0..<Int(length * rate)).map { i in
                 let now = Double(i) / rate
                 return level * made.reduce(0) { sum, n in
                     let t = now - n.1
-                    return t < 0 ? sum : sum + n.2 * min(t / 0.003, 1) * partials.reduce(0) { $0 + $1.1 * sin(2 * .pi * n.0 * $1.0 * t) * exp(-t / $1.2) }
+                    return t < 0 ? sum : sum + n.2 * min(t / 0.014, 1) * partials.reduce(0) { $0 + $1.1 * sin(2 * .pi * n.0 * $1.0 * t) * exp(-t / $1.2) }
                 }
             }, over: 0.08)
         }
         switch sfx {
-        case .done: return play([(783.99, 0, 0.8), (1046.5, 0.11, 1)], bar, 0.6, 0.1)
-        case .day: return play([(523.25, 0, 0.8), (659.25, 0.1, 0.8), (783.99, 0.2, 0.85), (1046.5, 0.32, 1), (659.25, 0.32, 0.45)], bar, 1, 0.1)
-        case .gift: return play([(1046.5, 0, 0.7), (1318.5, 0.065, 0.75), (1568, 0.13, 0.8), (2093, 0.2, 0.9)], glass, 0.85, 0.06)
-        case .jingle:
+        case .done: return play([(392, 0, 0.8), (587.33, 0.12, 1)], felt, 0.8, 0.07)
+        case .day: return play([(392, 0, 0.75), (493.88, 0.09, 0.8), (587.33, 0.18, 0.85), (783.99, 0.28, 0.9)], felt, 1, 0.06)
+        default:
             let shakes = [0, 0.13, 0.26, 0.45].map { (at: $0 + 0.006 * abs(random()), gain: 1 + 0.15 * random()) }
-            return faded((0..<Int(0.75 * rate)).map { i in 0.045 * shakes.reduce(0) { $0 + $1.gain * bells(Double(i) / rate - $1.at) } }, over: 0.05)
-        default: // air rushing past, rising and gone
-            var low = 0.0, band = 0.0
-            let bend = 1 + 0.08 * random()
-            return faded((0..<Int(0.5 * rate)).map { i in
-                let t = Double(i) / rate / 0.5, f = 2 * sin(.pi * (350 + 1500 * t) * bend / rate)
-                low += f * band; band += f * (random() - low - 0.9 * band)
-                return 0.085 * pow(sin(.pi * pow(t, 0.7)), 2) * band
-            }, over: 0.05)
+            return faded((0..<Int(0.75 * rate)).map { i in 0.032 * shakes.reduce(0) { $0 + $1.gain * bells(Double(i) / rate - $1.at) } }, over: 0.05)
         }
     }
     /// One shake of a strap of sleigh bells: many small bells, none quite in tune.
@@ -227,39 +200,29 @@ final class SoundBoard {
                 return min(t / attack, 1) * partials.reduce(0) { $0 + $1.1 * sin(2 * .pi * f * $1.0 * t) * exp(-t / $1.2) }
             }
         }
-        var length: Double, notes: [(Double) -> Double], level: Double
+        // Said once, softly, and all of them about equally loud: a tap on the shoulder. It comes once more if nobody answers.
+        let length: Double, notes: [(Double) -> Double], level: Double
         switch alarm {
-        case .chime: // the one the timer has always had
-            let bell = [(1.0, 1.0, 1 / 4.2), (2, 0.12, 1 / 4.2)]
-            (length, level) = (1.4, 0.22)
-            notes = [note(880, at: 0, bell, attack: 0.006), note(1318.5, at: 0.18, bell, attack: 0.006)]
+        case .chime: // two notes going up, low and round
+            let bell = [(1.0, 1.0, 0.42), (2, 0.08, 0.22)]
+            (length, level) = (1.9, 0.115)
+            notes = [note(523.25, at: 0, bell, attack: 0.022), note(783.99, at: 0.26, bell, attack: 0.022)]
         case .marimba:
-            let bar = [(1.0, 1.0, 0.26), (3.93, 0.28, 0.06), (9.2, 0.07, 0.02)]
-            (length, level) = (2.3, 0.2)
-            notes = [0, 1.0].flatMap { again in
-                [523.25, 659.25, 783.99, 1046.5].enumerated().map { note($1, at: again + Double($0) * 0.13, bar) }
-            }
+            let bar = [(1.0, 1.0, 0.26), (3.93, 0.16, 0.05)]
+            (length, level) = (1.4, 0.12)
+            notes = [392, 493.88, 587.33, 783.99].enumerated().map { note($1, at: Double($0) * 0.16, bar, attack: 0.01) }
         case .bowl:
-            (length, level) = (4, 0.24)
-            notes = [note(392, at: 0, [(1, 1, 1.3), (1.004, 0.7, 1.3), (2.71, 0.5, 0.8), (5.2, 0.16, 0.35)], attack: 0.012)]
-        case .bell: // a kitchen timer
-            (length, level) = (2.2, 0.1)
-            let brass = [(1.0, 0.8, 0.22), (2.02, 0.6, 0.16), (2.74, 0.35, 0.1), (4.1, 0.15, 0.05)]
-            notes = [0, 0.95].flatMap { again in (0..<11).map { note(1180, at: again + Double($0) * 0.052, brass, attack: 0.001) } }
-        case .jingle: // the old song, on small bells over sleigh bells
-            let beat = 0.245, bell = [(1.0, 1.0, 0.42), (2.0, 0.22, 0.3), (3.0, 0.10, 0.16), (5.4, 0.05, 0.05)]
-            let song: [(Double, Double)] = [(0, 659.25), (1, 659.25), (2, 659.25), (4, 659.25), (5, 659.25), (6, 659.25), (8, 659.25), (9, 783.99), (10, 523.25), (11.5, 587.33), (12, 659.25)]
-            (length, level) = (12 * beat + 1.5, 0.22)
-            notes = song.map { note($0.1 * 2, at: $0.0 * beat, bell) } + (0...12).map { b in { now in 0.16 * bells(now - Double(b) * beat) } }
-        case .beep:
-            (length, level) = (1.9, 0.24)
-            notes = [0, 0.13, 0.26, 0.95, 1.08, 1.21].map { start in
-                { now in
-                    let t = now - start
-                    guard t >= 0, t < 0.085 else { return 0 }
-                    return min(t / 0.006, (0.085 - t) / 0.02, 1) * (sin(2 * .pi * 1568 * t) + 0.12 * sin(2 * .pi * 4704 * t))
-                }
-            }
+            (length, level) = (2.6, 0.13)
+            notes = [note(329.63, at: 0, [(1, 1, 0.8), (1.004, 0.7, 0.8), (2.71, 0.3, 0.45), (5.2, 0.03, 0.2)], attack: 0.05)]
+        case .harp: // a slow hand across the strings
+            let string = [(1.0, 1.0, 0.42), (2.0, 0.22, 0.24), (3.0, 0.07, 0.12)]
+            (length, level) = (2, 0.085)
+            notes = [293.66, 392, 440, 587.33, 783.99].enumerated().map { note($1, at: Double($0) * 0.1, string, attack: 0.008) }
+        case .jingle: // the last line of the old song, on a music box, with one shake of the bells
+            let beat = 0.23, box = [(1.0, 1.0, 0.34), (2.0, 0.14, 0.2), (3.0, 0.04, 0.1)]
+            let song: [(Double, Double)] = [(0, 659.25), (1, 783.99), (2, 523.25), (3.5, 587.33), (4, 659.25)]
+            (length, level) = (4 * beat + 1.1, 0.12)
+            notes = song.map { note($0.1, at: $0.0 * beat, box, attack: 0.008) } + [{ 0.12 * bells($0) }]
         }
         return faded((0..<Int(length * rate)).map { i in level * notes.reduce(0) { $0 + $1(Double(i) / rate) } }, over: 0.12)
     }

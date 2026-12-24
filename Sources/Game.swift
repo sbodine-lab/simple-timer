@@ -6,7 +6,11 @@ enum DaySize: Int, CaseIterable {
     var title: String { switch self { case .light: "Light"; case .medium: "Medium"; case .heavy: "Heavy" } }
     var icon: String { switch self { case .light: "light"; case .medium: "medium"; case .heavy: "heavy" } }
     /// What joins the street once the goal is met.
-    var prize: String { switch self { case .light: "balloon"; case .medium: "wheel"; case .heavy: "castle" } }
+    /// Starting from its own one and taking turns, so a week of good days is not a row of Ferris wheels.
+    func prize(after days: Int) -> String {
+        let all = ["balloon", "wheel", "castle"]
+        return all[(DaySize.allCases.firstIndex(of: self)! + days) % all.count]
+    }
 }
 
 /// What a session is for. Each one puts up its own kind of building.
@@ -21,8 +25,8 @@ final class Game {
     static let rest: Double = 300
     /// Finishing what you set out to counts sooner than just putting in the time.
     static let shortest: Double = 600, shortestDone: Double = 180
-    static let usual = [Label(name: "Recruiting", icon: "bank"), Label(name: "School", icon: "school"), Label(name: "Personal", icon: "home")]
-    private static let spare = ["tower", "hall", "lighthouse", "shop", "cabin"]
+    static let usual = [Label(name: "Work", icon: "tower"), Label(name: "School", icon: "school"), Label(name: "Personal", icon: "home")]
+    private static let spare = ["bank", "hall", "lighthouse", "shop", "cabin", "tower"]
 
     private let defaults: UserDefaults
     var store: UserDefaults { defaults }
@@ -55,7 +59,7 @@ final class Game {
     /// Version 3.0 saved emoji. Anything unknown becomes a house.
     private static func named(_ icon: String) -> String {
         let old = ["🏦": "bank", "🏫": "school", "🏢": "tower", "🏛️": "hall", "🏨": "lighthouse", "🏪": "shop"]
-        return old[icon] ?? ((spare + ["bank", "school"]).contains(icon) ? icon : "home")
+        return old[icon] ?? ((spare + ["school"]).contains(icon) ? icon : "home")
     }
 
     // MARK: Days
@@ -150,15 +154,22 @@ final class Game {
 
     /// Everything ever built, in order, with a landmark for each day that met its goal.
     var town: [(icon: String, flag: Bool, session: Session?)] {
-        var all: [(String, Bool, Session?)] = starter.map { [($0, false, nil)] } ?? [], today = "", count = 0
+        var all: [(String, Bool, Session?)] = starter.map { [($0, false, nil)] } ?? [], today = "", count = 0, met = 0
         for s in sessions {
             let d = day(s.at)
             if d != today { today = d; count = 0 }
             count += 1
             all.append((s.icon, s.flag, s))
-            if let goal = goals[d], count == goal, let size = DaySize(rawValue: goal) { all.append((size.prize, false, nil)) }
+            if let goal = goals[d], count == goal, let size = DaySize(rawValue: goal) { all.append((size.prize(after: met), false, nil)); met += 1 }
         }
         return all
+    }
+    /// What finishing today puts up.
+    var prize: String {
+        var counts: [String: Int] = [:]
+        for s in sessions { counts[day(s.at), default: 0] += 1 }
+        counts[day(now())] = nil
+        return size.prize(after: counts.filter { d, n in goals[d].map { n >= $0 && DaySize(rawValue: $0) != nil } ?? false }.count)
     }
     /// The home from the welcome. It is only ever given to a town with nothing in it, so nothing has to move.
     private(set) var starter: String? {
@@ -253,7 +264,7 @@ final class Game {
 
     enum Purpose: Equatable { case label(Label), rest }
 
-    /// Finds a label in what was typed: "45 min school", "25 for IB prep", "10 min break".
+    /// Finds a label in what was typed: "45 min school", "25 for homework", "10 min break".
     func purpose(in text: String) -> (Purpose, rest: String)? {
         var words = text.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
         if words.count > 40 { words = Array(words.prefix(20) + words.suffix(20)) } // as in splitAim
@@ -264,7 +275,7 @@ final class Game {
             found = .rest
             words.removeAll { plain($0) == "break" }
         } else {
-            let also = ["recruiting": ["recruiting", "ib", "banking", "interview", "interviews", "technicals"], "school": ["study", "studying", "homework", "class"]]
+            let also = ["recruiting": ["recruiting", "ib", "banking", "interview", "interviews", "technicals"], "school": ["study", "studying", "homework", "class"], "work": ["job", "office", "meeting"], "projects": ["project"], "creative": ["writing", "design", "music"]]
             search: for l in labels {
                 let name = l.name.lowercased().split(separator: " ").map(String.init)
                 if let i = words.indices.first(where: { words[$0...].prefix(name.count).map(plain) == name }), !name.allSatisfy(means) {
