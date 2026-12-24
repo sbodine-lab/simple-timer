@@ -1,3 +1,20 @@
+# 7.2
+December 24, 2026
+- Changed your mind? Close the window and the timer that's running stays as it was. A break picked for later no longer counts as one now.
+- Type a deadline and its date in one go or one after the other. Pip asks when it is.
+- Fireworks on New Year's Eve and New Year's Day, and your town still hears about its birthday in December.
+- Long goals no longer slow down your typing, and neither does pasting a whole page by accident.
+- A day finished while your Mac was locked is there to see when you're back.
+- Press anything while the welcome speeds up your first timer, and your home goes up right away.
+- Moving around with the keyboard shows where you are, and VoiceOver reads the time.
+
+# 7.1
+December 24, 2026
+- Everything has some depth now. Buttons go down when you press them, and Pip and the buildings stand on the page.
+- Things lift a little when you come near, and settle when you leave.
+- Feel the minutes on a trackpad when you scroll the time, and the edge when the timer meets it.
+- Reduce Motion, Reduce Transparency and Increase Contrast are all respected.
+
 # 7.0
 December 24, 2026
 - A new welcome. Color Pip, type a time, and your first home goes up before it's over.

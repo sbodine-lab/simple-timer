@@ -23,7 +23,7 @@ enum Theme: String, CaseIterable {
         return all.indices.contains(i) ? all[i] : nil
     }
     var isLight: Bool { self == .paper || skin?.light == true }
-    /// The colour of words and buttons.
+    /// The color of words and buttons.
     func ink(finished: Bool) -> NSColor {
         isLight && !finished ? NSColor(srgbRed: 0.17, green: 0.16, blue: 0.18, alpha: 1) : .white
     }
@@ -62,12 +62,16 @@ final class StillGradient: CAGradientLayer {
     override func action(forKey event: String) -> CAAction? { nil }
 }
 
-/// The coloured panel behind the time. Made of plain layers, so each second only
-/// changes a width and a colour; nothing is redrawn.
+/// The colored panel behind the time. Made of plain layers, so each second only
+/// changes a width and a color; nothing is redrawn.
 final class BackgroundView: NSView {
     private let base = StillLayer(), dim = StillLayer(), bar = StillLayer()
     private let snow = StillLayer(), strip = StillLayer(), stripArt = StillLayer(), pulse = StillLayer()
     private let baseColors = StillGradient(), barColors = StillGradient()
+    // What makes it a solid thing: the time left is a block lying in a tray, and all of it is lit from above.
+    private let hollow = StillGradient(), cast = StillGradient(), brink = StillLayer(), sheen = StillGradient(), glint = StillGradient(), under = StillLayer()
+    /// Under a finger.
+    var pressed = false { didSet { under.isHidden = !pressed } }
     private var artSize = CGSize.zero, artTheme: Theme?
 
     override init(frame: NSRect) {
@@ -84,7 +88,12 @@ final class BackgroundView: NSView {
         base.addSublayer(baseColors)
         bar.addSublayer(barColors)
         bar.masksToBounds = true
-        for l in [base, dim, bar, snow, strip, pulse] { root.addSublayer(l) }
+        cast.startPoint = CGPoint(x: 0, y: 0.5); cast.endPoint = CGPoint(x: 1, y: 0.5)
+        glint.startPoint = cast.startPoint; glint.endPoint = cast.endPoint
+        glint.colors = [white(1, 0), white(1), white(1, 0)]
+        sheen.locations = [0, 0.45, 0.45, 1]
+        under.backgroundColor = CGColor(gray: 0, alpha: 0.10); under.isHidden = true
+        for l in [base, dim, hollow, cast, bar, brink, snow, strip, sheen, glint, under, pulse] { root.addSublayer(l) }
     }
     required init?(coder: NSCoder) { fatalError() }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -154,12 +163,13 @@ final class BackgroundView: NSView {
             root.borderColor = lastMinute ? accent.copy(alpha: 0.7) : white(1, 0.1)
             root.borderWidth = lastMinute ? 2 : 1
         case .glass:
-            base.backgroundColor = CGColor(gray: 0, alpha: 0.32)
+            let solid = Touch.solid // nothing shows through then
+            base.backgroundColor = solid ? white(0.2) : CGColor(gray: 0, alpha: 0.32)
             if finished {
                 dim.isHidden = false
                 dim.backgroundColor = hsb(0, 0.85, 0.95, 0.65)
             }
-            bar.backgroundColor = hsb(hue, 0.8, 0.9, 0.6)
+            bar.backgroundColor = solid ? hsb(hue, 0.62, 0.6) : hsb(hue, 0.8, 0.9, 0.6)
             root.borderWidth = 0
         case .christmas:
             base.backgroundColor = finished ? berry : pine
@@ -175,8 +185,31 @@ final class BackgroundView: NSView {
         }
         if theme != .christmas { strip.opacity = 1 }
         artTheme = theme
+        light(theme, active: active, light: theme.isLight && !finished, fill: fill)
+        if Touch.firm { root.borderWidth = 2; root.borderColor = theme.isLight && !finished ? CGColor(gray: 0, alpha: 0.7) : white(1, 0.8) }
         CATransaction.commit()
         setPulsing(finished && !alarmHovered, strong: theme != .subtle && theme != .glass)
+    }
+
+    /// Only places and shades of plain layers, like everything else here.
+    private func light(_ theme: Theme, active: Bool, light: Bool, fill: CGRect) {
+        let w = bounds.width, h = bounds.height, glass = theme == .glass && !Touch.solid, gone = w - fill.width
+        for l in [hollow, cast, brink] { l.isHidden = !active || gone < 1 }
+        // The tray is shaded under its top edge, and next to the block that stands in it.
+        let deep = min(12, h * 0.16), wide = min(9, h * 0.12), dark: CGFloat = light ? 0.09 : glass ? 0.12 : 0.30
+        hollow.frame = CGRect(x: fill.width, y: h - deep, width: max(0, gone), height: deep)
+        hollow.colors = [CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: dark)]
+        cast.frame = CGRect(x: fill.width, y: 0, width: min(wide, max(0, gone)), height: h)
+        cast.colors = [CGColor(gray: 0, alpha: dark), CGColor(gray: 0, alpha: 0)]
+        brink.frame = CGRect(x: max(0, fill.width - 1), y: 0, width: 1, height: h)
+        brink.backgroundColor = white(1, light ? 0.7 : 0.34)
+        // Real glass has its own light.
+        sheen.isHidden = glass; glint.isHidden = glass
+        sheen.frame = bounds; under.frame = bounds
+        sheen.colors = [CGColor(gray: 0, alpha: light ? 0.045 : 0.12), CGColor(gray: 0, alpha: 0), white(1, 0), white(1, light ? 0.35 : 0.11)]
+        let inset = Self.cornerRadius(h) * 0.7
+        glint.frame = CGRect(x: inset, y: h - 2, width: max(0, w - inset * 2), height: 1)
+        glint.opacity = light ? 0.9 : 0.42
     }
 
     /// The one animation left: a glow that says time is up. The system runs it, not the app.

@@ -37,7 +37,7 @@ struct Gift: Equatable {
 }
 
 enum Pip {
-    /// The colours to pick from. Gold has to be earned.
+    /// The colors to pick from. Gold has to be earned.
     enum Tone: String, CaseIterable {
         case coral, sky, mint, lilac, night
         var color: NSColor {
@@ -111,7 +111,47 @@ final class PipView: NSView {
         setAccessibilityLabel("Pip")
     }
     required init?(coder: NSCoder) { fatalError() }
-    deinit { stopLooking() }
+    deinit { stopLooking(); ground?.removeFromSuperlayer() }
+
+    // MARK: Standing on the page
+
+    /// Pip's shadow. It lies on the page beside Pip, not inside, so it stays down when Pip goes up.
+    private var ground: CALayer?
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        ground?.removeFromSuperlayer(); ground = nil
+        guard breathes, let page = superview else { return }
+        page.wantsLayer = true
+        let g = CALayer()
+        g.contents = Touch.ground
+        g.zPosition = -1
+        page.layer?.addSublayer(g)
+        ground = g
+        cast()
+    }
+    override func setFrameOrigin(_ p: NSPoint) { super.setFrameOrigin(p); cast() }
+    override func setFrameSize(_ s: NSSize) { super.setFrameSize(s); cast() }
+    /// `up` is how far off the page: 0 standing, 1 in your hand. Higher up it is wider, paler and further away.
+    private func cast(up: CGFloat = 0) {
+        guard let ground, let page = superview else { return }
+        let w = bounds.width, foot = page.isFlipped ? frame.maxY : frame.minY, down: CGFloat = page.isFlipped ? 1 : -1
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        ground.bounds = CGRect(x: 0, y: 0, width: w * (0.60 + 0.16 * up), height: w * (0.13 + 0.05 * up))
+        ground.position = CGPoint(x: frame.midX + at.x, y: foot + down * (w * 0.012 - at.y + 9 * up))
+        ground.opacity = Float(1 - 0.45 * up)
+        CATransaction.commit()
+    }
+    /// The shadow of a hop: smaller and paler while Pip is in the air.
+    private func skip(_ seconds: Double, _ times: [NSNumber], _ off: [CGFloat]) {
+        guard let ground, Feel.on else { return }
+        for (key, much) in [("opacity", 0.55), ("transform.scale", 0.28)] {
+            let a = CAKeyframeAnimation(keyPath: key), base = key == "opacity" ? Double(ground.opacity) : 1
+            a.values = off.map { base * (1 - much * Double($0)) }
+            a.keyTimes = times; a.duration = seconds
+            a.timingFunctions = times.dropFirst().map { _ in .init(name: .easeInEaseOut) }
+            ground.add(a, forKey: "skip " + key)
+        }
+    }
     /// The pictures are square with air around them. As parts of the width: the height with room for a hat,
     /// how wide the dot itself is, and how high up its middle sits.
     static let shape: CGFloat = 0.95, dot: CGFloat = 0.69, middle: CGFloat = 0.36
@@ -242,6 +282,7 @@ final class PipView: NSView {
         if link == nil { usual = mood }
         mood = .wow
         Self.sound(.up)
+        Touch.feel(.lift)
         layer?.removeAnimation(forKey: "spring")
         // In front of everything else on the page while it is away.
         layer?.zPosition = 100; superview?.layer?.zPosition = 100
@@ -257,6 +298,7 @@ final class PipView: NSView {
         goal = .zero
         mood = .cheer
         Self.sound(.release)
+        Touch.feel(.notch)
         start()
         guard Feel.on else { return rest() }
     }
@@ -287,17 +329,20 @@ final class PipView: NSView {
         let much = min(0.2, fast / 5200), way = atan2(speed.y, speed.x), x = bounds.width / 2, y = bounds.width * Self.middle
         var t = CATransform3DMakeTranslation(x + at.x, y + at.y, 0)
         t = CATransform3DRotate(t, way, 0, 0, 1)
-        t = CATransform3DScale(t, 1 + much, 1 - much * 0.75, 1)
+        let up = min(1, hypot(at.x, at.y) / 46), near = 1 + 0.07 * up // off the page is closer to you
+        t = CATransform3DScale(t, (1 + much) * near, (1 - much * 0.75) * near, 1)
         t = CATransform3DRotate(t, -way + max(-0.3, min(0.3, -speed.x * 0.00028)), 0, 0, 1)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         layer?.transform = CATransform3DTranslate(t, -x, -y, 0)
         CATransaction.commit()
+        cast(up: up)
     }
     private func rest() {
         link?.invalidate(); link = nil
         (at, speed, goal) = (.zero, .zero, .zero)
         layer?.transform = CATransform3DIdentity
         layer?.zPosition = 0; superview?.layer?.zPosition = 0
+        cast()
         mood = usual
         look(at: nil)
         breathe()
@@ -319,6 +364,7 @@ final class PipView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         stopLooking()
+        ground?.isHidden = window?.isOpaque == false // carried through the air there is no page to stand on
         if window != nil { startLooking(); breathe(); blink() } else { link?.invalidate(); link = nil }
     }
 
@@ -331,6 +377,7 @@ final class PipView: NSView {
         a.timingFunctions = [.init(controlPoints: 0.5, 0, 0.9, 0.6), .init(name: .easeOut), .init(name: .easeOut), .init(name: .easeIn), .init(name: .easeInEaseOut)]
         a.duration = 0.95
         breathe(after: a.duration)
+        skip(a.duration, a.keyTimes!, [1.8, 0, 0, 0.3, 0, 0])
         layer.add(a, forKey: "hop")
     }
     static let landing = 0.42
@@ -342,6 +389,7 @@ final class PipView: NSView {
         a.stiffness = 300; a.damping = 15; a.mass = 1
         a.duration = min(a.settlingDuration, 0.8)
         breathe(after: a.duration)
+        skip(0.3, [0, 1], [1.8, 0])
         layer.add(a, forKey: "hop")
     }
 
@@ -369,6 +417,7 @@ final class PipView: NSView {
         a.timingFunctions = (0..<4).map { _ in .init(name: .easeInEaseOut) }
         a.duration = 0.46
         breathe(after: a.duration)
+        skip(a.duration, a.keyTimes!, [0, 0, 1, 0, 0])
         layer.add(a, forKey: "hop")
     }
 }

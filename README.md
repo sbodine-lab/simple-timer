@@ -33,10 +33,9 @@ open "build/Simple Timer.app"
 ```
 
 - `./build.sh all` makes one app for Apple silicon and Intel.
-- `./test.sh` checks the timer logic.
-- `./test.sh ui` opens the app for a moment and presses every button and shortcut.
-- `./test.sh gallery <folder>` saves a picture of every state in every theme.
-- `./test.sh sounds <folder>` writes every sound to a file.
+- `./test.sh` checks everything that has no window, like reading times.
+- `./test.sh app` opens the app, uses it and presses everything.
+- `./test.sh all <folder>` runs every check and saves a picture of every page and theme. The top of the file lists the rest.
 
 ## What it asks your Mac for
 
@@ -47,44 +46,56 @@ Only if you turn these on:
 
 ## Where things are
 
-| File | What it does |
+| | |
 | --- | --- |
-| `Sources/TimerModel.swift` | Counting, reading typed times, saving and restoring |
-| `Sources/App.swift` | The window, focus, snapping, resizing, what each action does |
-| `Sources/TimerView.swift` | Layout, typing, mouse, scroll and pinch |
-| `Sources/Backgrounds.swift` | The themes |
-| `Sources/Controls.swift` | The capsule buttons |
-| `Sources/Menus.swift` | Menu bar, right-click and Dock menus |
-| `Sources/Sounds.swift` | Clicks and the five alarms, generated in code |
-| `Sources/HotKeys.swift` | Control-Option shortcuts |
-| `Sources/Welcome.swift` | Small parts the welcome is made of |
-| `Sources/Pip.swift` | Pip the round clock: moods, the slow breath and the hop, presents and when each is earned |
-| `Sources/Focus.swift` | Staying on task: which app or website is in front, and what to do about it |
-| `Sources/Understand.swift` | Reads typed times such as "54min and 2sec" |
-| `Sources/Aims.swift` | Goals: something to finish ("25 outline the essay"), the question halfway, moving on when stuck, how long things take next to the guess |
-| `Sources/Carry.swift` | Pip carrying you back to the app or tab you were working in |
-| `Sources/Deadlines.swift` | Deadlines, typed or picked from the Mac's calendar |
-| `Sources/News.swift` | What's New, About. Add every version to the top of `CHANGELOG.md`; `test.sh ui` checks it matches `build.sh` |
-| `Sources/Backups.swift` | A dated copy of the town each day, the last 14, in `~/Library/Application Support/Simple Timer/Backups` |
-| `Sources/Town.swift` | The living island: weather and time of day, buildings, roads, visitors, zoom and pan |
-| `Sources/Holiday.swift` | The holidays: when each one is, its greeting, outfit and decorations |
-| `Sources/Feel.swift` | Springs, soft entrances and buttons that give a little |
-| `Art/make-town.py` | Renders every town piece in Blender to `Art/town` (day, `~n` night, `~s` snow, `~sn` both). `build.sh` turns them into small HEIC files |
-| `Sources/Motion.swift` | The sliding between Today, Town and Pip |
-| `Sources/Game.swift` | The day's sessions, finished sessions (10 minutes, or 3 for a goal reached; ending early counts), labels, streaks (one day off in seven is free), the town, presents |
-| `Art/make-icons.py` | Renders the 3D icons with Blender into `Art/icons` |
-| `Sources/Icons.swift` | Loads those icons |
-| `Sources/Tour.swift` | The five-page welcome, with something to do on every page |
-| `Sources/Today.swift` | The home window: Today, Town and Pip |
-| `Sources/Setup.swift` | The settings window |
-| `Sources/Settings.swift` | Window place |
+| **The app** | |
+| `App.swift` | Starting up, and what each action does |
+| `Menus.swift`, `HotKeys.swift` | The menu bar, right-click and Dock menus, and the Control-Option shortcuts |
+| `Backups.swift` | A dated copy of the town each day, the last 14, in `~/Library/Application Support/Simple Timer/Backups` |
+| **The timer** | |
+| `TimerModel.swift` | Counting, saving and restoring |
+| `Understand.swift` | Reads typed times such as "54min and 2sec" |
+| `TimerView.swift`, `Controls.swift` | Layout, typing, mouse, scroll and pinch, and the capsule buttons |
+| `Backgrounds.swift` | The themes |
+| `Placing.swift` | Where the timer is and how large: snapping, resizing, staying on the screen |
+| **The windows** | |
+| `Window.swift` | The plain window they all are |
+| `Welcome.swift`, `Practice.swift` | The five-page welcome, and the timer to practice on |
+| `Today.swift`, `TimeEntry.swift`, `Street.swift` | The home window with Today, Town and Pip, its time field, and the day's plots |
+| `SettingsWindow.swift`, `News.swift` | Settings, and What's New |
+| `Motion.swift` | The sliding between pages |
+| **What they are made of** | |
+| `Touch.swift` | Keys, wells, shadows, the accent color, the trackpad |
+| `Feel.swift` | Springs and soft entrances |
+| `Buttons.swift`, `Tiles.swift` | Everything you press, and everything you pick from |
+| `Icons.swift`, `Sounds.swift` | The 3D icons, and the clicks and alarms, which are made in code |
+| **Pip and the town** | |
+| `Pip.swift` | Moods, the slow breath and the hop, presents and when each is earned |
+| `Game.swift` | Sessions (10 minutes, or 3 for a goal reached; ending early counts), labels, streaks, presents |
+| `Aims.swift`, `Deadlines.swift` | Goals ("25 outline the essay") and the question halfway, and the big days coming up |
+| `Focus.swift`, `Browser.swift`, `Carry.swift` | Which app or website is in front, asking the browser, and Pip carrying you back |
+| `Town.swift`, `TownArt.swift` | The living island, and its pictures |
+| `Weather.swift`, `Holiday.swift` | Time of day, seasons and the moon, and each holiday with its greeting and outfit |
+
+All of these are in `Sources`. The checks are in `Tests`. `Art/make-icons.py` and `Art/make-town.py` render the pictures in Blender (`~n` is night, `~s` snow, `~sn` both), and `build.sh` turns the town into small HEIC files.
+
+## How it feels
+
+The pictures are small clay things under one lamp, so everything you press belongs to the same world. Not glass.
+
+- Light comes from above, and nearer means a longer, softer shadow. Fields are pressed into the page, and each page has one thick coral key.
+- Down is instant, up is a spring. Words never move.
+- Nothing starts moving because of this. With the pointer still there is nothing to draw.
+- For a new button, subclass `SoftButton` and give it a `Thing`, `QuietFace` or `KeyCap` from `Touch.swift`. `Pill` is the shortest example. To pick from pictures, use `StandingButton` in `Tiles.swift`.
 
 ## Good to know
 
 - Writing words for the app or the page? Read [VOICE.md](VOICE.md) first.
 - The town and the icons were made in Blender by the scripts in `Art`, and every sound is made in code. Jingle Bells is an old tune that belongs to everyone.
 - The town on the website is drawn by the app itself: run `Art/page/make.sh` after changing it.
-- Add every version to the top of `CHANGELOG.md`.
+- Every version starts at the top of `CHANGELOG.md`. The app takes its version from there.
+- Buttons act when pressed, not after release, and sounds play on their own queue, so a click never waits.
+- The tests keep their own settings and never look at your screen or touch your town.
 
 ## License
 

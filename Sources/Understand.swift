@@ -12,6 +12,7 @@ enum Request: Equatable {
 /// Reads times the way people write them: "54min and 2sec", "an hour and a half",
 /// "twenty five", "1:30", "3:45pm", "until noon", "+5".
 func understand(_ text: String, now: Date = Date(), calendar: Calendar = .current) -> Request? {
+    guard text.count < 200 else { return nil } // nobody says a time like that
     var s = text.lowercased()
     for (a, b) in [("½", " 1/2"), ("¼", " 1/4"), ("¾", " 3/4"), ("⁄", "/"), ("’", "'"), ("′", "'"), ("“", "\""), ("”", "\""), ("″", "\""),
                    ("−", "-"), ("–", "-"), ("&", " and "), ("o'clock", " oclock "), ("''", "\"")] {
@@ -28,6 +29,16 @@ func understand(_ text: String, now: Date = Date(), calendar: Calendar = .curren
     if sign != 0 { return .add(sign * min(seconds, maxDuration)) }
     return .run(min(seconds, maxDuration), exact: exact)
 }
+
+/// Whether it is a time at all. Remembered, because typing a goal asks it about the same words with every key.
+func isTime(_ s: String) -> Bool {
+    if let known = times[s] { return known }
+    if times.count > 2000 { times = [:] }
+    let time = understand(s) != nil
+    times[s] = time
+    return time
+}
+private var times: [String: Bool] = [:]
 
 /// Just the length, for places where a clock time makes no sense.
 func parseDuration(_ text: String) -> Double? {

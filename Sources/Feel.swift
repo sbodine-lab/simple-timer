@@ -47,27 +47,3 @@ extension NSView {
         spring(to: CATransform3DTranslate(CATransform3DScale(CATransform3DMakeTranslation(x, y, 0), s, s, 1), -x, -y, 0))
     }
 }
-
-/// A button that swells a touch under the pointer and gives when pressed.
-class SoftButton: NSButton {
-    var swell: CGFloat { 1.05 }
-    private var hot = false
-    private var area: NSTrackingArea?
-
-    override init(frame: NSRect) { super.init(frame: frame); wantsLayer = true }
-    required init?(coder: NSCoder) { fatalError() }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let area { removeTrackingArea(area) }
-        area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
-        addTrackingArea(area!)
-    }
-    override func mouseEntered(with event: NSEvent) { hot = true; if Feel.on { squeeze(swell) } }
-    override func mouseExited(with event: NSEvent) { hot = false; if Feel.on { squeeze(1) } }
-    override func mouseDown(with event: NSEvent) {
-        if Feel.on { squeeze(0.93) }
-        super.mouseDown(with: event)
-        if window != nil, Feel.on { squeeze(hot ? swell : 1) }
-    }
-}

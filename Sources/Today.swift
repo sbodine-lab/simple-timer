@@ -11,8 +11,8 @@ final class Today: NSObject, NSTextFieldDelegate {
     private var adding = false
     private var entry: TimeEntry?
     private var typed = ""
-    /// Asked for a new time while a timer is on.
-    private var renewing = false
+    /// The window is closing because a timer is about to start.
+    private var starting = false
     private var timeLine: NSTextField?
     private var shownState = ""
     private var state: String { app.model.hasTimer && !app.model.finished ? app.model.running ? "running" : app.model.held ? "held" : "paused" : "none" }
@@ -23,8 +23,14 @@ final class Today: NSObject, NSTextFieldDelegate {
     func show(takeFocus: Bool, built: Bool = false) {
         let w = window ?? QuietWindow()
         window = w
+        w.onClosed = { [weak self] in
+            guard let self, !starting else { return }
+            app.dropPlan()
+            if !app.model.hasTimer { game.onBreak = false } // a break nobody started is not waiting there tomorrow
+        }
         adding = false; dating = false
-        if !w.isVisible { typed = ""; renewing = false; undo = nil; weekBack = 0; if noteSeen { note = nil }; tab = .today; if !built { game.newGift = nil } }
+        app.dropPlan()
+        if !w.isVisible { typed = ""; undo = nil; weekBack = 0; if noteSeen { note = nil }; tab = .today; if !built { game.newGift = nil } }
         if built { tab = .today }
         build()
         let opens = !w.isVisible
@@ -82,11 +88,7 @@ final class Today: NSObject, NSTextFieldDelegate {
     /// The tabs and the gear stay put; only what is under them changes.
     private(set) var stage: Stage?
     private func makeStage(_ width: CGFloat) -> Stage {
-        let gear = NSButton(image: symbol("gearshape.fill", 13, .medium, .secondaryLabelColor)!, target: self, action: #selector(settings))
-        gear.isBordered = false
-        gear.refusesFirstResponder = true
-        gear.toolTip = "Settings"
-        gear.setAccessibilityLabel("Settings")
+        let gear = PressButton(image: symbol("gearshape.fill", 13, .medium, .secondaryLabelColor)!, says: "Settings", near: 26) { [weak self] in self?.settings() }
         let s = Stage(tabs: [Tab.today, .town].map { t in TextTab(t.rawValue) { [weak self] in self?.open(t) } }, gear: gear, width: width)
         stage = s
         return s
@@ -146,9 +148,7 @@ final class Today: NSObject, NSTextFieldDelegate {
         p.toolTip = "Dress Pip"
         p.setAccessibilityRole(.button)
         p.setAccessibilityLabel("Pip, opens the outfits")
-        let b = PressButton(image: symbol("hanger", 12, .semibold, .secondaryLabelColor)!, round: 28) { [weak self] in self?.open(.pip) }
-        b.toolTip = "Dress Pip"
-        b.setAccessibilityLabel("Dress Pip")
+        let b = PressButton(image: symbol("hanger", 12, .semibold, .secondaryLabelColor)!, says: "Dress Pip", round: 28) { [weak self] in self?.open(.pip) }
         let v = Wardrobe(b)
         v.addSubview(p); v.addSubview(b)
         p.translatesAutoresizingMaskIntoConstraints = false
@@ -183,12 +183,12 @@ final class Today: NSObject, NSTextFieldDelegate {
         let line = note.map { noteSeen = true; return text($0, 13, .medium, .secondaryLabelColor) } ?? deadlineLine()
         said = line != nil
         var parts: [NSView] = [wardrobe(friend(mood, 104) { [weak self] in self?.open(.pip) }), title(words)] + (line.map { [$0] } ?? [])
-        if state != "none", !renewing {
+        if state != "none", !app.planning {
             let line = text(self.left, 20, .semibold)
             timeLine = line
             let go = BubbleButton(app.model.running ? "Pause" : "Resume") { [weak self] in self?.app.togglePause() }
             let new = BubbleButton("New time", filled: false) { [weak self] in
-                self?.app.sounds.play(.tap); self?.renewing = true; self?.build()
+                self?.app.sounds.play(.tap); self?.app.planNext(); self?.build()
             }
             var rows = [line, go, new]
             if let aim {
@@ -203,7 +203,9 @@ final class Today: NSObject, NSTextFieldDelegate {
             both.spacing = 8
             parts.append(both)
         } else {
-            let e = TimeEntry(app: app, typed: typed, usual: minutes) { [weak self] in self?.window?.close() }
+            let e = TimeEntry(app: app, typed: typed, usual: minutes)
+            e.onCancel = { [weak self] in self?.window?.close() }
+            e.onStart = { [weak self] in self?.starting = true; self?.window?.close(); self?.starting = false }
             e.onType = { [weak self] in self?.typed = $0 }
             entry = e
             parts.append(e)
@@ -225,12 +227,15 @@ final class Today: NSObject, NSTextFieldDelegate {
 
     // MARK: What it is all for
 
-    private var dating = false
+    private var dating = false { didSet { if dating != oldValue { dateless = "" } } }
+    /// What was typed without a date in it, while Pip asks when it is.
+    private var dateless = ""
+    private var dateHint: String { dateless.isEmpty ? "Superday Jan 14, final in 3 days" : "When is \(dateless.count > 18 ? dateless.prefix(17) + "…" : dateless[...])?" }
     /// The next big thing, if there is one. Click it for the others.
     private func deadlineLine() -> NSView? {
         if dating, let window {
             let f = NSTextField()
-            f.placeholderString = "Superday Jan 14, final in 3 days"
+            f.placeholderString = dateHint
             f.font = .systemFont(ofSize: 13)
             f.bezelStyle = .roundedBezel
             f.alignment = .center
@@ -301,7 +306,7 @@ final class Today: NSObject, NSTextFieldDelegate {
         low.spacing = 14
         let things = game.town, size = NSSize(width: Self.width + 60 - 24, height: max(330, high - 48 - 20 - low.fittingSize.height - 24))
         var next: (String, Double)?
-        if state != "none", !game.onBreak { next = (game.label.icon, app.model.total) }
+        if state != "none", !app.resting { next = (game.label.icon, app.model.total) }
         let new = max(0, things.count - app.defaults.integer(forKey: "town.seen"))
         app.defaults.set(things.count, forKey: "town.seen")
         let v = TownScene(things, best: game.best, size: size, weather: Weather(holiday: game.holiday), pip: Icon.fit(150, "pip " + mood.rawValue + game.wearing.joined(separator: "+")) { [game, mood] in Pip.picture(mood, game.wearing) },
@@ -385,7 +390,8 @@ final class Today: NSObject, NSTextFieldDelegate {
         }
         tabs.append(LabelTab("Break", icon: "cup", on: game.onBreak) { [weak self] in
             guard let self else { return }
-            game.onBreak.toggle(); app.sounds.play(.tap); changed()
+            if app.planning { app.planBreak(!game.onBreak) } else { game.onBreak.toggle() }
+            app.sounds.play(.tap); changed()
         })
         if adding, let window {
             let f = NSTextField()
@@ -426,9 +432,7 @@ final class Today: NSObject, NSTextFieldDelegate {
     }
 
     private func arrow(_ name: String, _ what: String, _ run: @escaping () -> Void) -> NSView {
-        let b = PressButton(image: symbol(name, 10, .semibold, .tertiaryLabelColor)!, run)
-        b.setAccessibilityLabel(what)
-        return b
+        PressButton(image: symbol(name, 10, .semibold, .tertiaryLabelColor)!, says: what, press: run)
     }
 
     private func text(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight, _ color: NSColor = .labelColor) -> NSTextField {
@@ -454,7 +458,6 @@ final class Today: NSObject, NSTextFieldDelegate {
         changed()
     }
 
-    /// Asked once, after the first session.
     /// Asked once there is something to protect: after the second session, and never next to the question above.
     private var offersFocus: Bool { state == "none" && game.sessions.count > 1 && !app.focus.on && !app.defaults.bool(forKey: "askedFocus") && !dating }
     private func keep(_ yes: Bool) {
@@ -514,15 +517,17 @@ final class Today: NSObject, NSTextFieldDelegate {
     // MARK: Choosing
 
     private func changed() { build(); app.view.refresh() }
+    /// Not a break.
+    private func work() { if app.planning { app.planBreak(false) } else { game.onBreak = false } }
 
     func choose(_ l: Label) {
-        game.onBreak = false
+        work()
         game.label = l
         app.sounds.play(.tap)
         app.view.refresh()
         refresh()
     }
-    @objc private func settings() {
+    private func settings() {
         guard let window else { return }
         app.openSettings(over: window)
     }
@@ -549,15 +554,28 @@ final class Today: NSObject, NSTextFieldDelegate {
         }
         return m
     }
+    /// Esc leaves the small field, not the window.
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+        guard command == #selector(NSResponder.cancelOperation(_:)) else { return false }
+        dating = false; adding = false
+        app.sounds.play(.tap)
+        changed()
+        return true
+    }
     func controlTextDidEndEditing(_ note: Notification) {
         guard let f = note.object as? NSTextField else { return }
         if f.identifier?.rawValue == "deadline" {
             guard dating else { return }
-            let typed = f.stringValue
-            if let d = app.deadlines.read(typed, label: game.label.name) { app.deadlines.add(d); app.sounds.play(.land) }
-            else if !typed.isEmpty { app.sounds.play(.reject) }
-            // Something without a date in it stays, to be finished.
-            if !typed.isEmpty, app.deadlines.read(typed, label: "") == nil { f.placeholderString = "When? Like “Jan 14” or “in 3 days”"; f.stringValue = ""; return }
+            let typed = f.stringValue.trimmingCharacters(in: .whitespaces), all = app.deadlines
+            // The date alone is enough once the name is known.
+            if let d = (dateless.isEmpty ? nil : all.read(dateless + " " + typed, label: game.label.name)) ?? all.read(typed, label: game.label.name) { all.add(d); app.sounds.play(.land) }
+            else if !typed.isEmpty {
+                app.sounds.play(.reject)
+                if dateless.isEmpty { dateless = typed }
+                f.placeholderString = dateHint
+                f.stringValue = ""
+                return
+            }
             dating = false
             DispatchQueue.main.async { [weak self] in self?.changed() }
             return
@@ -565,177 +583,14 @@ final class Today: NSObject, NSTextFieldDelegate {
         guard adding else { return }
         adding = false
         let name = f.stringValue
-        if !name.isEmpty { game.onBreak = false; game.addLabel(name); app.sounds.play(.tap) }
+        if !name.isEmpty { work(); game.addLabel(name); app.sounds.play(.tap) }
         DispatchQueue.main.async { [weak self] in self?.changed() }
     }
 }
 
-/// Type any time and press Return. Says what it understood underneath.
-final class TimeEntry: NSView, NSTextFieldDelegate {
-    let field = NSTextField()
-    var onType: (String) -> Void = { _ in }
-    private let app: AppDelegate, usual: Double, done: () -> Void
-    private let note = NSTextField(labelWithString: "")
-
-    init(app: AppDelegate, typed: String, usual: Double, done: @escaping () -> Void) {
-        self.app = app; self.usual = usual; self.done = done
-        super.init(frame: .zero)
-        field.stringValue = typed
-        field.placeholderString = spoken(usual)
-        field.font = roundedFont(19, .semibold)
-        field.isBordered = false
-        field.drawsBackground = false
-        field.focusRingType = .none
-        field.usesSingleLineMode = true
-        field.cell?.isScrollable = true
-        field.delegate = self
-        field.setAccessibilityLabel("Time")
-        field.toolTip = "A time, or something to finish, like “25 outline the essay”"
-        note.font = .systemFont(ofSize: 12)
-        note.textColor = .secondaryLabelColor
-        note.alignment = .center
-        let go = BubbleButton("Start") { [weak self] in self?.submit() }
-        for v in [field, go, note] { v.translatesAutoresizingMaskIntoConstraints = false; addSubview(v) }
-        NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: 320), heightAnchor.constraint(equalToConstant: 74),
-            go.topAnchor.constraint(equalTo: topAnchor, constant: 4), go.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
-            field.centerYAnchor.constraint(equalTo: go.centerYAnchor), field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 22),
-            field.trailingAnchor.constraint(equalTo: go.leadingAnchor, constant: -8),
-            note.bottomAnchor.constraint(equalTo: bottomAnchor), note.leadingAnchor.constraint(equalTo: leadingAnchor), note.trailingAnchor.constraint(equalTo: trailingAnchor),
-        ])
-        explain()
-    }
-    required init?(coder: NSCoder) { fatalError() }
-
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor.labelColor.withAlphaComponent(0.06).setFill()
-        NSBezierPath(roundedRect: NSRect(x: 0, y: bounds.height - 52, width: bounds.width, height: 52), xRadius: 26, yRadius: 26).fill()
-    }
-    private func explain() {
-        let words = app.explain(field.stringValue).0
-        note.stringValue = words
-        // Knowing your own pace is half of not getting stuck.
-        if let (time, _) = splitAim(field.stringValue, app.game), let r = understand(time), let more = app.aims.likely(r.seconds) {
-            note.stringValue = "Things usually take you longer. \(spoken(more)) is more like it"
-        }
-    }
-    func submit() {
-        let text = field.stringValue
-        if text.trimmingCharacters(in: .whitespaces).isEmpty { done(); app.startTimer(usual) }
-        else if app.explains(text) { done(); app.begin(text) }
-        else { app.sounds.play(.reject); field.currentEditor()?.selectAll(nil) }
-    }
-    func controlTextDidChange(_ note: Notification) { onType(field.stringValue); explain() }
-    func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
-        switch command {
-        case #selector(insertNewline(_:)): submit()
-        case #selector(cancelOperation(_:)): done()
-        default: return false
-        }
-        return true
-    }
-}
-
-/// Rows of grass tiles. Finished sessions stand on theirs; the rest are waiting.
-final class StreetView: NSView {
-    var onRemove: (Session) -> Void = { _ in }
-    private var buildings: [NSView] = [], plots: [NSView] = []
-    var count: Int { plots.count }
-    /// New plots pop up after the ones that were there.
-    func arrive(after n: Int) {
-        guard Feel.on, n < plots.count else { return }
-        for (i, p) in plots[n...].enumerated() { bounce(p, from: -12, delay: Double(i) * 0.05) }
-        Feel.enter(Array(plots[n...]), step: 0.05, rise: 0)
-    }
-
-    init(_ sessions: [Session], plots: Int, prize: String?, width: CGFloat, oneRow: Bool = false, snowy: Bool = false, present: Int? = nil) {
-        let built = Array(sessions.suffix(prize == nil ? 12 : 11))
-        let count = built.count + plots + (prize == nil ? 0 : 1)
-        // Up to five in one row, then two or three rows of the same length.
-        let rows = count <= 5 || oneRow ? 1 : count <= 8 ? 2 : 3, columns = Int((Double(count) / Double(rows)).rounded(.up))
-        let side = min(oneRow ? 92 : count <= 2 ? 150 : 128, width / CGFloat(columns)), step = side * 0.72
-        // Nothing built yet, so no room is needed above the grass.
-        let height = (built.isEmpty ? side * 0.62 : side) + step * CGFloat(rows - 1)
-        super.init(frame: NSRect(x: 0, y: 0, width: width, height: height))
-        widthAnchor.constraint(equalToConstant: width).isActive = true
-        heightAnchor.constraint(equalToConstant: height).isActive = true
-        for i in 0..<count {
-            let row = i / columns, inRow = min(columns, count - row * columns)
-            let spot = NSRect(x: (width - side * CGFloat(inRow)) / 2 + side * CGFloat(i % columns), y: step * CGFloat(rows - 1 - row), width: side, height: side)
-            let ground = Picture("plot", spot, false, faint: i >= count - plots - (prize == nil ? 0 : 1) && prize == nil)
-            addSubview(ground)
-            self.plots.append(ground)
-            if i == present, i >= built.count { // the session that earns the next present
-                let box = Picture("present", spot, false, faint: true)
-                box.toolTip = "A present for Pip"
-                addSubview(box)
-            }
-            guard i < built.count || prize != nil else { continue }
-            let v = Picture(i < built.count ? built[i].icon : prize!, spot, snowy, grounded: true)
-            if i < built.count {
-                let s = built[i]
-                v.toolTip = "\(s.label), \(spoken((s.seconds / 60).rounded() * 60)), \(s.at.formatted(date: .omitted, time: .shortened))"
-                v.menu = NSMenu()
-                v.menu!.addItem(ActionItem("Remove this session") { [weak self] in self?.onRemove(s) })
-            }
-            addSubview(v)
-            if i < built.count, built[i].flag { addSubview(Picture("flag", spot, snowy)) }
-            buildings.append(v)
-        }
-        setAccessibilityElement(true)
-        setAccessibilityRole(.image)
-        setAccessibilityLabel("\(built.count) built, \(plots) to go")
-    }
-    required init?(coder: NSCoder) { fatalError() }
-
-    /// The newest building lands with a small bounce. When the goal is met, each one hops in turn.
-    func celebrate(all: Bool) {
-        tick()
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        if !all { buildings.last.map { bounce($0, from: 34, delay: 0) }; return }
-        for (i, b) in buildings.enumerated() { bounce(b, from: i == buildings.count - 1 ? 34 : 10, delay: Double(i) * 0.06) }
-    }
-
-    private func bounce(_ v: NSView, from height: CGFloat, delay: Double) {
-        guard let layer = v.layer else { return }
-        let a = CASpringAnimation(keyPath: "transform.translation.y")
-        a.fromValue = isFlipped ? -height : height
-        a.toValue = 0
-        a.stiffness = 320; a.damping = 13; a.mass = 0.8
-        a.duration = min(a.settlingDuration, 0.8)
-        a.beginTime = CACurrentMediaTime() + delay
-        a.fillMode = .backwards
-        layer.add(a, forKey: "land")
-    }
-
-    private final class Picture: NSView {
-        private let image: NSImage, faint: Bool, grounded: Bool
-        init(_ name: String, _ frame: NSRect, _ snowy: Bool, faint: Bool = false, grounded: Bool = false) {
-            let snow = snowy ? TownArt.image(name, .snowyDay) : nil
-            image = snow.map { i in Icon.fit(frame.width, "snowy " + name) { NSImage(cgImage: i, size: NSSize(width: i.width, height: i.height)) } } ?? Icon.at(frame.width, name)
-            self.faint = faint
-            self.grounded = grounded
-            super.init(frame: frame)
-            wantsLayer = true
-        }
-        required init?(coder: NSCoder) { fatalError() }
-        override func draw(_ dirtyRect: NSRect) {
-            if grounded { // a soft shadow where it meets the grass
-                let w = bounds.width, r = NSRect(x: w * 0.2, y: w * 0.1, width: w * 0.62, height: w * 0.3)
-                NSGraphicsContext.saveGraphicsState()
-                let t = NSAffineTransform()
-                t.translateX(by: r.midX, yBy: r.midY); t.scaleX(by: 1, yBy: r.height / r.width); t.concat()
-                NSGradient(colors: [NSColor(white: 0.1, alpha: 0.3), NSColor(white: 0.1, alpha: 0)])!
-                    .draw(fromCenter: .zero, radius: 0, toCenter: .zero, radius: r.width / 2, options: [])
-                NSGraphicsContext.restoreGraphicsState()
-            }
-            image.draw(in: bounds, alpha: faint ? 0.8 : 1)
-        }
-    }
-}
-
 /// Pip's corner of the page. The hanger shows when you come near.
-private final class Wardrobe: NSView {
+private final class Wardrobe: NSView, Drifts {
+    func drift(_ p: CGPoint) { layer?.shift(p.x * 5, p.y * 3) }
     private let hanger: NSView
     init(_ hanger: NSView) {
         self.hanger = hanger
@@ -747,257 +602,4 @@ private final class Wardrobe: NSView {
     private func show(_ a: CGFloat) { NSAnimationContext.runAnimationGroup { $0.duration = 0.16; hanger.animator().alphaValue = a } }
     override func mouseEntered(with event: NSEvent) { show(1) }
     override func mouseExited(with event: NSEvent) { show(0) }
-}
-
-/// One day of the week: a letter over a dot.
-private final class DayDot: NSView {
-    private let letter: String, mark: Game.Mark, today: Bool, press: (NSView) -> Void
-    init(_ letter: String, _ mark: Game.Mark, today: Bool, press: @escaping (NSView) -> Void) {
-        self.press = press
-        self.letter = letter; self.mark = mark; self.today = today
-        super.init(frame: .zero)
-        widthAnchor.constraint(equalToConstant: 16).isActive = true
-        heightAnchor.constraint(equalToConstant: 28).isActive = true
-        setAccessibilityElement(true)
-        setAccessibilityRole(.button)
-        toolTip = "See this day"
-    }
-    required init?(coder: NSCoder) { fatalError() }
-    override func accessibilityPerformPress() -> Bool { press(self); return true }
-    override var mouseDownCanMoveWindow: Bool { false }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseDown(with event: NSEvent) { tick(); press(self) }
-    override func draw(_ dirtyRect: NSRect) {
-        let s = NSAttributedString(string: letter, attributes: [
-            .font: roundedFont(10, today ? .bold : .medium), .foregroundColor: today ? NSColor.labelColor : .tertiaryLabelColor])
-        s.draw(at: NSPoint(x: 8 - s.size().width / 2, y: 15))
-        (mark == .met ? coral : mark == .some ? coral.withAlphaComponent(0.35) : NSColor.quaternaryLabelColor).setFill()
-        NSBezierPath(ovalIn: NSRect(x: 4, y: 3, width: 8, height: 8)).fill()
-    }
-}
-
-/// A bare picture that does something.
-final class PressButton: SoftButton {
-    override var swell: CGFloat { 1.1 }
-    private let press: () -> Void
-    private let round: CGFloat
-    /// `round` is the size of the soft circle behind it, if it has one.
-    init(image: NSImage, round: CGFloat = 0, _ press: @escaping () -> Void) {
-        self.press = press
-        self.round = round
-        super.init(frame: .zero)
-        self.image = image
-        isBordered = false
-        focusRingType = .none
-        refusesFirstResponder = true
-        target = self
-        action = #selector(fire)
-        widthAnchor.constraint(equalToConstant: max(14, round)).isActive = true
-        heightAnchor.constraint(equalToConstant: 28).isActive = true
-    }
-    required init?(coder: NSCoder) { fatalError() }
-    override func draw(_ dirtyRect: NSRect) {
-        if round > 0 { NSColor.labelColor.withAlphaComponent(isHighlighted ? 0.13 : 0.07).setFill(); NSBezierPath(ovalIn: NSRect(x: bounds.midX - round / 2, y: bounds.midY - round / 2, width: round, height: round)).fill() }
-        super.draw(dirtyRect)
-    }
-    @objc private func fire() { tick(); press() }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override var mouseDownCanMoveWindow: Bool { false }
-}
-
-/// An icon with its name below, underlined when chosen.
-final class LabelTab: SoftButton {
-    static let height: CGFloat = 70
-    private let line = CALayer()
-    /// Where the line was, so that it can glide over from there.
-    private static var was: (mid: CGPoint, wide: CGFloat)?
-    static func forgetLine() { was = nil }
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        guard on, window != nil else { return }
-        let now = (mid: CGPoint(x: frame.midX, y: frame.minY), wide: words.size().width)
-        defer { Self.was = now }
-        guard Feel.on, let was = Self.was, was.mid != now.mid, let layer else { return }
-        let a = CASpringAnimation(keyPath: "position"), b = CASpringAnimation(keyPath: "bounds.size.width")
-        a.fromValue = NSValue(point: NSPoint(x: bounds.midX + was.mid.x - now.mid.x, y: 2 + was.mid.y - now.mid.y)); a.toValue = NSValue(point: NSPoint(x: bounds.midX, y: 2))
-        b.fromValue = was.wide; b.toValue = now.wide
-        for s in [a, b] { s.stiffness = 420; s.damping = 32; s.mass = 1; s.duration = min(s.settlingDuration, 0.6); line.add(s, forKey: s.keyPath) }
-        layer.zPosition = 1
-        squeeze(0.9); squeeze(1)
-    }
-    private let press: () -> Void, on: Bool, icon: String?
-
-    init(_ title: String, icon: String?, on: Bool, press: @escaping () -> Void) {
-        self.press = press
-        self.on = on
-        self.icon = icon
-        super.init(frame: .zero)
-        self.title = title
-        isBordered = false
-        focusRingType = .none
-        target = self
-        action = #selector(fire)
-        setFrameSize(NSSize(width: max(56, ceil(words.size().width) + 10), height: Self.height))
-        setAccessibilityValue(on ? "chosen" : "")
-        if icon == nil { setAccessibilityLabel("Add a label") }
-        if on { layer!.addSublayer(line) }
-    }
-    required init?(coder: NSCoder) { fatalError() }
-    @objc private func fire() { tick(); press() }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override var mouseDownCanMoveWindow: Bool { false }
-    override var isFlipped: Bool { false }
-    private var words: NSAttributedString {
-        NSAttributedString(string: title, attributes: [
-            .font: NSFont.systemFont(ofSize: 11, weight: on ? .semibold : .regular), .foregroundColor: on ? NSColor.labelColor : .secondaryLabelColor])
-    }
-    override func draw(_ dirtyRect: NSRect) {
-        let side: CGFloat = isHighlighted ? 34 : 38, r = NSRect(x: (bounds.width - side) / 2, y: 26 + (38 - side) / 2, width: side, height: side)
-        if let icon { Icon.at(38, icon, small: true).draw(in: r, alpha: on || isHighlighted ? 1 : 0.6) }
-        else if let plus = symbol("plus", 15, .medium, .secondaryLabelColor) {
-            NSColor.quaternaryLabelColor.setStroke()
-            let ring = NSBezierPath(ovalIn: r.insetBy(dx: 4, dy: 4)); ring.lineWidth = 1; ring.stroke()
-            plus.draw(in: NSRect(x: r.midX - plus.size.width / 2, y: r.midY - plus.size.height / 2, width: plus.size.width, height: plus.size.height))
-        }
-        let w = words
-        w.draw(at: NSPoint(x: (bounds.width - w.size().width) / 2, y: 8))
-        if on {
-            CATransaction.begin(); CATransaction.setDisableActions(true)
-            let wide = w.size().width
-            line.frame = CGRect(x: (bounds.width - wide) / 2, y: 1, width: wide, height: 2)
-            line.cornerRadius = 1
-            line.backgroundColor = NSColor.labelColor.cgColor
-            CATransaction.commit()
-        }
-    }
-}
-
-/// Centred rows that wrap.
-final class FlowView: NSView {
-    init(_ views: [NSView], width: CGFloat, line: CGFloat, gap: CGFloat) {
-        var rows: [[NSView]] = [[]], used: CGFloat = 0
-        for v in views {
-            if used + v.frame.width > width, !rows[rows.count - 1].isEmpty { rows.append([]); used = 0 }
-            rows[rows.count - 1].append(v)
-            used += v.frame.width + gap
-        }
-        let height = CGFloat(rows.count) * (line + gap) - gap
-        super.init(frame: NSRect(x: 0, y: 0, width: width, height: height))
-        for (i, row) in rows.enumerated() {
-            var x = (width - row.reduce(-gap) { $0 + $1.frame.width + gap }) / 2
-            for v in row {
-                v.setFrameOrigin(NSPoint(x: x.rounded(), y: height - CGFloat(i) * (line + gap) - line + (line - v.frame.height) / 2))
-                addSubview(v)
-                x += v.frame.width + gap
-            }
-        }
-        widthAnchor.constraint(equalToConstant: width).isActive = true
-        heightAnchor.constraint(equalToConstant: height).isActive = true
-    }
-    required init?(coder: NSCoder) { fatalError() }
-}
-
-/// One of the words at the top of the window.
-final class TextTab: NSButton {
-    private let press: () -> Void
-    /// The pill behind it is drawn by the stage, which slides it from tab to tab.
-    var on = false {
-        didSet {
-            guard on != oldValue else { return }
-            setAccessibilityValue(on ? "chosen" : "")
-            needsDisplay = true
-        }
-    }
-    init(_ title: String, press: @escaping () -> Void) {
-        self.press = press
-        super.init(frame: .zero)
-        self.title = title
-        isBordered = false
-        focusRingType = .none
-        refusesFirstResponder = true
-        target = self
-        action = #selector(fire)
-        setAccessibilityValue("")
-    }
-    override var fittingSize: NSSize { NSSize(width: ceil(words.size().width) + 26, height: 28) }
-    /// The tab answers on the way down, not when the finger lifts.
-    override func mouseDown(with event: NSEvent) { fire() }
-    required init?(coder: NSCoder) { fatalError() }
-    @objc private func fire() { tick(); press() }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override var mouseDownCanMoveWindow: Bool { false }
-    private var words: NSAttributedString {
-        NSAttributedString(string: title, attributes: [.font: roundedFont(13, .semibold), .foregroundColor: on ? NSColor.labelColor : .secondaryLabelColor])
-    }
-    override func draw(_ dirtyRect: NSRect) {
-        let w = words, s = w.size()
-        w.draw(at: NSPoint(x: (bounds.width - s.width) / 2, y: (bounds.height - s.height) / 2))
-    }
-}
-
-/// How close the next present is.
-final class Bar: NSView {
-    private let fraction: CGFloat
-    init(_ fraction: CGFloat) {
-        self.fraction = fraction
-        super.init(frame: .zero)
-        widthAnchor.constraint(equalToConstant: 220).isActive = true
-        heightAnchor.constraint(equalToConstant: 8).isActive = true
-    }
-    required init?(coder: NSCoder) { fatalError() }
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor.labelColor.withAlphaComponent(0.08).setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: 4, yRadius: 4).fill()
-        guard fraction > 0 else { return }
-        coral.setFill()
-        NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: max(8, bounds.width * fraction), height: 8), xRadius: 4, yRadius: 4).fill()
-    }
-}
-
-/// Something for Pip to wear. Until it is earned, it is a pale shape with the number of sessions it takes.
-final class GiftTile: SoftButton {
-    override var swell: CGFloat { has ? 1.09 : 1 }
-    static let side = NSSize(width: 60, height: 66)
-    private let gift: Gift, has: Bool, on: Bool, press: () -> Void
-    init(_ gift: Gift, has: Bool, on: Bool, press: @escaping () -> Void) {
-        self.gift = gift; self.has = has; self.on = on; self.press = press
-        super.init(frame: NSRect(origin: .zero, size: Self.side))
-        title = gift.title
-        isBordered = false
-        focusRingType = .none
-        target = self
-        action = #selector(fire)
-        toolTip = has ? gift.title.prefix(1).uppercased() + gift.title.dropFirst() : "After \(gift.at) session\(gift.at == 1 ? "" : "s")"
-        setAccessibilityLabel(has ? "\(gift.title), \(on ? "wearing" : "not wearing")" : "\(gift.title), after \(gift.at) sessions")
-        widthAnchor.constraint(equalToConstant: Self.side.width).isActive = true
-        heightAnchor.constraint(equalToConstant: Self.side.height).isActive = true
-    }
-    required init?(coder: NSCoder) { fatalError() }
-    @objc private func fire() { tick(); press() }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override var mouseDownCanMoveWindow: Bool { false }
-    override var isFlipped: Bool { false }
-
-    private static var shapes: [String: NSImage] = [:]
-    /// The same drawing with all its colour taken out.
-    private static func shape(_ name: String) -> NSImage {
-        if let s = shapes[name] { return s }
-        let i = Icon.small(name), s = NSImage(size: i.size)
-        s.lockFocus()
-        i.draw(in: NSRect(origin: .zero, size: i.size))
-        NSColor.gray.set()
-        NSRect(origin: .zero, size: i.size).fill(using: .sourceAtop)
-        s.unlockFocus()
-        shapes[name] = s
-        return s
-    }
-    override func draw(_ dirtyRect: NSRect) {
-        if on || isHighlighted { coral.withAlphaComponent(0.13).setFill(); NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 16, yRadius: 16).fill() }
-        let name = gift == .gold ? "gold-happy" : "wear-" + gift.id, size: CGFloat = has ? 42 : 32
-        let r = NSRect(x: (bounds.width - size) / 2, y: has ? (bounds.height - size) / 2 : 24, width: size, height: size)
-        if has { Icon.at(size, name, small: true).draw(in: r, alpha: 1); return }
-        Self.shape(name).draw(in: r, alpha: 0.22)
-        let a = NSAttributedString(string: "\(gift.at)", attributes: [.font: roundedFont(11, .semibold), .foregroundColor: NSColor.tertiaryLabelColor])
-        a.draw(at: NSPoint(x: (bounds.width - a.size().width) / 2, y: 7))
-    }
 }

@@ -18,6 +18,12 @@ private final class TextLayerView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override func setFrameSize(_ size: NSSize) { super.setFrameSize(size); needsDisplay = true }
 
+    /// The words are drawn, so VoiceOver has to be told what they are.
+    private var spoken: String { [item?.text ?? "", status, note].filter { !$0.isEmpty }.joined(separator: ", ") }
+    override func isAccessibilityElement() -> Bool { !spoken.isEmpty }
+    override func accessibilityRole() -> NSAccessibility.Role? { .staticText }
+    override func accessibilityValue() -> Any? { spoken }
+
     static func size(of text: String, _ fontSize: CGFloat) -> NSSize {
         NSAttributedString(string: text, attributes: [.font: roundedFont(fontSize, .bold)]).size()
     }
@@ -132,9 +138,9 @@ final class TimerView: NSView, NSTextFieldDelegate {
     var ending: Ask? { didSet { if ending != oldValue { refresh() } } }
     /// The thing to finish, in small words above the time.
     var aim: String? { didSet { if aim != oldValue { refresh() } } }
-    /// A quiet word after finishing something, until the next timer.
     /// After real work the second button is a break. After a break, or a short timer, it is the same again.
     var rests = false
+    /// A quiet word after finishing something, until the next timer.
     var praise: String? { didSet { if praise != oldValue { fieldLayout = nil; refresh() } } }
 
     /// The label found in what is being typed.
@@ -199,7 +205,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.delegate = self
-        field.setAccessibilityLabel("Minutes")
+        field.setAccessibilityLabel("Time")
         addSubview(field)
 
         applyTheme()
@@ -285,7 +291,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
             let text = model.displayText
             var size = timeSize(text.count, false), center = middle
             if showControls {
-                controls.buttons[2].set(symbol: aim == nil ? "xmark" : "checkmark", tip: aim == nil ? "End this timer" : "Finished it")
+                controls.buttons[2].set(symbol: aim == nil ? "xmark" : "checkmark", tip: aim == nil ? "End this timer" : "Did it")
                 size *= h >= 90 ? 0.76 : 0.6
                 controls.buttons.forEach { $0.roomy = h >= 90 }
                 center.y += (h >= 90 ? 0.14 : 0.18) * h
@@ -535,12 +541,23 @@ final class TimerView: NSView, NSTextFieldDelegate {
             .filter { $0.1 <= 5 }.min { $0.1 < $1.1 }?.0
     }
 
+    /// The time goes down a little with your finger, and comes back when you let go or start to drag.
+    private(set) var pressed = false {
+        didSet {
+            guard pressed != oldValue else { return }
+            background.pressed = pressed
+            if pressed { tick() }
+            words.spring(to: pressed ? CATransform3DMakeTranslation(0, -1.5, 0) : CATransform3DIdentity, stiffness: pressed ? 2600 : 620, damping: pressed ? 90 : 17)
+        }
+    }
+
     override func mouseDown(with event: NSEvent) {
         if model.finished { drag = nil; delegate?.stopAlarm(); return }
         guard let window else { return }
         let e = edges(at: convert(event.locationInWindow, from: nil))
         drag = e.isEmpty ? .move(window.frame, NSEvent.mouseLocation) : .resize(e, window.frame, NSEvent.mouseLocation)
         dragged = false
+        if e.isEmpty, model.phase == .timer { pressed = true }
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -549,6 +566,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
         switch drag {
         case .move(let start, let from):
             guard dragged || hypot(now.x - from.x, now.y - from.y) >= 3 else { return }
+            if !dragged { pressed = false; Touch.feel(.lift) }
             dragged = true
             window.setFrameOrigin(NSPoint(x: start.minX + now.x - from.x, y: start.minY + now.y - from.y))
         case .resize(let e, let start, let from):
@@ -560,7 +578,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
     }
 
     override func mouseUp(with event: NSEvent) {
-        defer { drag = nil }
+        defer { drag = nil; pressed = false }
         switch drag {
         case .move:
             if dragged { delegate?.windowMoved() }
@@ -588,6 +606,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
         let steps = Int(scrolled)
         guard steps != 0 else { return }
         scrolled -= CGFloat(steps)
+        Touch.feel(.notch) // each minute is a notch you can feel
         for _ in 0..<min(abs(steps), 3) {
             if model.phase == .input { step(steps.signum()) } else { delegate?.addTime(Double(steps.signum()) * 60, scrolling: true) }
         }

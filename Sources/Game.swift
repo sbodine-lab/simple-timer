@@ -62,6 +62,15 @@ final class Game {
 
     /// Days turn over at 4 in the morning, so a late night still counts for today.
     func day(_ date: Date) -> String {
+        // Asked for every session at once, so each quarter of an hour is worked out only one time.
+        let quarter = Int((date.timeIntervalSince1970 / 900).rounded(.down))
+        if let known = days[quarter] { return known }
+        let d = dayOf(date)
+        days[quarter] = d
+        return d
+    }
+    private var days: [Int: String] = [:]
+    private func dayOf(_ date: Date) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: date.addingTimeInterval(-4 * 3600))
         return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
     }
@@ -247,27 +256,28 @@ final class Game {
     /// Finds a label in what was typed: "45 min school", "25 for IB prep", "10 min break".
     func purpose(in text: String) -> (Purpose, rest: String)? {
         var words = text.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+        if words.count > 40 { words = Array(words.prefix(20) + words.suffix(20)) } // as in splitAim
         func plain(_ w: String) -> String { w.trimmingCharacters(in: CharacterSet(charactersIn: "#,.!()")) }
-        func means(_ w: String) -> Bool { understand(w) != nil || understand("5 " + w) != nil }
+        func means(_ w: String) -> Bool { isTime(w) || isTime("5 " + w) }
         var found: Purpose?
         if words.contains(where: { plain($0) == "break" }) {
             found = .rest
             words.removeAll { plain($0) == "break" }
         } else {
-            let also = ["IB recruiting": ["recruiting", "banking", "interview", "interviews", "technicals"], "Recruiting": ["ib", "banking", "interview", "interviews", "technicals"], "School": ["study", "studying", "homework", "class"]]
+            let also = ["recruiting": ["recruiting", "ib", "banking", "interview", "interviews", "technicals"], "school": ["study", "studying", "homework", "class"]]
             search: for l in labels {
                 let name = l.name.lowercased().split(separator: " ").map(String.init)
                 if let i = words.indices.first(where: { words[$0...].prefix(name.count).map(plain) == name }), !name.allSatisfy(means) {
                     words.removeSubrange(i..<i + name.count); found = .label(l); break
                 }
-                for w in [name.first ?? ""] + (also[l.name] ?? []) where w.count > 1 && !means(w) {
+                for w in [name.first ?? ""] + (also[name.last ?? ""] ?? []) where w.count > 1 && !means(w) {
                     if let i = words.firstIndex(where: { plain($0) == w }) { words.remove(at: i); found = .label(l); break search }
                 }
             }
         }
         guard let found else { return nil }
         words.removeAll { w in w.allSatisfy(\.isLetter) && !means(w) && !["until", "till", "til", "by", "at", "noon", "midnight", "past", "am", "pm", "more", "add", "plus"].contains(w) }
-        if words.allSatisfy({ w in w.allSatisfy(\.isLetter) && understand(w) == nil }) { words = [] }
+        if words.allSatisfy({ w in w.allSatisfy(\.isLetter) && !isTime(w) }) { words = [] }
         return (found, words.joined(separator: " "))
     }
 }

@@ -66,14 +66,14 @@ final class Focus {
         if Self.quiet.contains(id) { return } // the lock screen and such change nothing
         let name = front.localizedName ?? id
         if let home = Self.website(of: front) { return arrive(Self.site(home), at: Self.now, spot: Spot(app: front, address: nil, place: Self.site(home))) }
-        guard let kind = Self.browsers[id] else {
+        guard let kind = Browser.known[id] else {
             return arrive(Place(id: id, name: name), usual: Self.offDuty(front), at: Self.now, spot: Spot(app: front, address: nil, place: Place(id: id, name: name)))
         }
         guard !asking else { return }
         asking = true
         let mine = round, pid = front.processIdentifier
         queue.async { [weak self] in
-            let (address, denied) = Self.address(pid, kind)
+            let (address, denied) = kind.address(pid)
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.asking = false
@@ -162,81 +162,12 @@ final class Focus {
         return (info["CrAppModeShortcutURL"] as? String).flatMap(host)
     }
 
-    // MARK: Asking the browser
-
-    enum Kind { case chrome, safari }
-    static let browsers: [String: Kind] = [
-        "com.google.Chrome": .chrome, "com.google.Chrome.beta": .chrome, "com.google.Chrome.canary": .chrome, "com.brave.Browser": .chrome,
-        "com.microsoft.edgemac": .chrome, "com.vivaldi.Vivaldi": .chrome, "company.thebrowser.Browser": .chrome, "company.thebrowser.dia": .chrome,
-        "com.apple.Safari": .safari,
-    ]
-
-    /// "URL of active tab of front window", without going through a script. Only the address is read, never the page.
-    static func question(_ kind: Kind) -> NSAppleEventDescriptor {
-        func code(_ s: String) -> OSType { s.utf8.reduce(0) { $0 << 8 | OSType($1) } }
-        func object(_ want: String, _ form: String, _ data: NSAppleEventDescriptor, of parent: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
-            let r = NSAppleEventDescriptor.record()
-            r.setDescriptor(.init(typeCode: code(want)), forKeyword: code("want"))
-            r.setDescriptor(.init(enumCode: code(form)), forKeyword: code("form"))
-            r.setDescriptor(data, forKeyword: code("seld"))
-            r.setDescriptor(parent, forKeyword: code("from"))
-            return r.coerce(toDescriptorType: code("obj "))!
-        }
-        let window = object("cwin", "indx", .init(int32: 1), of: .null())
-        let tab = object("prop", "prop", .init(typeCode: code(kind == .chrome ? "acTa" : "cTab")), of: window)
-        return object("prop", "prop", .init(typeCode: code(kind == .chrome ? "URL " : "pURL")), of: tab)
-    }
-
-    /// Finds the tab showing this page and puts it, and its window, in front. False if it is not open any more.
-    static func choose(_ address: String, _ pid: pid_t, _ kind: Kind) -> Bool {
-        func code(_ s: String) -> OSType { s.utf8.reduce(0) { $0 << 8 | OSType($1) } }
-        func object(_ want: String, _ form: String, _ data: NSAppleEventDescriptor, of parent: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
-            let r = NSAppleEventDescriptor.record()
-            r.setDescriptor(.init(typeCode: code(want)), forKeyword: code("want"))
-            r.setDescriptor(.init(enumCode: code(form)), forKeyword: code("form"))
-            r.setDescriptor(data, forKeyword: code("seld"))
-            r.setDescriptor(parent, forKeyword: code("from"))
-            return r.coerce(toDescriptorType: code("obj "))!
-        }
-        func send(_ id: AEEventID, _ thing: NSAppleEventDescriptor, _ value: NSAppleEventDescriptor? = nil) -> NSAppleEventDescriptor? {
-            let e = NSAppleEventDescriptor(eventClass: AEEventClass(kAECoreSuite), eventID: id, targetDescriptor: .init(processIdentifier: pid),
-                                           returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
-            e.setParam(thing, forKeyword: keyDirectObject)
-            if let value { e.setParam(value, forKeyword: code("data")) }
-            guard let r = try? e.sendEvent(options: [.waitForReply], timeout: 2), r.paramDescriptor(forKeyword: code("errn")) == nil else { return nil }
-            return r
-        }
-        var ordinal = code("all ").bigEndian
-        let every = NSAppleEventDescriptor(descriptorType: code("abso"), bytes: &ordinal, length: 4)!
-        let tabClass = kind == .chrome ? "CrTb" : "bTab", url = kind == .chrome ? "URL " : "pURL"
-        for i in 1...12 {
-            let window = object("cwin", "indx", .init(int32: Int32(i)), of: .null())
-            guard let list = send(AEEventID(kAEGetData), object("prop", "prop", .init(typeCode: code(url)), of: object(tabClass, "indx", every, of: window)))?.paramDescriptor(forKeyword: keyDirectObject) else { break }
-            guard list.numberOfItems > 0, let j = (1...list.numberOfItems).first(where: { list.atIndex($0)?.stringValue == address }) else { continue }
-            func property(_ name: String) -> NSAppleEventDescriptor { object("prop", "prop", .init(typeCode: code(name)), of: window) }
-            let set = kind == .chrome ? send(AEEventID(kAESetData), property("acTI"), .init(int32: Int32(j)))
-                                      : send(AEEventID(kAESetData), property("cTab"), object("bTab", "indx", .init(int32: Int32(j)), of: window))
-            guard set != nil else { return false }
-            if i > 1 { _ = send(AEEventID(kAESetData), property("pidx"), .init(int32: 1)) }
-            return true
-        }
-        return false
-    }
-
-    private static func address(_ pid: pid_t, _ kind: Kind) -> (String?, denied: Bool) {
-        let e = NSAppleEventDescriptor(eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(kAEGetData), targetDescriptor: .init(processIdentifier: pid),
-                                       returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
-        e.setParam(question(kind), forKeyword: keyDirectObject)
-        do {
-            let r = try e.sendEvent(options: [.waitForReply], timeout: 2)
-            return (r.paramDescriptor(forKeyword: keyDirectObject)?.stringValue, false)
-        } catch { return (nil, (error as NSError).code == errAEEventNotPermitted) }
-    }
+    // MARK: Asking the Mac
 
     /// Asks for permission right when you switch this on, not in the middle of your work.
     func askPermission() {
         guard looks else { return }
-        let open = NSWorkspace.shared.runningApplications.filter { Self.browsers[$0.bundleIdentifier ?? ""] != nil }.map(\.processIdentifier)
+        let open = NSWorkspace.shared.runningApplications.filter { Browser.known[$0.bundleIdentifier ?? ""] != nil }.map(\.processIdentifier)
         queue.async { [weak self] in
             var denied = false
             for pid in open {

@@ -2,7 +2,9 @@ import AppKit
 
 /// What changed in each version, from CHANGELOG.md. In the Help menu and behind the version number in Settings.
 final class News {
-    static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "7.0"
+    static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? newest
+    /// The first line of the changelog. build.sh takes it from there too.
+    static var newest: String { String(text.prefix { $0 != "\n" }.dropFirst(2)) }
     private(set) var window: QuietWindow?
 
     static var text: String {
@@ -59,7 +61,7 @@ extension AppDelegate {
     func openNews() { sounds.play(.tap); news.show(takeFocus: true) }
     func openAbout() {
         NSApp.activate()
-        NSApp.orderFrontStandardAboutPanel(options: [.credits: NSAttributedString(string: "Made for one person, with Pip.", attributes: [
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: NSAttributedString(string: "A small timer that floats on your screen, and Pip, who helps you finish.", attributes: [
             .font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])])
     }
 }

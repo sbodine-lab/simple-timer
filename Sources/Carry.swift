@@ -12,10 +12,10 @@ struct Spot {
             c.activates = true
             NSWorkspace.shared.openApplication(at: home, configuration: c)
         }
-        guard let address, let kind = Focus.browsers[app.bundleIdentifier ?? ""], let url = URL(string: address) else { return front() }
+        guard let address, let browser = Browser.known[app.bundleIdentifier ?? ""], let url = URL(string: address) else { return front() }
         let pid = app.processIdentifier
         DispatchQueue.global(qos: .userInitiated).async {
-            let there = Focus.choose(address, pid, kind)
+            let there = browser.choose(address, pid)
             DispatchQueue.main.async {
                 if there { return front() }
                 // The tab went somewhere else or was closed, so the page comes back in a new one.
@@ -43,8 +43,7 @@ final class Carrier {
     struct Words { var title: String, reason: String }
 
     func show(_ words: Words, work: Spot?, from home: NSRect, forWork: @escaping () -> Void, halfway: @escaping () -> Void) {
-        panel?.orderOut(nil)
-        round += 1
+        gone() // the last one may still be on its way home
         leaving = false
         let p = NSPanel(contentRect: NSRect(origin: .zero, size: Self.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false

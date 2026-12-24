@@ -106,22 +106,40 @@ final class CapsuleButton: NSButton {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let shape = NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2)
-        let light = ink == .white
-        (isStop ? NSColor.white.withAlphaComponent(pressed ? 0.75 : 1)
-                : ink.withAlphaComponent((pressed ? 0.4 : 0.2) * (light ? 1 : 0.5))).setFill()
-        shape.fill()
+        // The main one stands on a foot and goes down onto it. The others are thin pieces with light on their top edge.
+        // Down is at once, like the click; nothing here moves by itself.
+        let light = ink == .white, foot: CGFloat = isStop ? min(1.75, bounds.height * 0.09) : 0
+        var r = bounds
+        r.size.height -= foot
+        if pressed { r.origin.y += foot }
+        let shape = NSBezierPath(roundedRect: r, xRadius: r.height / 2, yRadius: r.height / 2)
+        if isStop {
+            NSColor(srgbRed: 0.84, green: 0.79, blue: 0.81, alpha: 1).setFill()
+            NSBezierPath(roundedRect: r.offsetBy(dx: 0, dy: bounds.maxY - r.maxY), xRadius: r.height / 2, yRadius: r.height / 2).fill()
+            NSColor(white: pressed ? 0.93 : 1, alpha: 1).setFill()
+            shape.fill()
+        } else {
+            ink.withAlphaComponent((pressed ? 0.36 : 0.2) * (light ? 1 : 0.5)).setFill()
+            shape.fill()
+            NSGraphicsContext.saveGraphicsState()
+            NSBezierPath(rect: NSRect(x: 0, y: pressed ? r.midY + r.height * 0.1 : 0, width: r.width, height: r.height * 0.4)).addClip()
+            NSColor(white: 1, alpha: light ? (pressed ? 0.12 : 0.30) : 0.4).setStroke()
+            NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: r.height / 2 - 0.5, yRadius: r.height / 2 - 0.5).stroke()
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        if Touch.firm { ink.withAlphaComponent(0.8).setStroke(); NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: r.height / 2, yRadius: r.height / 2).stroke() }
+        let sink = pressed && !isStop ? 0.5 : 0
         var x = padding.width
         if let icon {
             if text.isEmpty { x = (bounds.width - icon.size.width) / 2 }
-            icon.draw(in: NSRect(x: x, y: (bounds.height - icon.size.height) / 2,
+            icon.draw(in: NSRect(x: x, y: r.midY - icon.size.height / 2 + sink,
                                  width: icon.size.width, height: icon.size.height),
                       from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
             x += icon.size.width + gap
         }
         if !text.isEmpty {
             let l = label
-            l.draw(at: NSPoint(x: x, y: (bounds.height - l.size().height) / 2))
+            l.draw(at: NSPoint(x: x, y: r.midY - l.size().height / 2 + sink))
         }
     }
 }

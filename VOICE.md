@@ -17,6 +17,7 @@ No em dashes, no emoji, no small print.
 
 - **Pip** says "I", and only in the welcome and when Pip steps in: "Hey. Back we go."
 - **The app** just says the thing: "One to go", "Back to it".
+- **Menus** follow the Mac, in title case: "End Timer", "Restore a Backup…". Everything else is written like a sentence.
 - **The page and the readme** talk to "you", about Pip by name. Never "we", and never "he", "she" or "it" for Pip.
 
 ## Say this, not that

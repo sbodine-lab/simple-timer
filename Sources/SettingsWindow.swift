@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 
 /// The one settings window: pick a look, a size and a few habits. Everything applies at once.
-final class SetupWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
+final class SettingsWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
     private unowned let app: AppDelegate
     private(set) var window: QuietWindow?
     private var tiles: [ThemeTile] = []
@@ -52,6 +52,7 @@ final class SetupWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
         for c in [size, alarm, holiday] { c.selectedSegmentBezelColor = coral }
         size.target = self
         size.action = #selector(sizePicked)
+        size.setAccessibilityLabel("Size")
         alarm.target = self
         alarm.action = #selector(alarmPicked)
         alarm.toolTip = "Click one to hear it"
@@ -71,6 +72,7 @@ final class SetupWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
         rows.append(toggle("Keep me on task", { [app] in app.focus.on }, { [app] in app.setFocus($0) }))
         places.target = self
         places.pullsDown = true
+        places.setAccessibilityLabel("Not for work")
         places.menu!.delegate = self
         let allow = NSButton(title: "Allow…", target: self, action: #selector(allowWebsites))
         allow.controlSize = .small

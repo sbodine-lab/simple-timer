@@ -51,7 +51,7 @@ final class Stage: NSView {
     private(set) var sheet: Sheet?
     private var old: [Sheet] = []
     private var tabs: [TextTab] = []
-    private let pill = Lozenge()
+    private let pill = Lozenge(), track = Track()
     private var pillX = Spring(0), pillWide = Spring(0), pillAlpha = Spring(0), tall = Spring(0)
     private var link: CADisplayLink?
     private var last: CFTimeInterval?
@@ -60,14 +60,15 @@ final class Stage: NSView {
         self.tabs = tabs
         super.init(frame: NSRect(x: 0, y: 0, width: width, height: 100))
         wantsLayer = true
-        addSubview(pill)
-        let gap: CGFloat = 6
+        addSubview(track); addSubview(pill)
+        let gap: CGFloat = 2
         var x = ((width - tabs.reduce(-gap) { $0 + $1.fittingSize.width + gap }) / 2).rounded()
         for t in tabs {
             t.frame = NSRect(origin: NSPoint(x: x, y: 10), size: t.fittingSize)
             addSubview(t)
             x += t.frame.width + gap
         }
+        if let a = tabs.first, let b = tabs.last { track.frame = a.frame.union(b.frame).insetBy(dx: -3, dy: -3) }
         gear.frame = NSRect(x: width - 38, y: 11, width: 26, height: 26)
         addSubview(gear)
     }
@@ -93,7 +94,9 @@ final class Stage: NSView {
             }
         }
         sheet = next
-        addSubview(next, positioned: .below, relativeTo: pill)
+        addSubview(next, positioned: .below, relativeTo: track)
+        // Whatever on the page moves with where you look from.
+        drifting = []; func find(_ v: NSView) { if let d = v as? Drifts { drifting.append(d) }; v.subviews.forEach(find) }; find(content); looked = .zero
         for (i, t) in tabs.enumerated() { t.on = i == tab }
         if let tab {
             let f = tabs[tab].frame
@@ -106,6 +109,25 @@ final class Stage: NSView {
         next.layoutSubtreeIfNeeded()
         next.place()
         if moves { start() } else { settle() }
+    }
+
+    // MARK: Where you look from
+
+    private var drifting: [Drifts] = [], looked = CGPoint.zero, area: NSTrackingArea?
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        guard area == nil else { return }
+        area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+        addTrackingArea(area!)
+    }
+    override func mouseMoved(with event: NSEvent) { let p = convert(event.locationInWindow, from: nil); drift(CGPoint(x: p.x / bounds.width * 2 - 1, y: 1 - p.y / bounds.height * 2)) }
+    override func mouseExited(with event: NSEvent) { drift(.zero) }
+    func drift(_ p: CGPoint) {
+        guard !drifting.isEmpty, Self.moves || p == .zero, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || p == .zero else { return }
+        // Moves too small to see are left out.
+        guard p == .zero ? looked != .zero : hypot(p.x - looked.x, p.y - looked.y) > 0.03 else { return }
+        looked = p
+        drifting.forEach { $0.drift(p) }
     }
 
     private func start() {
@@ -165,10 +187,17 @@ final class Stage: NSView {
     }
 
     private final class Lozenge: NSView {
-        override init(frame: NSRect) { super.init(frame: frame); wantsLayer = true; layer?.cornerRadius = 14; layer?.cornerCurve = .continuous }
+        private let slab = Slab()
+        override init(frame: NSRect) { super.init(frame: frame); wantsLayer = true; layer!.addSublayer(slab); slab.rise(to: 1, over: 0) }
         required init?(coder: NSCoder) { fatalError() }
         override var wantsUpdateLayer: Bool { true }
-        override func updateLayer() { layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.07).cgColor }
+        override func updateLayer() { slab.dress(effectiveAppearance) }
+        override func setFrameSize(_ s: NSSize) { super.setFrameSize(s); slab.place(NSRect(origin: .zero, size: s)) }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+    /// The shallow groove the pill slides in.
+    private final class Track: NSView {
+        override var mouseDownCanMoveWindow: Bool { true }
+        override func draw(_ dirtyRect: NSRect) { Touch.well(bounds, radius: bounds.height / 2, dark: Touch.dark(effectiveAppearance)) }
     }
 }

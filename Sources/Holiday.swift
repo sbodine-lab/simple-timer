@@ -2,21 +2,20 @@ import Foundation
 
 /// The days of the year worth dressing up for. They come and go by themselves.
 enum Holiday: String, CaseIterable {
-    case birthday, newYear, lunar, valentine, easter, july, halloween, harvest, christmas
+    case birthday, lunar, valentine, easter, july, halloween, harvest, christmas
 
     /// What to say at the top of a fresh day, on the day itself.
     func greeting(_ date: Date, _ calendar: Calendar = .current, years: Int = 1) -> String? {
         let c = calendar.dateComponents([.month, .day], from: date)
         switch self {
         case .birthday: return "Your town turns \(years < 11 ? ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][years] : "\(years)")"
-        case .newYear: return c.month == 1 ? "Happy New Year" : "One last push"
         case .lunar: return Self.lunarDay(date) == 1 ? "Happy Lunar New Year" : nil
         case .valentine: return c.day == 14 ? "Be mine, to-do list" : nil
         case .easter: return calendar.component(.weekday, from: date) == 1 ? "Happy Easter" : nil
         case .july: return "Happy Fourth"
         case .halloween: return c.day == 31 ? "Happy Halloween" : nil
         case .harvest: return calendar.component(.weekday, from: date) == 5 ? "Happy Thanksgiving" : nil
-        case .christmas: return c.month != 12 ? "Happy New Year" : c.day == 24 ? "It's Christmas Eve" : c.day == 25 ? "Merry Christmas" : c.day == 31 ? "One last push" : nil
+        case .christmas: return c.month == 1 && c.day == 1 ? "Happy New Year" : c.month != 12 ? nil : c.day == 24 ? "It's Christmas Eve" : c.day == 25 ? "Merry Christmas" : c.day == 31 ? "One last push" : nil
         }
     }
     /// Something only this time of year brings Pip.
@@ -41,16 +40,13 @@ enum Holiday: String, CaseIterable {
         default: return []
         }
     }
-    var fireworks: Bool { [.birthday, .newYear, .lunar, .july].contains(self) }
+    var fireworks: Bool { [.birthday, .lunar, .july].contains(self) }
 
-    /// `began` is the first thing ever built. Christmas stays up over New Year, so that one only shows where Christmas is not.
+    /// `began` is the first thing ever built. Its birthday gets a party only on a day with nothing else on: a town
+    /// founded in December keeps its tree up, and still hears about it (`greeting`).
     static func on(_ date: Date, began: Date? = nil, calendar: Calendar = .current, region: String? = Locale.current.region?.identifier) -> Holiday? {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         guard let y = c.year, let m = c.month, let d = c.day else { return nil }
-        if let began {
-            let b = calendar.dateComponents([.year, .month, .day], from: began)
-            if b.year! < y, b.month == m, b.day == d { return .birthday }
-        }
         switch (m, d) {
         case (12, _), (1, 1): return .christmas
         case (2, 10...14): return .valentine
@@ -64,7 +60,13 @@ enum Holiday: String, CaseIterable {
             let thursday = 1 + (5 - calendar.component(.weekday, from: first) + 7) % 7 + 21
             if (thursday - 6...thursday).contains(d) { return .harvest }
         }
-        return nil
+        return birthday(date, began, calendar) == nil ? nil : .birthday
+    }
+    /// How old something begun on `began` turns today, if it is that day.
+    static func birthday(_ date: Date, _ began: Date?, _ calendar: Calendar = .current) -> Int? {
+        guard let began else { return nil }
+        let a = calendar.dateComponents([.year, .month, .day], from: began), b = calendar.dateComponents([.year, .month, .day], from: date)
+        return a.month == b.month && a.day == b.day && b.year! > a.year! ? b.year! - a.year! : nil
     }
     /// The day of the first month in the Chinese calendar, if it is that month.
     private static func lunarDay(_ date: Date) -> Int? {
@@ -98,9 +100,10 @@ extension Game {
     }
     /// What to say at the top of a fresh day.
     var greeting: String {
-        let date = now(), c = Calendar.current
-        if let g = holiday?.greeting(date, years: c.component(.year, from: date) - c.component(.year, from: sessions.first?.at ?? date)) { return g }
-        switch c.component(.hour, from: date) { case 4..<12: return "Good morning"; case 12..<17: return "Good afternoon"; default: return "Good evening" }
+        let date = now()
+        if holidays != .off, let years = Holiday.birthday(date, sessions.first?.at), let g = Holiday.birthday.greeting(date, years: years) { return g }
+        if let g = holiday?.greeting(date) { return g }
+        switch Calendar.current.component(.hour, from: date) { case 4..<12: return "Good morning"; case 12..<17: return "Good afternoon"; default: return "Good evening" }
     }
 }
 

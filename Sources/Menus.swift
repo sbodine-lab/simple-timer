@@ -40,7 +40,7 @@ extension AppDelegate {
             NSMenuItem(title: "Quit Simple Timer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
         ])
         add("Timer", [
-            ActionItem("New Time", key: "n") { [weak self] in self?.focusInput() },
+            ActionItem("New Time…", key: "n") { [weak self] in self?.focusInput() },
             ActionItem("Today", key: "d") { [weak self] in self?.openToday() },
             .separator(),
             NSMenuItem(title: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"),
@@ -49,6 +49,9 @@ extension AppDelegate {
             ActionItem("Undo", key: "z") { [weak self] in
                 // Typing first, then the last thing taken away.
                 if let t = NSApp.keyWindow?.firstResponder as? NSTextView, t.undoManager?.canUndo == true { t.undoManager?.undo() } else { self?.today.putBack() }
+            },
+            ActionItem("Redo", key: "z", modifiers: [.command, .shift]) {
+                if let t = NSApp.keyWindow?.firstResponder as? NSTextView { t.undoManager?.redo() }
             },
             .separator(),
             NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"),
@@ -98,42 +101,42 @@ extension AppDelegate {
         var items: [NSMenuItem] = []
         if model.finished {
             items += [label("Time's up"),
-                      ActionItem("Stop alarm", key: "p", modifiers: global) { [weak self] in self?.stopAlarm() }]
+                      ActionItem("Stop Alarm", key: "p", modifiers: global) { [weak self] in self?.stopAlarm() }]
         } else {
             items.append(label(model.hasTimer ? clock(model.remaining) + " left" + (model.running ? ", ends " + endTime : " (paused)")
                                               : "No timer running"))
         }
         items += [
             .separator(),
-            ActionItem("New time…", key: "t", modifiers: global) { [weak self] in self?.focusInput() },
+            ActionItem("New Time…", key: "t", modifiers: global) { [weak self] in self?.focusInput() },
         ]
-        if aims.now != nil, model.hasTimer { items.append(ActionItem("Finished it") { [weak self] in self?.reached() }) }
+        if aims.now != nil, model.hasTimer { items.append(ActionItem("Did It") { [weak self] in self?.reached() }) }
         if model.finished {
-            items.append(ActionItem("5 more minutes") { [weak self] in self?.snooze() })
+            items.append(ActionItem("5 More Minutes") { [weak self] in self?.snooze() })
         } else if model.hasTimer {
             items += [
                 ActionItem(model.running ? "Pause" : "Resume", key: "p", modifiers: global) { [weak self] in self?.togglePause() },
-                ActionItem("End timer") { [weak self] in self?.resetTimer() },
+                ActionItem("End Timer") { [weak self] in self?.resetTimer() },
             ]
         }
         items += [
             .separator(),
-            ActionItem("Keep me on task", on: focus.on) { [weak self] in guard let self else { return }; setFocus(!focus.on); sounds.play(.tap); setup.refresh() },
+            ActionItem("Keep Me on Task", on: focus.on) { [weak self] in guard let self else { return }; setFocus(!focus.on); sounds.play(.tap); settings.refresh() },
         ]
         if focus.on, let p = focus.place, model.hasTimer, !model.finished {
-            items.append(focus.distractions[p.id] == nil ? ActionItem("\(p.name) is not for work") { [weak self] in self?.focus.mark(p) }
-                                                         : ActionItem("Allow \(p.name) again") { [weak self] in self?.focus.unmark(p.id) })
+            items.append(focus.distractions[p.id] == nil ? ActionItem("\(p.name) Is Not for Work") { [weak self] in self?.focus.mark(p) }
+                                                         : ActionItem("Allow \(p.name) Again") { [weak self] in self?.focus.unmark(p.id) })
         }
         items += [
             .separator(),
-            ActionItem("Today: \(game.today.count) of \(game.size.rawValue) sessions…", key: "d") { [weak self] in self?.openToday() },
-            submenu("Working on", game.labels.map { l in
-                let item = ActionItem(l.name, on: l == game.label) { [weak self] in self?.today.choose(l) }
+            ActionItem("Today: \(game.today.count) of \(game.size.rawValue) Sessions…", key: "d") { [weak self] in self?.openToday() },
+            submenu("Working On", game.labels.map { l in
+                let item = ActionItem(l.name, on: !game.onBreak && l == game.label) { [weak self] in self?.today.choose(l) }
                 item.image = Icon.menu(l.icon)
                 return item
             }),
             .separator(),
-            ActionItem(panel.isVisible ? "Hide timer" : "Show timer", key: "h", modifiers: global) { [weak self] in self?.toggleVisible() },
+            ActionItem(panel.isVisible ? "Hide Timer" : "Show Timer", key: "h", modifiers: global) { [weak self] in self?.toggleVisible() },
             ActionItem("Settings…", key: ",") { [weak self] in self?.openSettings() },
             .separator(),
             NSMenuItem(title: "Quit Simple Timer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
@@ -145,7 +148,7 @@ extension AppDelegate {
         let menu = NSMenu()
         if model.finished { menu.addItem(ActionItem("Stop Alarm") { [weak self] in self?.stopAlarm() }); menu.addItem(.separator()) }
         if model.lastDuration > 0, !model.running {
-            menu.addItem(ActionItem("Start \(shortDuration(model.lastDuration)) again") { [weak self] in self?.startAgain() })
+            menu.addItem(ActionItem("Start \(shortDuration(model.lastDuration)) Again") { [weak self] in self?.startAgain() })
         }
         for m in presetMinutes { menu.addItem(ActionItem("Start \(m) min") { [weak self] in self?.startTimer(Double(m) * 60) }) }
         menu.addItem(.separator())

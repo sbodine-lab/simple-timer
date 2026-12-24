@@ -85,21 +85,38 @@ final class Aims {
 }
 
 /// "min" or "hours", which only make sense in a time. "Plan the day" is fine.
-private func isUnit(_ w: String) -> Bool { w.count > 2 && !w.lowercased().hasPrefix("day") && w.allSatisfy(\.isLetter) && understand(w) == understand("1 " + w) && understand(w) != nil && understand("5 " + w) != understand("5") || ["min", "mins", "minute", "minutes"].contains(w.lowercased()) }
+private func isUnit(_ w: String) -> Bool {
+    if let known = units[w] { return known }
+    let unit = w.count > 2 && !w.lowercased().hasPrefix("day") && w.allSatisfy(\.isLetter) && understand(w) == understand("1 " + w) && understand(w) != nil && understand("5 " + w) != understand("5") || ["min", "mins", "minute", "minutes"].contains(w.lowercased())
+    units[w] = unit
+    return unit
+}
+/// Asked about every word again with every key you press.
+private var units: [String: Bool] = [:]
 
 /// Takes the thing to finish out of "25 outline the essay" or "outline the essay in 40 min".
 /// Nil when it is only a time, a label or nonsense.
 func splitAim(_ typed: String, _ game: Game) -> (time: String, aim: String)? {
-    let words = typed.split(whereSeparator: \.isWhitespace).map(String.init)
+    if let last, last.typed == typed, last.labels == game.labels { return last.split }
+    let split = readAim(typed, game)
+    last = (typed, game.labels, split)
+    return split
+}
+/// Every key you press asks a few times about the same words.
+private var last: (typed: String, labels: [Label], split: (time: String, aim: String)?)?
+
+private func readAim(_ typed: String, _ game: Game) -> (time: String, aim: String)? {
+    var words = typed.split(whereSeparator: \.isWhitespace).map(String.init)
+    if words.count > 40 { words = Array(words.prefix(20) + words.suffix(20)) } // a pasted page; a time is at one end or the other
     guard words.count > 1, understand(typed) == nil else { return nil }
     var time = "", rest: [String] = []
     // Words that may belong to the time ("set 25 minutes") but after it start the thing itself ("25 set up the model").
     let verbs: Set<String> = ["set", "start", "make", "put", "run", "go", "count", "about", "give", "power", "time", "it", "the", "my", "like", "just"]
-    if var n = (1..<words.count).last(where: { understand(words[..<$0].joined(separator: " ")) != nil }) {
+    if var n = (1..<words.count).last(where: { isTime(words[..<$0].joined(separator: " ")) }) {
         while n > 1, verbs.contains(words[n - 1].lowercased()), understand(words[..<(n - 1)].joined(separator: " ")) != nil { n -= 1 }
         // "3 practice problems" is a count, not three minutes.
         if n > 1 || !isUnit(words[0]) && (understand(words[0])?.seconds ?? 0) >= 300 { time = words[..<n].joined(separator: " "); rest = Array(words[n...]) }
-    } else if let i = (1..<words.count).first(where: { understand(words[$0...].joined(separator: " ")) != nil }) {
+    } else if let i = (1..<words.count).first(where: { isTime(words[$0...].joined(separator: " ")) }) {
         let end = words[i...].joined(separator: " ")
         // "read chapter 3" has no time in it.
         if end.contains(#/(?i)\d ?(m|h|s|am|pm)|min|hour|until|till|half|quarter/#) { time = end; rest = Array(words[..<i]) }

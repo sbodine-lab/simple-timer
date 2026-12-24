@@ -1,9 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
 
-private let minSize = NSSize(width: 100, height: 36), maxSize = NSSize(width: 1600, height: 900)
-private let margin: CGFloat = 12
-
 /// Floats above everything and never takes focus unless you are typing a time.
 final class FloatingPanel: NSPanel {
     var wantsKeys: () -> Bool = { false }
@@ -44,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private var previousApp: NSRunningApplication?
     private(set) lazy var welcome = Welcome(app: self)
     private(set) lazy var today = Today(app: self)
-    private(set) lazy var setup = SetupWindow(app: self)
+    private(set) lazy var settings = SettingsWindow(app: self)
     private var focusWhenActive = false
     /// The welcome was seen to the end. Until then, opening the app opens the welcome.
     var welcomed: Bool { get { defaults.bool(forKey: "welcomed") } set { defaults.set(newValue, forKey: "welcomed") } }
@@ -58,12 +55,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     func dressPip() { view.wearing = pipOnTimer ? game.wearing : nil }
     private var dayShown = ""
     /// The last session was the one that finished the day.
-    private var dayDone = false
-    private var breakAsked = false, quieted = false
-    private var hideSizeLabel: DispatchWorkItem?
+    private(set) var dayDone = false
+    private var quieted = false
+    // For Placing.swift.
+    var hideSizeLabel: DispatchWorkItem?, tiny: NSSize?
 
     override init() {
-        Settings.adoptOldFrame(defaults)
+        SavedFrame.adoptOld(defaults)
         if let saved = defaults.array(forKey: "presets") as? [Int], !saved.isEmpty { presetMinutes = saved }
         model = TimerModel(defaults: defaults)
         sounds = SoundBoard(defaults: defaults)
@@ -91,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         model.onChange = { [weak self] in self?.modelChanged() }
         model.onFinish = { [weak self] in self?.timeIsUp() }
         focus.onChange = { [weak self] in self?.focusChanged(from: $0, to: $1) }
-        focus.onBlocked = { [weak self] in self?.setup.refresh() }
+        focus.onBlocked = { [weak self] in self?.settings.refresh() }
         PipView.sound = { [weak self] in self?.sounds.play($0) }
         decorate()
 
@@ -127,7 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         } else {
             backups.keep(game.day(Date()))
             _ = model.restore()
-            if !model.hasTimer { aims.close(done: false, worked: aims.now?.spent ?? 0) } // quit before saying how it went
+            if !model.hasTimer { game.onBreak = false; aims.close(done: false, worked: aims.now?.spent ?? 0) } // quit before saying how it went
             // A first run shows only the welcome. The timer joins at the end of it.
             if welcomed || model.hasTimer { showPanel() }
             if !welcomed || !metPip || !openedInBackground(args) {
@@ -138,7 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         modelChanged()
         watchTheDay()
         QuietWindow.onClose = { [weak self] in
-            guard let self, NSApp.isActive, ![welcome.window, today.window, setup.window, news.window].contains(where: { $0?.isVisible == true }) else { return }
+            guard let self, NSApp.isActive, ![welcome.window, today.window, settings.window, news.window].contains(where: { $0?.isVisible == true }) else { return }
             giveBackFocus()
         }
     }
@@ -195,7 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         guard welcomed, metPip else { return welcome.show(takeFocus: takeFocus) }
         if model.hasTimer { showPanel() }
         keepOnScreen()
-        if setup.window?.isVisible == true { setup.show(takeFocus: takeFocus) } else { today.show(takeFocus: takeFocus) }
+        if settings.window?.isVisible == true { settings.show(takeFocus: takeFocus) } else { today.show(takeFocus: takeFocus) }
     }
 
     private func buildPanel() {
@@ -225,23 +223,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         panel.contentView = view
         panel.appearance = NSAppearance(named: view.theme.isLight ? .aqua : .darkAqua)
 
-        if let saved = Settings.savedFrame(defaults) {
-            panel.setFrame(saved, display: false)
-            keepOnScreen()
-        } else {
-            let mouse = NSEvent.mouseLocation
-            let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
-            if let area = screen?.visibleFrame {
-                panel.setFrameOrigin(NSPoint(x: area.maxX - frame.width - margin, y: area.maxY - frame.height - margin))
-            }
-        }
+        putInPlace()
     }
 
     // MARK: Reacting to the model
 
     private func modelChanged() {
         // Still looking while Pip waits, to notice when you are back.
-        focus.watch((model.running || model.held) && !game.onBreak)
+        focus.watch((model.running || model.held) && !resting)
         view.aim = model.hasTimer && !model.finished ? aims.now.map { $0.stuck ? "5 more, then move on" : $0.text } : nil
         if model.running, !checking, view.ask == nil, aims.due(worked: model.worked, total: model.total) { checkIn() }
         if checking, !model.running { checking = false }
@@ -280,6 +269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     private func timeIsUp() {
+        dropPlan()
         let before = game.goalMet, late = model.late, end = model.endedAt
         var built: Session?
         checking = false
@@ -323,17 +313,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     /// `aim` is something to finish. Without one it is a plain timer.
     func startTimer(_ seconds: Double, remember: Bool, exact: Bool = false, aim: String? = nil) {
         sounds.stopAlarm()
-        let before = game.goalMet, now = game.onBreak
-        game.onBreak = leaving?.rest ?? now // what the last timer was, not what this one will be
+        let before = game.goalMet, now = game.onBreak, asked = breakAsked
+        game.onBreak = resting // what the last timer was, not what this one will be
         let built = bank(as: leaving?.label)
         game.onBreak = now
+        breakAsked = false; leaving = nil; dayDone = false
         aims.close(done: false, worked: model.worked)
         checking = false
         view.praise = nil
         today.note = nil
         if let aim { aims.begin(aim, guess: seconds) }
         // A new timer in the middle of a break is work again, unless a break was asked for.
-        if model.hasTimer, !model.finished, !breakAsked { game.onBreak = false }
+        if model.hasTimer, !model.finished, !asked { game.onBreak = false }
         focus.begin()
         model.start(seconds, remember: remember && !game.onBreak, exact: exact) // "Again" is always work
         view.field.stringValue = ""
@@ -342,8 +333,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         giveBackFocus()
         welcomeHome(built, before)
     }
-    /// The timer being replaced, while a new one is worked out.
+
+    // MARK: Choosing the next one while this one runs
+
+    /// The timer being replaced, while a new one is worked out: picking School or Break for the next one leaves this one as it was.
     private var leaving: (label: Label, rest: Bool)?
+    /// A break was picked or typed for the next one.
+    private var breakAsked = false
+    /// "New time" was pressed in Today.
+    var planning: Bool { leaving != nil }
+    /// What runs now is a break, whatever comes next.
+    var resting: Bool { leaving?.rest ?? game.onBreak }
+    /// After a break comes work, unless a break is picked again.
+    func planNext() {
+        leaving = (game.label, game.onBreak)
+        if model.hasTimer, !model.finished { game.onBreak = false }
+    }
+    func planBreak(_ on: Bool) { game.onBreak = on; breakAsked = on }
+    /// Never mind, or this one ended first.
+    func dropPlan() {
+        guard let was = leaving else { return }
+        leaving = nil; breakAsked = false
+        game.label = was.label; game.onBreak = was.rest
+    }
 
     func startAgain() {
         if model.lastDuration > 0 { startTimer(model.lastDuration) } else { focusInput() }
@@ -359,12 +371,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func openToday() { sounds.play(.tap); today.show(takeFocus: true) }
 
-
     /// `old` is the window it takes over from: the two cross over instead of one blinking out before the other.
     func openSettings(over old: NSWindow? = nil) {
         sounds.play(.tap)
-        setup.show(takeFocus: true)
-        guard let old, let new = setup.window else { return }
+        settings.show(takeFocus: true)
+        guard let old, let new = settings.window else { return }
         guard Stage.moves, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return old.close() }
         new.alphaValue = 0
         NSAnimationContext.runAnimationGroup({ c in
@@ -379,7 +390,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     func setAlarm(_ alarm: Alarm?) {
         sounds.pick(alarm)
         if alarm == nil { sounds.play(.tap) } else { sounds.playAlarm() }
-        setup.refresh()
+        settings.refresh()
     }
 
     func setPresets(_ minutes: [Int]) {
@@ -421,6 +432,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     /// Finished it, early or on time: a flag goes up on its home.
     func reached() {
         guard let a = aims.now else { return resetTimer() }
+        dropPlan()
         sounds.stopAlarm()
         let worked = model.worked, before = game.goalMet
         var built: Session?
@@ -430,7 +442,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         dressPip()
         model.reset()
         view.praise = "Finished in \(max(1, Int((spent / 60).rounded()))) min"
-        sounds.play(game.goalMet && !before ? .day : .done)
+        sounds.play(dayDone || game.goalMet && !before ? .day : .done)
+        dayDone = false
         if built == nil { today.refresh() } else { welcomeHome(built, before) }
         giveBackFocus()
     }
@@ -493,8 +506,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @discardableResult
     func begin(_ typed: String, aim: String? = nil) -> Bool {
         var text = typed, aim = aim
-        leaving = (game.label, game.onBreak)
-        defer { breakAsked = false; leaving = nil }
+        let planned = planning
+        if !planned { planNext() }
+        /// Nothing new starts after all, so what runs stays what it was.
+        func stay() { if planned { dropPlan() } else if let was = leaving { game.onBreak = was.rest; leaving = nil; breakAsked = false } }
         if let split = splitAim(typed, game) {
             if aim == nil { aim = split.aim }
             text = split.time
@@ -514,6 +529,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             case .run(let d, let exact): startTimer(d, remember: true, exact: exact, aim: aim); return true
             case .until(let d): startTimer(d, remember: false, aim: aim); return true
             case .add(let d) where model.hasTimer:
+                stay()
                 model.add(d)
                 model.editing = false
                 view.field.stringValue = ""
@@ -524,6 +540,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
                 if d > 0 { startTimer(d, remember: true, aim: aim); return true }
             }
         }
+        if !planned { stay() }
         sounds.play(.reject)
         return false
     }
@@ -606,7 +623,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     func setFocus(_ on: Bool) {
         focus.on = on
         if on { focus.askPermission() }
-        focus.watch((model.running || model.held) && !game.onBreak)
+        focus.watch((model.running || model.held) && !resting)
     }
 
     func answer(_ work: Bool) {
@@ -629,6 +646,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     func resetTimer() {
+        dropPlan()
         let before = game.goalMet, built = bank()
         game.onBreak = false
         aims.close(done: false, worked: model.worked)
@@ -658,8 +676,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         view.theme = theme
         defaults.set(theme.rawValue, forKey: "theme")
         sounds.play(theme == .christmas ? .jingle : .tap)
-        setup.refresh()
-        if setup.window?.isVisible != true { today.refresh() }
+        settings.refresh()
+        if settings.window?.isVisible != true { today.refresh() }
     }
 
     // MARK: Showing and hiding
@@ -698,102 +716,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         openHome(takeFocus: true)
         return false
     }
-
-    // MARK: Size and place
-
-    /// A tiny timer grows just enough to ask something, then goes back.
-    func makeRoom(_ needed: Bool) {
-        let f = panel.frame
-        if needed, tiny == nil, f.width < 150 || f.height < 56 {
-            tiny = f.size
-            let s = NSSize(width: max(f.width, 150), height: max(f.height, 56))
-            panel.setFrame(clamped(NSRect(x: f.maxX - s.width, y: f.maxY - s.height, width: s.width, height: s.height)), display: true)
-        } else if !needed, let s = tiny {
-            tiny = nil
-            setFrame(clamped(NSRect(x: f.maxX - s.width, y: f.maxY - s.height, width: s.width, height: s.height)))
-        }
-    }
-    private var tiny: NSSize?
-
-    private func setFrame(_ frame: NSRect) {
-        panel.setFrame(frame, display: true, animate: false)
-        panel.invalidateShadow()
-        Settings.saveFrame(panel.frame, defaults)
-    }
-
-    private func area(for frame: NSRect) -> NSRect? {
-        let middle = NSPoint(x: frame.midX, y: frame.midY)
-        return (NSScreen.screens.first { $0.frame.contains(middle) } ?? panel.screen ?? NSScreen.main)?.visibleFrame
-    }
-
-    private func clamped(_ f: NSRect) -> NSRect {
-        guard let area = area(for: f) else { return f }
-        var f = f
-        f.size.width = min(f.width, area.width)
-        f.size.height = min(f.height, area.height)
-        f.origin.x = min(max(f.minX, area.minX), area.maxX - f.width)
-        f.origin.y = min(max(f.minY, area.minY), area.maxY - f.height)
-        return f
-    }
-
-    private func keepOnScreen() {
-        let f = clamped(panel.frame)
-        if f != panel.frame { setFrame(f) }
-    }
-
-    func windowMoved() {
-        var f = clamped(panel.frame)
-        if let area = area(for: f) {
-            let reach: CGFloat = 40
-            if f.minX - area.minX < reach { f.origin.x = area.minX + margin }
-            else if area.maxX - f.maxX < reach { f.origin.x = area.maxX - f.width - margin }
-            if f.minY - area.minY < reach { f.origin.y = area.minY + margin }
-            else if area.maxY - f.maxY < reach { f.origin.y = area.maxY - f.height - margin }
-        }
-        if f.origin != panel.frame.origin { sounds.play(.snap) }
-        setFrame(f)
-    }
-
-    func windowResized() { setFrame(clamped(panel.frame)) }
-
-    func resize(edges: Edges, from start: NSRect, by delta: NSSize, keepShape: Bool) {
-        var size = start.size
-        if edges.contains(.left) { size.width -= delta.width } else if edges.contains(.right) { size.width += delta.width }
-        if edges.contains(.bottom) { size.height -= delta.height } else if edges.contains(.top) { size.height += delta.height }
-        if keepShape {
-            let sx = size.width / start.width, sy = size.height / start.height
-            let s = edges.isDisjoint(with: [.left, .right]) ? sy : edges.isDisjoint(with: [.top, .bottom]) ? sx : max(sx, sy)
-            size = Self.scaled(start.size, s)
-        }
-        size.width = min(max(size.width, minSize.width), maxSize.width).rounded()
-        size.height = min(max(size.height, minSize.height), maxSize.height).rounded()
-        // The edge you are not holding stays put.
-        panel.setFrame(NSRect(x: edges.contains(.left) ? start.maxX - size.width : start.minX,
-                              y: edges.contains(.bottom) ? start.maxY - size.height : start.minY,
-                              width: size.width, height: size.height), display: true)
-    }
-
-    /// Scales while keeping the shape and staying inside the size limits.
-    private static func scaled(_ size: NSSize, _ factor: CGFloat) -> NSSize {
-        let low = max(minSize.width / size.width, minSize.height / size.height)
-        let high = min(maxSize.width / size.width, maxSize.height / size.height)
-        let f = max(low, min(high, factor))
-        return NSSize(width: size.width * f, height: size.height * f)
-    }
-
-    func setSize(_ size: NSSize) {
-        let old = panel.frame
-        setFrame(clamped(NSRect(x: (old.midX - size.width / 2).rounded(), y: (old.midY - size.height / 2).rounded(),
-                                width: size.width.rounded(), height: size.height.rounded())))
-        view.showsSize = true
-        hideSizeLabel?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.view.showsSize = false }
-        hideSizeLabel = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: work)
-    }
-
-    func scale(by factor: CGFloat) { setSize(Self.scaled(panel.frame.size, factor)) }
-    func bigger() { scale(by: 1.15); sounds.play(.tap) }
-    func smaller() { scale(by: 1 / 1.15); sounds.play(.tap) }
 }
-
