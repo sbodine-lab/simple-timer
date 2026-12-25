@@ -40,7 +40,7 @@ cat > "$app/Contents/Info.plist" <<P
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSCalendarsFullAccessUsageDescription</key><string>Pip looks for deadlines in your calendar when you ask, so Pip can count the days. Nothing leaves your Mac.</string>
-<key>NSAppleEventsUsageDescription</key><string>Pip looks at which websites are open, to bring you back to your work and to close the ones you block. Nothing leaves your Mac.</string>
+<key>NSAppleEventsUsageDescription</key><string>Simple Timer reads the web addresses of your tabs, to bring you back to your work and to show your reminder on sites you block. Nothing leaves your Mac.</string>
 </dict></plist>
 P
 codesign --force --sign - "$app"

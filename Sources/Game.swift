@@ -193,6 +193,7 @@ final class Game {
 
     // MARK: Playing
 
+    var onBuilt: (Session) -> Void = { _ in }
     /// Returns what was built, or nothing for a break or a timer that is too short.
     func finish(worked: Double, label given: Label? = nil, done: Bool = false, at: Date? = nil) -> Session? {
         guard !onBreak, worked >= (done ? Self.shortestDone : Self.shortest) - 1 else { return nil }
@@ -201,6 +202,7 @@ final class Game {
         let before = best
         sessions.append(s)
         saveSessions()
+        onBuilt(s)
         if sessions.count > before { defaults.set(sessions.count, forKey: "game.best") }
         newGift = gifts.last { $0.at > before && $0.at <= best }
         // One session during a holiday, and its outfit is Pip's for good.

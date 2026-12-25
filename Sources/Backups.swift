@@ -2,7 +2,7 @@ import AppKit
 
 /// A small dated copy of everything you have earned: sessions, goals, deadlines and what Pip wears. One for each day, the last two weeks.
 final class Backups {
-    static let keys = ["game.sessions", "game.labels", "game.goals", "game.size", "game.best", "game.label", "pip.wearing", "pip.kept", "pip.tone", "town.starter", "aims", "deadlines"]
+    static let keys = ["game.sessions", "game.labels", "game.goals", "game.size", "game.best", "game.label", "pip.wearing", "pip.kept", "pip.tone", "town.starter", "themes.kept", "aims", "deadlines"]
     static let kept = 14
     struct Copy { var day: String, sessions: Int, file: URL }
     private let defaults: UserDefaults, folder: URL

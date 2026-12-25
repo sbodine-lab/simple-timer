@@ -66,7 +66,8 @@ func pagePictures(_ folder: String) {
         m.start(1500); m.add(-385); prepare(v); v.refresh()
         shoot(p, "timer-" + name); m.reset(); p.orderOut(nil)
     }
-    for (name, look) in [("classic", Theme.original), ("ink", .mono), ("tide", .tide), ("horizon", .horizon), ("clay", .clay), ("matcha", .matcha), ("blossom", .blossom), ("christmas", .christmas)] { timer(name, look) }
+    for (name, look) in [("classic", Theme.original), ("ink", .mono), ("tide", .tide), ("horizon", .horizon), ("clay", .clay), ("matcha", .matcha), ("blossom", .blossom), ("christmas", .christmas),
+                         ("aurora", .aurora), ("moonlight", .moon), ("citrus", .citrus), ("melon", .melon), ("vinyl", .vinyl), ("retro", .retro)] { timer(name, look) }
     timer("aim", .original) { $0.wearing = []; $0.aim = "Essay" }
     timer("asks", .original) { $0.wearing = []; $0.question = "YouTube" }
     Weather.clock = { noon }

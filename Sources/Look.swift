@@ -20,6 +20,12 @@ struct Look {
         case .blossom: Look(page: (0xFDF3F5, 0x251B1F), accent: 0xD4527A, air: 0xF7BFCD)
         case .tide: Look(page: (0x0F2534, 0x0F2534), accent: 0x45BFC6, word: 0x08222D, night: true, air: 0x1F8FA0)
         case .horizon: Look(page: (0xF6F2FA, 0x1D1A2A), accent: 0x6A5FC4, air: 0xE79A86)
+        case .aurora: Look(page: (0x0E1530, 0x0E1530), accent: 0x62DDB0, word: 0x06241C, night: true, air: 0x3FB59A)
+        case .moon: Look(page: (0x14162E, 0x14162E), accent: 0xEBDCB2, word: 0x1B1C36, night: true, air: 0x5A5FA8)
+        case .citrus: Look(page: (0xFFFAEA, 0x221D10), accent: 0xC4680A, air: 0xFFD98A)
+        case .melon: Look(page: (0xFFF5F2, 0x251A1B), accent: 0x3C8847, air: 0xFFB3AB)
+        case .vinyl: Look(page: (0x1D1A1D, 0x1D1A1D), accent: 0xF0A93C, word: 0x2A1608, night: true, air: 0xB0583F)
+        case .retro: Look(page: (0xFBF2DF, 0x231A12), accent: 0x2A7A76, air: 0xF0B25E)
         case .christmas: Look(page: (0xFAF6EE, 0x14231B), accent: 0xBE2733, air: nil)
         }
     }

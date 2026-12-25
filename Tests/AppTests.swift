@@ -171,6 +171,8 @@ func ui() {
     d.today.show(takeFocus: false, built: true); wait(0.1); check(app.keyWindow == nil, true, "today does not take the keyboard")
     d.today.choose(d.game.labels[0]); check(d.game.today.count, 1, "one session so far"); d.today.window!.close()
 
+    let ours = Weekly.now(d.game.now()).themes[1]
+    d.setTheme(ours); let extra = d.game.finish(worked: 1500)!; check(d.weekly.kept, [ours], "a session with this week's theme keeps it"); d.game.remove(extra)
     model.reset(); d.setTheme(.clay); d.settings.show(takeFocus: false)
     wait(0.3)
     if let w = app.windows.first(where: { $0.title == "Simple Timer" && $0 !== panel && $0.isVisible }) {

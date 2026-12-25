@@ -90,7 +90,8 @@ extension AppDelegate {
     }
 
     private var themeItems: [NSMenuItem] {
-        Theme.allCases.map { t in ActionItem(t.title, on: view.theme == t) { [weak self] in self?.setTheme(t) } }
+        [themes.always, themes.week, themes.mine].filter { !$0.isEmpty }.map { $0.map { t in ActionItem(t.title, on: view.theme == t) { [weak self] in self?.setTheme(t) } } }
+            .reduce(into: []) { all, some in if !all.isEmpty { all.append(.separator()) }; all += some }
     }
 
     /// The menu bar menu and the right-click menu are the same one, built when opened.

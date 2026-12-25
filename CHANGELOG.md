@@ -1,7 +1,12 @@
+# 8.1
+December 24, 2026
+- Two more themes every week, under the ones that are always there. Finish a session with one and it's yours. The sets take turns: Aurora and Moonlight, Citrus and Melon, Vinyl and Retro.
+- The message your Mac shows about your browser now says exactly what happens on a blocked site.
+
 # 8.0
 December 24, 2026
-- When you drift off, Pip takes the pointer and walks you back to your work. Move the mouse or press any key and Pip lets go. It never clicks, types or closes anything, and you can turn it off or try it in Settings.
-- Block the sites that pull you in, in every window and profile of Chrome and Safari. You see Pip and your own reminder instead. Always, or only during sessions.
+- When you drift off, Pip takes the pointer and walks you back to your work. Move the mouse or press any key and Pip lets go. Nothing is clicked, typed or closed. It's part of Keep me on task, and has its own switch and a Try it button in Settings.
+- Block the sites that pull you in, in every window of Chrome and Safari. You see Pip and your own reminder instead. Always, or only during sessions.
 - Eight themes, picked by hand. Each one now colors Today, the town and Settings too. New: Tide goes out, Horizon's sun goes down, and Clay, Matcha and Blossom are soft. Classic is as it was. If yours is gone, you have the closest one.
 - When time is up, the building you just made lands next to the words. Good days take turns between a balloon, a Ferris wheel and a castle, and now and then a home comes out grander.
 - Fewer sounds, all lower and softer. Harp is a new alarm; Bell and Beep are gone.

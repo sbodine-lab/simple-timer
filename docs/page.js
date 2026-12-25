@@ -141,6 +141,18 @@ $('#season').addEventListener('click', async () => {
   new Image().src = view(mine + 1);
 });
 
+// This week's two themes, by the same calendar as Sources/Weekly.swift: a new pair every Monday at four in the morning.
+function weekly(date) {
+  const d = new Date(date - 4 * 36e5), days = (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 21)) / 864e5;
+  const pairs = [['Aurora', 'Moonlight'], ['Citrus', 'Melon'], ['Vinyl', 'Retro']];
+  return pairs[(Math.floor(days / 7) % pairs.length + pairs.length) % pairs.length];
+}
+document.querySelectorAll('.week figure').forEach((f, i) => {
+  const name = weekly(new Date())[i];
+  f.querySelector('img').src = `img/timer-${name.toLowerCase()}.webp`; f.querySelector('figcaption').textContent = name;
+});
+$('.week').hidden = false;
+
 // The small Mac: the pointer wanders off to YouTube, the timer asks, and Pip carries it back to the essay.
 const desk = $('.desk'), stray = $('#stray'), float = $('.float'), later = s => new Promise(r => setTimeout(r, s * 1000));
 new Image().src = 'img/timer-asks.webp';

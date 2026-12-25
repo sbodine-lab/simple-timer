@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     let news = News()
     let backups: Backups
     let blocker: Blocker
+    let weekly: Weekly
     private(set) lazy var carrier = Carrier(app: self)
     private(set) var panel: FloatingPanel!
     private(set) var view: TimerView!
@@ -72,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         deadlines = Deadlines(defaults: defaults)
         backups = Backups(defaults: defaults)
         blocker = Blocker(defaults: defaults)
+        weekly = Weekly(defaults: defaults)
         super.init()
     }
 
@@ -91,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         model.onChange = { [weak self] in self?.modelChanged() }
         model.onFinish = { [weak self] in self?.timeIsUp() }
         focus.onChange = { [weak self] in self?.focusChanged(from: $0, to: $1) }
+        game.onBuilt = { [weak self] s in guard let self else { return }; weekly.finished(with: view.theme, at: s.at) }
         blocker.onCaught = { [weak self] in self?.caught($0) }
         blocker.onDenied = { [weak self] in self?.focus.blocked = $0 }
         focus.onBlocked = { [weak self] in self?.settings.refresh() }
@@ -678,6 +681,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func stepped(up: Bool) { sounds.play(up ? .up : .down) }
 
+    /// The ones to pick from: always there, here this week, and yours.
+    var themes: (always: [Theme], week: [Theme], mine: [Theme]) {
+        (Theme.originals, Weekly.now(game.now()).themes, weekly.mine(game.now(), on: view.theme))
+    }
     func setTheme(_ theme: Theme) {
         view.theme = theme
         Look.wear(theme)

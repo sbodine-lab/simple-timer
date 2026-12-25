@@ -11,6 +11,8 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
     private let holiday = NSSegmentedControl(labels: Holiday.Choice.allCases.map(\.title), trackingMode: .selectOne, target: nil, action: nil)
     private let presets = NSTextField()
     private let places = NSPopUpButton()
+    private let shelf = NSStackView()
+    private var stocked = ""
     private let blocked = NSTextField(), words = NSTextField()
     private let when = NSSegmentedControl(labels: ["Always", "During sessions"], trackingMode: .selectOne, target: nil, action: nil)
     /// The rest, for once in a while.
@@ -29,6 +31,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
     /// Shows what is true now, in case it was changed from a menu.
     func refresh() {
         guard window != nil else { return }
+        stock()
         tiles.forEach { $0.isChosen = $0.theme == app.view.theme }
         let now = app.panel.frame.size
         for c in [size, alarm, holiday, when] { c.selectedSegmentBezelColor = accent }
@@ -44,15 +47,43 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
         tuck()
     }
 
+    // MARK: Themes
+
+    /// Fills the shelf: the ones always there, this week's two with a word about them, and the ones you have kept.
+    private func stock() {
+        let t = app.themes, kept = app.weekly.kept, now = "\(t) \(kept)"
+        guard now != stocked else { return }
+        stocked = now
+        func tile(_ theme: Theme) -> ThemeTile { ThemeTile(theme, yours: t.week.contains(theme) && kept.contains(theme)) { [weak self] in self?.app.setTheme(theme) } }
+        let always = t.always.map(tile), week = t.week.map(tile), mine = t.mine.map(tile), have = t.week.filter(kept.contains).count
+        let name = NSTextField(labelWithString: Weekly.now(app.game.now()).name), about = NSTextField(wrappingLabelWithString: "Here through Sunday. " + (have == 0 ? "Finish a session with one and it's yours." : have == 1 ? "One is yours. A session with the other keeps it too." : "Both are yours."))
+        name.font = roundedFont(15, .semibold)
+        about.font = .systemFont(ofSize: 12); about.textColor = .secondaryLabelColor; about.isSelectable = false
+        about.preferredMaxLayoutWidth = 200
+        let words = NSStackView(views: [name, about])
+        words.orientation = .vertical; words.alignment = .leading; words.spacing = 3
+        let row = NSStackView(views: [ThemeTile.grid(week), words])
+        row.spacing = 16; row.alignment = .top
+        words.topAnchor.constraint(equalTo: row.topAnchor, constant: 4).isActive = true
+        shelf.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for v in [ThemeTile.grid(always), row] + (mine.isEmpty ? [] : [ThemeTile.grid(mine)]) { shelf.addArrangedSubview(v) }
+        tiles = always + week + mine
+    }
+
     // MARK: Building
 
     private func build() -> QuietWindow {
         let w = QuietWindow()
         window = w
-        w.onArrow = { [app] step in if let t = app.view.theme.neighbour(step) { app.setTheme(t) } }
+        w.onArrow = { [weak self] step in
+            guard let self, let i = tiles.firstIndex(where: \.isChosen), tiles.indices.contains(i + step) else { return }
+            app.setTheme(tiles[i + step].theme)
+        }
 
-        tiles = Theme.allCases.map { theme in ThemeTile(theme) { [weak self] in self?.app.setTheme(theme) } }
-        let grid = ThemeTile.grid(tiles)
+        shelf.orientation = .vertical
+        shelf.alignment = .leading
+        shelf.spacing = 16
+        shelf.widthAnchor.constraint(equalToConstant: ThemeTile.width * 4 + 12).isActive = true
 
         holiday.target = self
         holiday.action = #selector(holidayPicked)
@@ -73,7 +104,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
         }
         presets.alignment = .right
         blocked.placeholderString = "instagram.com, reddit.com"
-        blocked.toolTip = "In every window and profile, while Simple Timer is open"
+        blocked.toolTip = "In every window, while Simple Timer is open"
         blocked.setAccessibilityLabel("Blocked sites")
         blocked.widthAnchor.constraint(equalToConstant: 270).isActive = true
         words.toolTip = "What you see instead of the site"
@@ -131,14 +162,14 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
         version.toolTip = "What's new"
         let open = BubbleButton("More ▾", filled: false) { [weak self] in self?.app.sounds.play(.tap); self?.more = true; self?.tuck() }
         moreButton = open
-        let all = NSStackView(views: [grid, list, open, version])
+        let all = NSStackView(views: [shelf, list, open, version])
         all.orientation = .vertical
         all.spacing = 26
         all.setCustomSpacing(14, after: list)
         all.setCustomSpacing(10, after: open)
         all.edgeInsets = NSEdgeInsets(top: 44, left: 30, bottom: 28, right: 30)
-        list.widthAnchor.constraint(equalTo: grid.widthAnchor).isActive = true
-        all.widthAnchor.constraint(equalTo: grid.widthAnchor, constant: 60).isActive = true
+        list.widthAnchor.constraint(equalTo: shelf.widthAnchor).isActive = true
+        all.widthAnchor.constraint(equalTo: shelf.widthAnchor, constant: 60).isActive = true
         for r in rows { r.widthAnchor.constraint(equalTo: list.widthAnchor).isActive = true }
         w.contentView = all
         w.setContentSize(all.fittingSize)
@@ -243,11 +274,12 @@ final class ThemeTile: NSView {
     private let preview: TimerView
     private let label: NSTextField
 
-    init(_ theme: Theme, choose: @escaping () -> Void) {
+    static let width: CGFloat = 108
+    init(_ theme: Theme, yours: Bool = false, choose: @escaping () -> Void) {
         self.theme = theme
         self.choose = choose
         preview = TimerView(model: .sample(), theme: theme, frame: NSRect(x: 5, y: 25, width: 98, height: 42))
-        label = NSTextField(labelWithString: theme.title)
+        label = NSTextField(labelWithString: theme.title + (yours ? " ✓" : ""))
         super.init(frame: .zero)
         label.font = .systemFont(ofSize: 11)
         label.alignment = .center
@@ -258,7 +290,7 @@ final class ThemeTile: NSView {
         heightAnchor.constraint(equalToConstant: 72).isActive = true
         setAccessibilityElement(true)
         setAccessibilityRole(.radioButton)
-        setAccessibilityLabel(theme.title)
+        setAccessibilityLabel(theme.title + (yours ? ", yours" : ""))
     }
     required init?(coder: NSCoder) { fatalError() }
 

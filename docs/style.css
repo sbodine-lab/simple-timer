@@ -120,6 +120,10 @@ textarea { font: inherit; color: var(--soft); width: min(100%, 24em); padding: 1
 .looks ul { list-style: none; padding: 0; margin: 44px 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 36px 26px; font-weight: 650; }
 .looks img { width: 100%; margin-bottom: 14px; filter: drop-shadow(0 10px 14px rgb(31 27 29 / .2)); }
 
+.week { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; align-items: center; margin-top: 56px; font-weight: 650; }
+.week p { grid-column: span 2; font-weight: 400; color: var(--soft); text-align: left; max-width: 32ch; text-wrap: balance; }
+.week figure { margin: 0; }
+
 .ask { max-width: 808px; }
 .ask details { border-top: 1px solid #ece8e9; text-align: left; }
 .ask h2 { margin-bottom: 36px; }
@@ -158,7 +162,8 @@ footer img { width: 92px; margin: 0 auto 14px; }
   .install ol, .pair, .flip { grid-template-columns: 1fr; gap: 24px; }
   .pair { gap: 34px; }
   .flip > :first-child { order: 0; }
-  .looks ul { grid-template-columns: 1fr 1fr; }
+  .looks ul, .week { grid-template-columns: 1fr 1fr; }
+  .week p { grid-column: 1 / -1; text-align: center; margin: auto; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .button, .key, form button, #season { transition: transform .35s var(--spring), translate .35s var(--spring), box-shadow .35s; }

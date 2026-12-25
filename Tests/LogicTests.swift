@@ -64,7 +64,7 @@ func logic() {
     for t in ["25", "45 min school", "45 min school homework", "10 min coffee break", "banana", "54min and 2sec", "twenty five minutes", "until noon", "an hour and a half", "+5", "ib", "25 for IB prep", "5 more minutes", "min 5 sec", "min 5 sex"] {
         check(splitAim(t, g)?.aim ?? "none", "none", "no goal in \(t)")
     }
-    aims(); deadlines()
+    aims(); deadlines(); weekly()
     for t in Theme.allCases { check(Theme.named(t.rawValue), t, "theme kept") }
     check(["glass", "paper", "subtle", "ocean", "starry", "sunset", "lilac", "candy", "nope", nil].map(Theme.named), [.original, .clay, .mono, .tide, .horizon, .horizon, .blossom, .blossom, .original, .original], "old themes find a new home")
     check(g.purpose(in: "ib")?.rest, "", "just a label"); check(g.purpose(in: "five minutes") == nil, true, "a label cannot hide a number"); check(g.purpose(in: "25") == nil, true, "no label")
@@ -266,4 +266,22 @@ func backups() {
     for i in 10..<30 { _ = b.keep("2026-02-\(i)") }; check(b.all.count, Backups.kept, "two weeks are enough"); check(b.all.first?.day, "2026-02-29", "the newest")
     let l = g.labels[0]; g.removeLabel(l); g.putBack(l, at: 0); check(g.labels[0], l, "a label comes back too")
     try? FileManager.default.removeItem(at: folder); d.removePersistentDomain(forName: suite)
+}
+
+/// This week's themes, and keeping them.
+func weekly() {
+    var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "America/New_York")!
+    func at(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 12) -> Date { c.date(from: DateComponents(year: y, month: m, day: d, hour: h))! }
+    func name(_ d: Date) -> String { Weekly.now(d, c).name }
+    check(name(at(2026, 12, 21, 4)), "After dark", "from Monday at four"); check(name(at(2026, 12, 27, 23)), "After dark", "through Sunday"); check(name(at(2026, 12, 28, 3)), "After dark", "and its night")
+    check(name(at(2026, 12, 28, 4)), "Fruit stand", "then the next"); check(name(at(2027, 1, 4)), "Side B", "and the next"); check(name(at(2027, 1, 11)), "After dark", "and round again"); check(name(at(2026, 12, 20)), "Side B", "a clock set back is fine")
+    var day = at(2027, 1, 4), good = true
+    for i in 0..<800 { good = good && name(day) == Weekly.sets[(2 + i / 7) % 3].name; day = c.date(byAdding: .day, value: 1, to: day)! }
+    check(good, true, "seven days each, summer time or not")
+    check(Set(Theme.originals + Weekly.sets.flatMap(\.themes)).count, Theme.allCases.count, "every theme has its place"); check(Theme.originals.first, .original, "Classic first")
+    let id = "local.simpletimer.tests.weekly", d = UserDefaults(suiteName: id)!; d.removePersistentDomain(forName: id); defer { d.removePersistentDomain(forName: id) }
+    let w = Weekly(defaults: d), now = Date(), here = Weekly.now(now).themes, gone = Weekly.sets.flatMap(\.themes).first { !here.contains($0) }!
+    w.finished(with: .original, at: now); w.finished(with: gone, at: now); check(w.kept, [], "only this week's can be earned")
+    w.finished(with: here[0], at: now); w.finished(with: here[0], at: now); check(w.kept, [here[0]], "one session keeps it")
+    check(w.mine(now, on: .original), [], "it is on this week's shelf"); check(w.mine(now.addingTimeInterval(7 * 86400), on: here[1]), here, "next week: yours, and the one that is on")
 }

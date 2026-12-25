@@ -7,6 +7,7 @@ A small Mac timer that floats over your windows. Pip, the round one, can bring y
 - **Type it any way you like.** `25`, `1h 30m`, `until 3pm` or `25 outline the essay`.
 - **Pip brings you back.** Open YouTube during a timer and Pip asks if it's for this. Say no and Pip carries your mouse pointer back to your work. Move the mouse and Pip lets go. This is off until you turn it on.
 - **Block the sites you waste time on.** Open one and your own reminder takes its place, whenever Simple Timer is open or only during timers.
+- **Two extra themes every week.** They come on top of the eight that are always there and change every Monday. Use one for a session of 10 minutes or more that week and you keep it.
 - **Your sessions build a town.** Work for 10 minutes or more and a building goes up. Longer sessions build bigger ones. It's night in the town when it's night for you, and the seasons change too.
 - **Pip counts the days to your deadlines.** Type one in or let Pip find them in your calendar.
 
@@ -58,6 +59,7 @@ Only if you turn these on:
 | `Understand.swift` | Reads typed times such as "54min and 2sec" |
 | `TimerView.swift`, `Controls.swift` | Layout, typing, mouse, scroll and pinch, and the capsule buttons |
 | `Backgrounds.swift`, `Look.swift` | The themes on the timer, and what each does to the windows |
+| `Weekly.swift` | The two themes of the week, and the ones you kept |
 | `Placing.swift` | Where the timer is and how large: snapping, resizing, staying on the screen |
 | **The windows** | |
 | `Window.swift` | The plain window they all are |
@@ -99,7 +101,7 @@ The pictures are small clay things under one lamp, so everything you press belon
 - Buttons act when pressed, not after release, and sounds play on their own queue, so a click never waits.
 - The tests keep their own settings. They never look at your screen, move your pointer or touch your town.
 - Blocking changes nothing on the Mac. While a browser is in front, Simple Timer checks its tabs about once a second and sends blocked ones to a page in `~/Library/Application Support/Simple Timer/Blocked`. With the app closed, nothing is blocked.
-- A theme needs a case in `Theme`, its drawing in `Backgrounds.swift` and its colors in `Look.swift`.
+- A theme needs a case and a name in `Theme`, its drawing in `Backgrounds.swift` and its colors in `Look.swift`. One that is always there also goes in `Theme.originals`. Weekly ones go in a set in `Weekly.swift` and in `pairs` in `docs/page.js`. For its picture on the website, add it to the list in `Art/page/main.swift` and run `Art/page/make.sh`.
 
 ## License
 
