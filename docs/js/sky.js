@@ -10,8 +10,8 @@ const hours = {
   golden: ['#ffe0a6', '#ffedc8', '#fff7e6'], sunset: ['#ffc3a4', '#ffd8bc', '#ffeeda'], dusk: ['#5f57a6', '#c97fa6', '#ffae88'], night: ['#0d1230', '#1a2350', '#2b3570'],
 };
 /// It keeps to the open sides and is straight above the page, out of sight, while it crosses the middle.
-const suns = { morning: [9, 70, .5], noon: [10, 17, 0], midday: [50, -12, 0], afternoon: [90, 15, .1], golden: [92, 30, .45], sunset: [88, 88, .8], dusk: [87, 112, 1], night: [86, 130, 1] };
-if (innerWidth < 761) suns.morning = [6, 75, .5]; // between the words and the button on a phone
+const suns = { morning: [51, 88, .5], noon: [10, 17, 0], midday: [50, -12, 0], afternoon: [90, 15, .1], golden: [92, 30, .45], sunset: [88, 88, .8], dusk: [87, 112, 1], night: [86, 130, 1] };
+
 const tint = rgb(world.tint);
 const stops = Object.fromEntries(Object.entries(hours).map(([n, c]) => [n, c.map(h => blend(rgb(h), tint, n === 'night' ? 0 : n === 'dusk' ? .06 : .14))]));
 const own = { ...stops }, shade = {};
@@ -19,7 +19,9 @@ const own = { ...stops }, shade = {};
 const canvas = sky.querySelector('canvas'), pen = canvas.getContext('2d'); let going = 0, blowing = [], night = false, shine = false;
 let parts = [], words = [], was = '';
 
-export function layout() { parts = [...document.querySelectorAll('[data-hour]')].filter(el => el.offsetHeight).map(el => { const b = el.getBoundingClientRect(); return { hour: el.dataset.hour, top: b.top + scrollY, bottom: b.bottom + scrollY }; });
+export function layout() {
+  suns.morning = innerWidth < 960 ? [2, 15, .5] : [51, 88, .5];
+  parts = [...document.querySelectorAll('[data-hour]')].filter(el => el.offsetHeight).map(el => { const b = el.getBoundingClientRect(); return { hour: el.dataset.hour, top: b.top + scrollY, bottom: b.bottom + scrollY }; });
   // Words that stand on the sky, and how far down the page.
   words = [...document.querySelectorAll('main h2, main .sub, #yours h3, #yours .called, #yours .week p, #night .end-stage > p')].map(el => { const b = el.getBoundingClientRect(); return { el, at: b.top + scrollY + b.height / 2 }; }); was = ''; paint(); }
 /// A section can bring its own three colours while you are there, and how dark it is, from 0 to 1, for the stars. null gives the sky back.

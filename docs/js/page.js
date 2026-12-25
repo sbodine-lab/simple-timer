@@ -12,12 +12,3 @@ for (const name of ['hero', 'desk', 'break', 'town', 'year', 'yours', 'night']) 
   try { (await import(`./${name}.js`)).default(el, page); } catch (e) { console.error(name, e); }
 }
 depart();
-
-// A phone has no use for a Mac app, but it can hand the link to a Mac: through its share sheet, or on the clipboard.
-if (matchMedia('(pointer: coarse)').matches) for (const a of document.querySelectorAll('a.button[href$=".zip"]')) {
-  const link = document.querySelector('link[rel=canonical]').href, send = 'Send the link to your Mac'; a.textContent = send; a.href = link; a.setAttribute('role', 'button');
-  a.addEventListener('click', async e => {
-    e.preventDefault();
-    try { if (navigator.share) return await navigator.share({ title: 'Pip the Timer', url: link }); await navigator.clipboard.writeText(link); a.textContent = 'Link copied'; setTimeout(() => { a.textContent = send; }, 2400); } catch { /* closed again, or not allowed */ }
-  });
-}

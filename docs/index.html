@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pip the Timer for Mac</title>
-<meta name="description" content="A free, open source Mac timer that floats over your windows. Pip, the ball on top, can carry your mouse pointer back to work when you wander off.">
+<title>Pip the Timer | A focus timer for Mac</title>
+<meta name="description" content="Set a floating timer, get a nudge when you drift, and grow a town with every focus session. Mac only. One $9.99 purchase in the US, no subscription.">
 <meta name="theme-color" content="#cfe6fb">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Pip the Timer for Mac">
-<meta property="og:description" content="A free Mac timer with Pip, a ball who can carry your mouse pointer back to work when you wander off.">
+<meta property="og:title" content="Pip the Timer | A focus timer for Mac">
+<meta property="og:description" content="A floating Mac timer that helps you get back to work. Each focus session adds a building to your town.">
 <meta property="og:url" content="https://sbodine-lab.github.io/pip-the-timer/">
 <meta property="og:image" content="https://sbodine-lab.github.io/pip-the-timer/img/share.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -32,29 +32,34 @@
   <section id="top" class="hero" data-hour="morning">
     <header>
       <a class="name" href="#top">Pip the Timer</a>
-      <a class="quiet" href="https://github.com/sbodine-lab/pip-the-timer">GitHub</a>
+      <nav aria-label="Explore Pip"><a href="#desk">Try Pip</a><a href="#town">Town</a><a href="#faq">FAQ</a><a class="quiet" href="#pricing">Pricing</a></nav>
     </header>
     <div class="stage">
-      <h1>Type a time.<br>Get to work.</h1>
+      <h1><span class="your-part">You write.</span><br>I’ll keep time.</h1>
+      <p class="intro">Hi! I’m Pip. I live on a floating timer for Mac. Each focus session adds a building to our town. I call the attic! I’ve got BIG plans for the attic.</p>
+      <div class="demo">
       <div class="rig">
         <div class="seat"></div>
         <form class="clock" autocomplete="off" data-state="idle">
           <label class="hidden" for="time">A time and what you want to finish</label>
-          <input id="time" type="text" maxlength="60" placeholder="25 outline the essay" data-ideas="25 outline the essay|1 min stretch|45 practice piano|until 3pm invoices|1h problem set|30 answer emails" enterkeyhint="go" spellcheck="false">
+          <input id="time" aria-describedby="instructions" type="text" maxlength="60" placeholder="25 write a letter" enterkeyhint="go" spellcheck="false">
           <button type="submit" class="go">Go</button>
           <div class="run"><p class="left hidden" role="timer"></p><button type="button" class="pause" aria-label="Pause"></button><button type="button" class="end" aria-label="End"></button></div>
         </form>
       </div>
-      <p class="hint" aria-live="polite" data-idle="A timer that floats over your windows, and Pip, who can bring you back when you wander off." data-help="Try 25, 1h 30m or until 3pm." data-on="Scroll down and it comes with you."></p>
+      <p class="hint" id="instructions" aria-live="polite" data-idle="Type a time and a goal. Or poke me. I’m ticklish." data-help="Time first. Try “25 write a letter” or “until 3pm”." data-on="Scroll down. Wheeeee, I’m coming too!"></p>
+      <div class="examples" role="group" aria-label="Start an example timer"><button data-time="10 sec breathe">10s breathe</button><button data-time="5 min stretch">5m stretch</button><button data-time="25 write a letter">25m write</button></div>
+      </div>
     </div>
     <div class="get">
-      <a class="button" href="https://github.com/sbodine-lab/pip-the-timer/releases/latest/download/Pip-the-Timer.zip">Download for Mac</a>
-      <p>Free and open source. <a href="#install">How to install</a></p>
+      <a class="button" href="#pricing">Pip for Mac · $9.99</a>
+      <p>Pay once · Mac only · Coming soon</p>
     </div>
   </section>
 
   <section id="desk" data-hour="noon"><!-- desk -->
-<h2>Go on, get distracted.</h2>
+<h2>All aboard the Pip Express!</h2>
+<p class="sub">Pick the sites you want me to ask about. If you wander off, I can carry your pointer back to work. Hold on to your little arrow!</p>
 <div class="toy" role="group" aria-label="A small Mac desktop to play with">
   <div class="screen">
     <div class="paper" aria-hidden="true">
@@ -71,15 +76,15 @@
         <path fill="url(#desk-d)" d="M0 610C180 540 330 566 520 612S870 640 1010 590 1150 566 1200 572V700H0Z"/>
       </svg>
     </div>
-    <div class="menu" aria-hidden="true"><b>Essay</b><span class="hour"></span></div>
+    <div class="menu" aria-hidden="true"><b>Letter</b><span class="hour"></span></div>
 
     <div class="win work front">
-      <div class="top" aria-hidden="true"><i></i><i></i><i></i><span>Essay</span></div>
+      <div class="top" aria-hidden="true"><i></i><i></i><i></i><span>Letter</span></div>
       <div class="sheet">
-        <h3>On coming back</h3>
-        <p>Last week I timed how long I could read before checking my phone. My best was nine minutes.</p>
-        <p class="more">I can’t blame the phone for all of it. I stared out the window in class long before I had one.</p>
-        <p class="typed">Now I count how often I come back. <span>Once so far.</span> <span>Twice.</span> <span>Three times, and this paragraph is done.</span></p>
+        <h3>Dear Grandma,</h3>
+        <p>The first tomato turned red this morning. I wish you could see it.</p>
+        <p class="more">I planted those seeds you sent in the blue pot. It gets the last patch of sun on the balcony.</p>
+        <p class="typed">I saved one for you. <span>Lunch on Sunday?</span> <span>I’ll make soup.</span> <span>Love you.</span></p>
         <i class="caret" aria-hidden="true"></i>
       </div>
     </div>
@@ -97,12 +102,12 @@
         <div class="spot"></div>
         <h3>Not Instagram</h3>
         <label class="hidden" for="desk-words">Your own reminder on a blocked site</label>
-        <textarea id="desk-words" rows="2" maxlength="96" spellcheck="false">You blocked this one for a reason. A quick look rarely stays quick.</textarea>
+        <textarea id="desk-words" rows="2" maxlength="96" spellcheck="false">You saved this time for something you care about. Let’s go back together.</textarea>
       </div>
     </div>
 
     <div class="dock">
-      <button type="button" class="tile essay" data-place="" aria-label="Back to the essay"><svg viewBox="0 0 48 48"><path d="M14 9h14l7 7v23H14z" fill="#fff"/><path d="M28 9l7 7h-7z" fill="#dcd3cc"/><path d="M19 23h11M19 28h11M19 33h7" stroke="#c9bdb4" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      <button type="button" class="tile essay" data-place="" aria-label="Back to the letter"><svg viewBox="0 0 48 48"><path d="M14 9h14l7 7v23H14z" fill="#fff"/><path d="M28 9l7 7h-7z" fill="#dcd3cc"/><path d="M19 23h11M19 28h11M19 33h7" stroke="#c9bdb4" stroke-width="2.4" stroke-linecap="round"/></svg></button>
       <i class="gap"></i>
       <button type="button" class="tile v" data-place="YouTube" data-scene="video"><svg viewBox="0 0 48 48"><path d="M18 14.6c0-1.9 2-3 3.6-2.1l15 9.4c1.5 1 1.5 3.2 0 4.2l-15 9.4c-1.6 1-3.6-.2-3.6-2.1z" fill="#fff"/></svg></button>
       <button type="button" class="tile f" data-place="Reddit" data-scene="feed"><svg viewBox="0 0 48 48"><rect x="11" y="11" width="26" height="11" rx="4" fill="#fff"/><rect x="11" y="26" width="26" height="11" rx="4" fill="#fff" opacity=".72"/></svg></button>
@@ -120,15 +125,15 @@
   <div class="hand" aria-hidden="true"><svg class="shade" viewBox="-4 -4 30 40"><path d="M0 0V23.5L5.3 18.5 8.7 26.5C9.2 27.6 10.3 28 11.3 27.6 12.3 27.1 12.7 26 12.3 25L8.9 17H16.2Z"/></svg><svg class="arrow" viewBox="-4 -4 30 40"><path d="M0 0V23.5L5.3 18.5 8.7 26.5C9.2 27.6 10.3 28 11.3 27.6 12.3 27.1 12.7 26 12.3 25L8.9 17H16.2Z"/></svg></div>
 </div>
 <div class="under">
-  <p class="line" aria-live="polite">Open something fun.</p>
+  <p class="line" aria-live="polite">Try the play button in the Dock.</p>
   <div class="keys">
     <button type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg>Blocked site</button>
   </div>
 </div>
 <!-- /desk --></section>
   <section id="break" data-hour="midday"><!-- break -->
-<h2>Pip saves the news for breaks.</h2>
-<p class="sub">Pick some topics and he brings you five headlines at most.</p>
+<h2>Extra! Extra! Ducks on drums!</h2>
+<p class="sub">Pick your topics and I’ll bring you up to five headlines on your break.</p>
 <div class="topics" role="group" aria-label="Topics for your breaks">
   <button type="button" aria-pressed="false" data-topic="business">Business</button>
   <button type="button" aria-pressed="false" data-topic="politics">US politics</button>
@@ -138,19 +143,19 @@
   <button type="button" aria-pressed="false" data-topic="sports">Sports</button>
 </div>
 <div class="table"><div class="seat"></div><button type="button" class="pile"></button></div>
-<p class="note">These are made up. In the app they’re real, each with its source and a link.</p>
+<p class="note">These stories are from our town. On your Mac, you get real headlines with links.</p>
 <p class="hidden" aria-live="polite"></p>
 <!-- /break --></section>
   <section id="town" data-hour="afternoon"><!-- town -->
-    <h2>Work builds a town.</h2>
-    <p class="sub">Press and hold to build, longer for something bigger.</p>
+    <h2>WE HAVE NEIGHBORS!</h2>
+    <p class="sub">Every session adds a building. Choose a kind of work, then press and hold the island. Hold longer to build bigger.</p>
     <div class="toy"><p class="until"></p></div>
     <div class="kinds" role="radiogroup" aria-label="Kind of work"></div>
     <p class="hidden" role="status"></p>
 <!-- /town --></section>
   <section id="year" data-hour="golden"><!-- year -->
-    <h2>The town changes every month.</h2>
-    <p class="sub">No peeking.</p>
+    <h2>A postcard from our town.</h2>
+    <p class="sub">The world around us changes every month. Save a picture of this one and peek at what’s coming.</p>
     <div class="next">
       <i class="shade" aria-hidden="true"></i>
       <canvas class="inside" aria-hidden="true"></canvas>
@@ -165,8 +170,8 @@
     <p class="hidden" role="status"></p>
 <!-- /year --></section>
   <section id="yours" data-hour="sunset"><!-- yours -->
-<h2>Dress Pip how you like.</h2>
-<p class="sub">You get presents for finishing your work.</p>
+<h2>I have a head for hats.</h2>
+<p class="sub">Okay, I’m mostly head. Sometimes a present arrives after a session. Spin the wheel and dress me up!</p>
 <div class="show">
   <div class="wheel">
     <div class="hub">
@@ -182,11 +187,11 @@
   <div class="tones" role="radiogroup" aria-label="Pip’s color"></div>
 </div>
 <div class="looks">
-  <div class="rack"><h3>Pick a look for your timer.</h3><div class="seat"></div><div class="tile"><i class="back"></i></div></div>
+  <div class="rack"><h3>Which timer feels like you?</h3><div class="seat"></div><div class="tile"><i class="back"></i></div></div>
   <p class="called"></p>
   <div class="deck" role="radiogroup" aria-label="Timer look">
     <div class="fan"></div>
-    <div class="week"><div class="two"></div><p><b>This week</b> Two new looks every Monday. Finish a session with one and you keep it.</p></div>
+    <div class="week"><div class="two"></div><p><b>This week</b> Two looks arrive each Monday. Use one for a full session to keep it.</p></div>
   </div>
 </div>
 <!-- /yours --></section>
@@ -194,36 +199,37 @@
   <section id="night" data-hour="night"><!-- night -->
     <svg class="moon" viewBox="-60 -60 120 120" aria-hidden="true"><circle r="34" fill="#fff" opacity=".07"/><path fill="#fff4dc"/></svg>
     <div class="end-stage">
-      <h2>Done for today.</h2>
+      <h2>Same time tomorrow?</h2>
       <div class="bed">
         <div class="seat"></div>
-        <a class="button big" href="https://github.com/sbodine-lab/pip-the-timer/releases/latest/download/Pip-the-Timer.zip">Download for Mac</a>
+        <a class="button big" href="#pricing">Pip for Mac · $9.99</a>
       </div>
-      <p>Free and open source, for macOS 14 or newer.</p>
+      <p>One purchase · No subscription · macOS 14 or later</p>
     </div>
 
-    <div id="install" class="install">
-      <h3>Three steps to install</h3>
-      <ol>
-        <li><div class="pic" aria-hidden="true"><span class="app"></span><i class="to"></i><span class="folder"></span></div>Open the zip and drag Pip the Timer into Applications.</li>
-        <li><div class="pic" aria-hidden="true"><div class="dialog"><span class="app"></span><b></b><b></b><div><em></em><em class="on">Done</em></div></div></div>Open it once. Your Mac will say it can’t check the app. Click Done, not Move to Trash.</li>
-        <li><div class="pic" aria-hidden="true"><div class="pane"><s></s><s></s><s class="lit"></s><s></s><div><b></b><b></b><em class="on">Open Anyway</em></div></div></div>In System Settings, open Privacy &amp; Security, scroll down and click Open Anyway. The button is there for about an hour, and your Mac may ask for your password.</li>
-      </ol>
+    <div id="pricing" class="install">
+      <h3>One purchase. The whole town.</h3>
+      <p class="price">US$9.99 <span>once</span></p>
+      <p>The floating timer, focus reminders, every world and a whole closet of outfits. You earn presents by finishing sessions. Even the fanciest hat costs zero extra dollars.</p>
+      <p class="availability">Coming to the Mac App Store for macOS 14 or later. Try the timer on this page while I get my bags packed.</p>
+      <a class="button" href="#top">Try the timer ↑</a>
     </div>
 
-    <div class="ask">
-      <h3>A few questions</h3>
-      <details name="ask"><summary>Does Pip really move my mouse?</summary><p>Only if you turn on “Keep me on task” in Settings. Pip moves the pointer and brings your work to the front but can’t click, type or close anything. Move the mouse or press a key and he lets go.</p></details>
-      <details name="ask"><summary>What does the app see?</summary><p>If you block sites or let Pip bring you back to work, the app reads the web addresses of your browser tabs, never what’s on the pages. If Pip is bringing you back, he also checks which app is in front during a timer. The app also checks whether your microphone or camera is on, to guess if you’re on a call. It can’t hear or see you. If you ask him to find deadlines, the app reads your calendar. Your work, your town, your sites and your calendar stay on your Mac.</p></details>
-      <details name="ask"><summary>Does Pip go online?</summary><p>Only for headlines, and only if you pick topics. The news sites see a visit from your Mac, like any other, and nothing else about you.</p></details>
+    <div class="ask" id="faq">
+      <h3>Questions about Pip</h3>
+      <details name="ask"><summary>When does a building go up?</summary><p>Work for at least 10 minutes in the Mac app, or mark a goal as finished after at least 3 minutes of work. Breaks don’t count. The timer on this page is just for practice.</p></details>
+      <details name="ask"><summary>Can Pip move my pointer?</summary><p>Yes, if “Keep me on task” and “Let Pip move the pointer” are both on. Move the mouse or press a key and he lets go. He won’t click, type or close a window.</p></details>
+      <details name="ask"><summary>What can Pip see on my Mac?</summary><p>Site blocking and “Keep me on task” use tab addresses. Pip doesn’t read the pages. During focus sessions he can also check which app is in front.</p><p>To spot calls, Pip checks whether your camera or mic is in use. He can’t see or hear you. Calendar access is optional and helps Pip find deadlines. This information stays on your Mac.</p></details>
+      <details name="ask"><summary>Does Pip go online?</summary><p>Pip uses the Mac App Store to check and restore purchases. If you choose news topics, your Mac also requests headlines directly from news sites when a break starts.</p></details>
       <details name="ask"><summary>Which browsers does it work with?</summary><p>Chrome, Safari, Edge, Brave, Arc, Vivaldi and Dia. In Firefox the timer works, but Pip can’t see or block websites.</p></details>
-      <details name="ask"><summary>Is it really free?</summary><p>Yes. It’s open source under the MIT license. You don’t need an account, and there are no ads or tracking.</p></details>
-      <details name="ask"><summary>Why does my Mac warn me about it?</summary><p>Pip the Timer isn’t registered with Apple, because that costs money every year. Your Mac warns you the first time you open it.</p></details>
+      <details name="ask"><summary>How will I buy Pip?</summary><p>Once it’s available, download Pip from the Mac App Store and unlock the full app with one in-app purchase. The planned US price is $9.99. Apple shows your local price before you confirm.</p></details>
+      <details name="ask"><summary>Can I use Pip on a new Mac?</summary><p>Yes. Sign in to the Mac App Store with the Apple Account you used to buy Pip, then choose Restore Purchases. Your town and sessions stay on the original Mac unless you move them separately.</p></details>
+      <details name="ask"><summary>What about iPhone or iPad?</summary><p>Pip lives on the Mac. You can play with this page on your phone, too.</p></details>
     </div>
 
     <footer>
       <div class="town"><img class="shore" alt="" width="1400" height="800" loading="lazy"><div class="seat home"></div></div>
-      <p><a href="https://github.com/sbodine-lab/pip-the-timer">See the code on GitHub</a></p>
+      <p><a href="#pricing">Pricing</a> <a href="#top">Back to morning ↑</a></p>
     </footer>
 <!-- /night --></section>
 </main>

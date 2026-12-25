@@ -4,14 +4,14 @@ import { Ball, grab, clamp, still } from './ball.js';
 const colors = { business: '#2f9e6b', politics: '#7a68d8', technology: '#3c8df0', world: '#e0762c', science: '#1497a5', sports: '#c9930f' };
 /// Three for each topic.
 const news = {
-  business: ['Economy grows by one building, experts urge caution', 'Shop’s tip screen now starts at 40 percent', 'Library late fees now outearn bank’s savings account'],
-  politics: ['Unopposed council candidate trails in new poll', 'Both sides claim victory as council picks a bench', 'Council agrees to disagree in 6 to 1 vote'],
-  technology: ['Lighthouse adds dark mode, hears from several ships', 'School launches new portal for finding the old portal', 'Bank’s chatbot demands to speak to a person'],
-  world: ['Castle declares independence, asks to keep town Wi-Fi', 'Talks between library and gym break down over noise', 'Balloon expedition reaches far side of town, finds more town'],
-  science: ['Studying works, report finds; students seek second opinion', 'Observatory discovers another cloud', 'Scientists baffled as 20-minute nap enters third day'],
-  sports: ['Marathon canceled after town proves too small', 'Man returns to gym, cites having paid for it', 'Chess club tests positive for coffee'],
+  business: ['Baker makes a bun so fluffy the mayor takes a nap on it', 'Flower shop gives every new neighbor a daisy', 'Ice cream truck sprouts wings, delivers to treehouses'],
+  politics: ['Town votes to give every duck a tiny drum', 'Council approves a new garden beside the school', 'Children choose the names for three new streets'],
+  technology: ['Pip builds a doorbell that shouts “YOU’RE HERE!”', 'Library starts a weekly laptop repair night', 'New map shows the sunniest benches in town'],
+  world: ['Duck marching band sets off on world tour by bathtub', 'Two seaside towns trade packets of wildflower seeds', 'Sister schools meet for a picnic on the bridge'],
+  science: ['Fireflies spell out a giant HELLO over the river', 'Observatory opens its roof for the meteor shower', 'Butterflies return to the school garden'],
+  sports: ['Pip rolls downhill and wins three races in a row', 'Neighbors clear the pond for a moonlit skate', 'Whole town joins in as duck band plays its first halftime show'],
 };
-const words = { paper: 'Pip’s Town Gazette', end: 'That’s all the news.', next: 'Show the next headline' };
+const words = { paper: 'Pip’s Town Gazette', end: 'That’s the whole paper. Take it away, ducks!', next: 'Show the next headline' };
 
 export default function (el, page) {
   const $ = s => el.querySelector(s), keys = [...el.querySelectorAll('[data-topic]')], said = $('[aria-live]'), pile = $('.pile'), name = t => keys.find(k => k.dataset.topic === t).textContent;

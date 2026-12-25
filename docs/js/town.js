@@ -40,7 +40,7 @@ const iso = 'matrix(.866,.227,.5,-.393,0,0)', any = (a, b) => a + Math.random() 
 const make = (tag, name, to) => { const e = document.createElement(tag); if (name) e.className = name; to?.append(e); return e; };
 
 export default function (el, page) {
-  const toy = el.querySelector('.toy'), row = el.querySelector('.kinds'), said = el.querySelector('[role=status]'), line = el.querySelector('.sub'), lines = [line.textContent, 'That’s one session. Three more and today’s done.', 'Halfway.', 'One more, and something big moves in.'];
+  const toy = el.querySelector('.toy'), row = el.querySelector('.kinds'), said = el.querySelector('[role=status]'), line = el.querySelector('.sub'), lines = [line.textContent, 'One down! I’m waving from the roof.', 'Halfway! I’m inviting everybody over.', 'One spot left. I’ll go get the band!'];
   /// What the line under the heading says. It counts along, so you know what the fourth one is for.
   const tell = t => { if (line.textContent === t) return; line.style.minHeight = `${line.offsetHeight}px`; line.textContent = t; if (!still.matches) line.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out' }); };
   // What this month brings is in spoilers.js, and nothing else of it is fetched.
@@ -336,7 +336,7 @@ export default function (el, page) {
     await rests(620); if (!pip.hidden) { mood('cheer'); pip.lap(); }
     await rests(500); isle.night(); await rests(60); skyTo(1, 2.1); el.classList.add('eve'); isle.el.classList.add('lit');
     await rests(900); goTo(his, { long: .55, high: .3 }); await rests(700); mood('wow'); await Promise.all(some.flatMap(n => [fetchOf(n), fetchOf(n, true)]));
-    await arrive(prize.id, place); days++; tell(said.textContent = `Today’s done. Your town has a ${prize.name} now.`);
+    await arrive(prize.id, place); days++; tell(said.textContent = `We built a ${prize.name}! Hit it, ducks!`);
     await rests(900); mayHurry = true; if (!wants && seen) await rests(4600);
     await morning();
   }

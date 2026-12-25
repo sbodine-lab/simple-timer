@@ -1,5 +1,5 @@
 /* Hold to build. One --u is one unit of the 3D world the pictures come from, so the whole block grows with it. */
-#town { --u: min((100svh - 238px) / 7.2, 100vw / 10.35, 104px); position: relative; padding: clamp(28px, 5svh, 56px) 0 clamp(36px, 6svh, 60px); text-align: center; }
+#town { --u: min(max(44px, (100svh - 342px) / 7.2), 100vw / 10.35, 104px); position: relative; padding: clamp(28px, 5svh, 56px) 0 clamp(36px, 6svh, 60px); text-align: center; }
 #town h2 { padding: 0 20px; } #town .sub { padding: 0 20px; transition: color .25s, opacity .5s .5s; } #town.busy .sub { opacity: 0; transition: color .25s, opacity .18s; }
 
 #town .toy { position: relative; height: calc(var(--u) * 7.2); width: min(100%, calc(var(--u) * 11.4)); margin: 0 auto; }

@@ -28,6 +28,12 @@ export default function (el, page) {
   // The town he sleeps in, as it is this month.
   el.querySelector('.shore').src = new URL(`../img/year/${matchMedia('(max-width: 700px)').matches ? 'small/' : ''}${String(monthOn(page.today)).padStart(2, '0')}-night.webp`, import.meta.url).href;
 
-  // The steps are what you need right after the download starts.
-  for (const a of document.querySelectorAll('a[href$=".zip"]')) a.addEventListener('click', () => /\.zip$/.test(a.href) && setTimeout(() => el.querySelector('#install').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' }), 700));
+  // Keep the answer in view when a question opens at the bottom of the screen.
+  for (const question of el.querySelectorAll('details')) {
+    question.addEventListener('toggle', () => {
+      if (question.open && question.getBoundingClientRect().bottom > innerHeight) {
+        question.scrollIntoView({ block: 'nearest', behavior: still.matches ? 'instant' : 'smooth' });
+      }
+    });
+  }
 }

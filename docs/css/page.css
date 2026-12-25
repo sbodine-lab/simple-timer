@@ -98,3 +98,62 @@ header { width: 100%; max-width: 1240px; padding-top: 22px; display: flex; justi
 .button { display: inline-block; color: #fff; font-weight: 720; font-size: 20px; text-decoration: none; border-radius: 99px; padding: 17px 36px; background: linear-gradient(var(--coral-top), var(--coral) 50%, var(--coral-low)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .42), 0 3px 0 var(--coral-foot), 0 9px 18px rgb(179 20 56 / .3); }
 .button:active { transform: translateY(2.5px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .42), 0 .5px 0 var(--coral-foot), 0 2px 6px rgb(179 20 56 / .22); }
 
+
+/* Keep the live example beside the download on wide screens. */
+.hero { max-width: 1336px; margin-inline: auto; padding-inline: clamp(18px,5vw,68px); }
+.hero header, .intro, .examples { position: relative; z-index: 6; }
+.hero header { font: 650 17px/1.3 var(--round); }
+.hero .name { display:flex; align-items:center; gap:10px; font-size:21px; }
+.hero .name::before { content:""; width:34px; height:34px; background: url(../img/favicon.png) center/contain no-repeat; }
+.hero nav { display:flex; align-items:center; gap:clamp(16px,3vw,42px); }
+.hero nav a { text-decoration:none; padding:10px 0; }
+.hero nav a:hover { text-decoration: underline; }
+.hero nav .quiet { border:1px solid #22334a40; padding:9px 17px; border-radius:24px; }
+.intro { font-size:clamp(17px,1.65vw,22px); max-width:24em; line-height:1.45; text-wrap:pretty; color:#373743; margin-top:20px; }
+.demo { width:100%; display:grid; justify-items:center; }
+.examples { display:flex; gap:8px; margin-top:12px; }
+.examples button { font:650 15px/1.2 var(--round); padding:10px 15px; background:#ffffff80; border:1px solid #31314629; border-radius:24px; }
+.examples button:hover { background:white; }
+.stage:has(.clock:not([data-state=idle])) .examples { visibility:hidden; }
+.hero .button, #night .big { background:linear-gradient(#df3153,#bd153b); }
+.hero .button:hover, #night .big:hover { filter:brightness(.92); }
+.hero .hint { font-size:17px; color:#433e48; }
+#desk h2 { margin-bottom:0; }
+#desk .sub { margin-bottom:32px; }
+#faq, #install { scroll-margin-top:40px; }
+@media(min-width:960px){
+ .hero { display:grid; grid-template-columns: 48% 52%; grid-template-rows:auto 1fr auto auto auto 1fr; text-align:left; align-items:start; padding-bottom:7svh; }
+ .hero header { grid-column:1/-1; }
+ .stage { display:contents; }
+ .hero h1 { grid-area:3/1; font-size:clamp(60px,6.65vw,90px); letter-spacing:-.053em; }
+ .intro { grid-area:4/1; width:92%; }
+ .hero .get { grid-area:5/1; display:block; margin-top:32px; }
+ .hero .get p { margin-top:16px; font-size:16px; }
+ .hero .rig { --h:min(12.6vw,18svh,164px); --d:calc(var(--h)*1.14); }
+ .hero .hint { text-align:center; margin-top:30px; justify-self:center; }
+ .demo { grid-area:2/2/-1; align-self:center; }
+}
+@media(max-width:959px){
+ .hero { gap:22px; }
+ .hero h1 { font-size:clamp(40px,min(10vw,8svh),70px); }
+ .intro { margin-top:14px; text-wrap:balance; }
+ .hero .rig { --h:clamp(78px,min(14svh,24vw),130px); }
+ .hero .hint { margin-top:20px; }
+ .get { margin-top:0; }
+ .get p { font-size:15px; margin-top:12px; }
+ .hero .button { padding:14px 26px; font-size:18px; }
+}
+@media(max-width:600px){
+ .hero header { font-size:15px; padding-top:12px; }
+ .hero .name { gap:5px; font-size:17px; }
+ .hero .name::before { width:27px; height:27px; }
+ .hero nav .quiet { display:none; }
+ .examples { gap:5px; }
+ .examples button { font-size:14px; padding:10px 9px; }
+ .hero .hint { font-size:15px; }
+ .intro { font-size:16px; }
+ .hero .rig { --d:calc(var(--h)*1.05); }
+ .clock input { font-size:min(5.4vw,22px); }
+}
+@media(max-width:360px){ .hero nav a:first-child { display:none; } .examples button { font-size:13px; padding-inline:7px; } }
+@media(prefers-reduced-motion:reduce){ html {scroll-behavior:auto;} }

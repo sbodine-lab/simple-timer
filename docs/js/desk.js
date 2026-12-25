@@ -1,4 +1,4 @@
-// A small desktop where Pip takes the visitor's own pointer and carries it back to the essay, as in the app (Sources/Focus.swift, Carry.swift, Block.swift).
+// A small desktop where Pip takes the visitor's own pointer and carries it back to the letter, as in the app (Sources/Focus.swift, Carry.swift, Block.swift).
 // Inside the toy the real cursor is hidden and a drawn one moves exactly as it would, so that Pip can take hold of it.
 import { Ball, clamp, mix, smooth, still, turning, wake, isHat } from './ball.js';
 import { Clock } from './clock.js';
@@ -6,22 +6,22 @@ import art from './art.js';
 
 /// Everything it says. The rest of the words are in the page itself.
 const words = {
-  start: 'Open something fun.',
-  asks: 'He asks first.',
-  fine: 'He won’t ask about it again today.',
-  comes: 'Here he comes.',
-  holds: 'He’s got your pointer.',
-  free: 'You pulled, so he let go.',
-  back: 'Back to it.',
-  self: 'Back on your own. Even better.',
+  start: 'Try the play button in the Dock.',
+  asks: 'Do you need this for work?',
+  fine: 'All yours. I won’t ask again today.',
+  comes: 'Choo choooo!',
+  holds: 'Next stop, your letter!',
+  free: 'You’ve got it.',
+  back: 'You’re here! I saved your spot.',
+  self: 'Welcome back.',
   blocked: 'Blocked. Write your own reminder.',
   yes: 'Yes, it’s fine today', no: 'No, take me back to work', // read aloud only
-  question: p => `${p} for this?`,
-  titles: ['Hey. Back we go.', 'Again? Come on.', 'I can do this all day.'],
-  waits: p => `${p} can wait.`,
+  question: p => `${p} for work?`,
+  titles: ['Pip to the rescue!', 'I saved your spot.', 'Room for two!'],
+  waits: p => `Let’s come back to ${p} later.`,
 };
 /// The timer on the desk: an example, until the visitor starts one of their own on the first screen.
-const example = { text: '19 min', part: .73, aim: 'outline the essay', over: false }, running = { ...example };
+const example = { text: '19 min', part: .73, aim: 'write a letter', over: false }, running = { ...example };
 /// Where the tail of the pointer is from its tip: that is what he holds.
 const TAIL = { x: 10.6, y: 25 };
 const hyp = Math.hypot;
@@ -46,7 +46,7 @@ export default function (el, page) {
     const b = toy.getBoundingClientRect(); left = b.left + scrollX; top = b.top + scrollY; W = toy.clientWidth; H = toy.clientHeight;
     home = middle(seat); r = seat.offsetWidth / 2; write(); if (!hand.busy && !mine) rest_pointer(); stand();
   }
-  /// Where the essay stopped, which is where he brings you.
+  /// Where the letter stopped, which is where he brings you.
   let end = { x: 0, y: 0 };
   function write() {
     const last = typed.filter(s => s.classList.contains('on')).pop() || typed[0].previousSibling, range = document.createRange(), sheet = $('.sheet').getBoundingClientRect();
@@ -189,7 +189,7 @@ export default function (el, page) {
 
   let front = 'work', where = null, drifts = 0;
   const excused = new Set(), marked = new Set();
-  function raise(e) { for (const w of [work, away]) w.classList.toggle('front', w === e); front = e === work ? 'work' : 'away'; $('.menu b').textContent = e === work ? 'Essay' : where; }
+  function raise(e) { for (const w of [work, away]) w.classList.toggle('front', w === e); front = e === work ? 'work' : 'away'; $('.menu b').textContent = e === work ? 'Letter' : where; }
   const lay = () => { const b = middle(tiles.find(t => t.dataset.place === where)), w = spotOf(away); return `translate(${b.x - w.x - w.w / 2}px,${b.y - w.y - w.h / 2}px) scale(.12)`; };
   const spring = 'cubic-bezier(.2,1.25,.35,1)', out = 'cubic-bezier(.2,.8,.2,1)', behind = 'translate(16px,12px) scale(.965)';
   const anim = (e, frames, long, easing = out) => still.matches ? null : e.animate(frames, { duration: long, easing });
@@ -209,7 +209,7 @@ export default function (el, page) {
     if (a) after(.17, () => raise(work), 'window'); else raise(work);
   }
   function shut() { if (!away.classList.contains('open')) return; const a = anim(away, [{ opacity: 1 }, { opacity: 0, transform: `${behind} scale(.94)` }], 180); const end = () => { away.classList.remove('open'); away.inert = true; }; raise(work); if (a) a.onfinish = end; else end(); }
-  /// Every time you are back, the essay gets a little further.
+  /// Every time you are back, the letter gets a little further.
   function further() { const next = typed.find(s => !s.classList.contains('on')); if (next) { next.classList.add('on'); write(); } }
 
   // MARK: What happens

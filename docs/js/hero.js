@@ -11,7 +11,26 @@ export default function (el, page) {
   // MARK: Pip
   const mood = () => ({ idle: 'hello', on: held ? 'wait' : 'work', up: 'happy' }[state]);
   seat.append(pip.el);
-  grab(pip, { area: () => el.getBoundingClientRect(), mood });
+  let joke = 0, quiet;
+  const replies = ['HEE HEE. Again!', 'One more and I might explode.', 'WHEEEEE! Still in one piece!', 'I can fit a whole marching band in the attic.', 'They’re ducks. They brought their own drums.'];
+  function tickle(taps) {
+    if (state !== 'idle' || hint.textContent === hint.dataset.help) return;
+    hint.textContent = replies[taps % 3 === 0 ? 2 : joke % replies.length];
+    joke = taps % 3 === 0 ? 3 : joke + 1;
+    clearTimeout(quiet);
+    quiet = setTimeout(() => { if (state === 'idle') say(); }, 3800);
+  }
+  grab(pip, { area: () => el.getBoundingClientRect(), mood, tapped: tickle });
+  pip.el.tabIndex = 0;
+  pip.el.setAttribute('role', 'button');
+  pip.el.setAttribute('aria-label', 'Tickle Pip');
+  pip.el.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
+      e.preventDefault();
+      tickle(1);
+      if (!still.matches) pip.hop(.24);
+    }
+  });
   page.seat(seat, pip, { high: .24, arrive: () => pip.face(mood()), rest: () => { pip.x = pip.y = pip.vx = pip.vy = 0; pip.move = null; pip.rides = false; pip.look(0, 0); wakeUp(true); } });
   if (matchMedia('(hover: hover)').matches && !still.matches) addEventListener('pointermove', e => {
     if (pip.hidden || dozing) return; const b = pip.el.getBoundingClientRect();
@@ -36,6 +55,7 @@ export default function (el, page) {
   const left = () => held || Math.max(0, (end - Date.now()) / 1000);
   const words = s => s > 60 ? s >= 3600 ? `${Math.floor(Math.ceil(s / 60) / 60)}h ${Math.ceil(s / 60) % 60}m` : `${Math.ceil(s / 60)} min` : clock(Math.ceil(s));
   function show(next) {
+    clearTimeout(quiet); pip.el.tabIndex = next === 'idle' ? 0 : -1;
     state = next; form.dataset.state = next; field.inert = $('.go').inert = next !== 'idle'; run.inert = next === 'idle';
     big.set({ over: next === 'up', theme }); mini.set({ over: next === 'up', theme });
   }
@@ -46,8 +66,11 @@ export default function (el, page) {
     if (!document.hidden) document.title = `${now.text} · Pip the Timer`;
     label();
   }
+  const headline = $('.your-part');
+  const parts = { breathe: 'You breathe.', stretch: 'You stretch.', 'write a letter': 'You write.' };
   function start(seconds, what = '') {
     total = seconds; end = Date.now() + seconds * 1000; held = 0; aim = what.trim(); aim = aim && aim[0].toUpperCase() + aim.slice(1);
+    headline.textContent = Object.hasOwn(parts, what) ? parts[what] : 'You start.';
     big.set({ aim }); mini.set({ aim }); hint.style.minHeight = hint.offsetHeight + 'px'; hint.textContent = hint.dataset.on; // nothing under it moves
      keys(); show('on');
     // He jumps, and the timer takes the landing.
@@ -62,28 +85,33 @@ export default function (el, page) {
     (function go(now) { const k = clamp((now - t0) / 520, 0, 1), e = 1 - (1 - k) ** 3; if (state !== 'on') return; big.set({ part: full * e }); if (k < 1) requestAnimationFrame(go); })(t0);
   }
   function finish() {
-    clearInterval(tick); show('up'); const now = { text: 'Time’s up', part: 0 }; big.set(now); mini.set(now); $('.left').textContent = document.title = now.text;
+    clearInterval(tick); show('up'); hint.textContent = aim === 'Breathe' ? 'Pffffffffff. That felt good.' : 'Victory lap! Can I do another one?'; const now = { text: 'Time’s up', part: 0 }; big.set(now); mini.set(now); $('.left').textContent = document.title = now.text;
     page.mine = null; page.started?.(null); keys(); if (!pip.hidden) { pip.face('cheer'); pip.lap(); setTimeout(() => pip.face(mood()), 2200); } label();
   }
   /// `here`: from the corner, so the page stays where it is.
-  function reset(here = false) { clearInterval(tick); held = 0; page.mine = null; page.started?.(null); show('idle'); field.value = ''; document.title = title; big.set({ text: '', aim: '', part: 1 }); pip.face('hello'); say(); fly(); if (here !== true) field.focus({ preventScroll: true }); }
-  function pause() { if (state !== 'on') return; if (held) { end = Date.now() + held * 1000; held = 0; tick = setInterval(draw, 250); } else { held = left(); clearInterval(tick); } keys(); draw(); if (!pip.move) pip.face(mood()); }
+  function reset(here = false) { clearInterval(tick); held = 0; page.mine = null; page.started?.(null); show('idle'); headline.textContent = 'You write.'; field.value = ''; document.title = title; big.set({ text: '', aim: '', part: 1 }); pip.face('hello'); say(); fly(); if (here !== true) field.focus({ preventScroll: true }); }
+  function pause() { if (state !== 'on') return; if (held) { end = Date.now() + held * 1000; held = 0; tick = setInterval(draw, 250); } else { held = left(); clearInterval(tick); } hint.textContent = held ? 'I’ll save your spot.' : hint.dataset.on; keys(); draw(); if (!pip.move) pip.face(mood()); }
   function keys() { $('.pause').hidden = state === 'up'; $('.pause').setAttribute('aria-label', held ? 'Resume' : 'Pause'); $('.pause').classList.toggle('held', !!held); $('.end').setAttribute('aria-label', state === 'up' ? 'Done' : 'End'); }
   const say = () => { hint.textContent = hint.dataset.idle; };
 
   form.addEventListener('submit', e => {
     e.preventDefault(); if (state !== 'idle') return; const got = read(field.value || field.placeholder);
-    if (got) start(got.seconds, got.aim); else { hint.textContent = hint.dataset.help; pip.face('wow'); pip.rock(.25); field.focus(); }
+    if (got) start(got.seconds, got.aim); else { clearTimeout(quiet); hint.textContent = hint.dataset.help; pip.face('wow'); pip.rock(.25); field.focus(); }
   });
   field.addEventListener('focus', () => { if (state === 'idle') { pip.face('happy'); pip.look(-.2, .5); } });
-  field.addEventListener('input', () => { pip.look(clamp(field.value.length / 14 - .7, -.7, .7), .5); });
+  field.addEventListener('input', () => { clearTimeout(quiet); if (hint.textContent !== hint.dataset.idle) say(); pip.look(clamp(field.value.length / 14 - .7, -.7, .7), .5); });
   field.addEventListener('blur', () => { pip.look(0, 0); if (!pip.move && state === 'idle') pip.face('hello'); });
   $('.pause').addEventListener('click', pause); $('.end').addEventListener('click', reset);
-  const ideas = field.dataset.ideas.split('|'); let idea = 0;
-  setInterval(() => { if (!field.value && state === 'idle' && !document.hidden && document.activeElement !== field) field.placeholder = ideas[idea = (idea + 1) % ideas.length]; }, 3200);
+  for (const button of el.querySelectorAll('[data-time]')) {
+    button.addEventListener('click', () => {
+      if (state !== 'idle') return;
+      field.value = button.dataset.time;
+      form.requestSubmit();
+    });
+  }
   // Go to another tab and he notices.
   document.addEventListener('visibilitychange', () => {
-    if (state !== 'on' || held) return; if (document.hidden) { document.title = 'Hey. Back we go.'; return; }
+    if (state !== 'on' || held) return; if (document.hidden) { document.title = 'I’ve got the clock.'; return; }
     draw(); if (state === 'on' && !pip.hidden) { pip.face('doubt'); setTimeout(() => state === 'on' && !pip.move && pip.face('work'), 1600); }
   });
 
@@ -102,7 +130,7 @@ export default function (el, page) {
   float.addEventListener('click', () => { if (state === 'on') pause(); else reset(true); });
   // The desk shows the same timer, and the last button is for pressing: it steps aside for both.
   const seen = new Map(), aside = () => { const on = [...seen.values()].some(Boolean); float.classList.toggle('aside', on); float.inert = on; }, sides = new IntersectionObserver(all => { for (const e of all) seen.set(e.target, e.intersectionRatio > .35); aside(); }, { threshold: [.3, .35, .4] });
-  for (const e of document.querySelectorAll('#desk .toy, #night .bed' + (innerWidth < 761 ? ', #break .table, #town .toy, #yours .wheel, #install li, footer' : ''))) sides.observe(e);
+  for (const e of document.querySelectorAll('#desk .toy, #night .bed' + (innerWidth < 761 ? ', #break .table, #town .toy, #yours .wheel, #pricing, #faq, footer' : ''))) sides.observe(e);
   if (innerWidth < 761) { const foot = new IntersectionObserver(all => { for (const e of all) seen.set(e.target, e.isIntersecting); aside(); }, { rootMargin: '-90% 0px 0px 0px' }); for (const e of document.querySelectorAll('main > section:not(#top) :is(h2, h3, .sub, .rack .tile, .fan, .two, .tones, .topics)')) foot.observe(e); }
   addEventListener('scroll', fly, { passive: true }); addEventListener('resize', fly);
   page.theme = id => { theme = id; big.set({ theme }); mini.set({ theme }); };
