@@ -1,7 +1,34 @@
+# 10.0
+December 25, 2026
+- The town turns into a new world on the first of every month. Settings, World brings back one you've been to.
+- Presents come in boxes now. Open one, pick one of two, and the other comes round again later.
+- A few real headlines on your breaks, if you like. Pick your topics in Settings. With none picked, the app stays offline.
+- In the middle of something when the time is up? Keep working. The timer counts on, and it's still one session.
+- Type "open" to count up from the start.
+- Something else on your mind? ⌃⌥N holds the thought, and you get it back at the end.
+- What you didn't finish yesterday is waiting where you type today.
+- Pip waits until your hands are still before he takes the pointer, and never does it on a call.
+- YouTube can be work. Pip asks once and remembers for the day.
+- Tell Pip your name, and give your town one. Click its sign.
+- More kinds of work, each with its own building. The longer the session, the grander it gets.
+- A postcard of your town when a month is over.
+- Settings fits on one page.
+- The rest is yours to find.
+
+# 9.0
+December 24, 2026
+- Simple Timer is now Pip the Timer. Your town, sessions and settings come along.
+- Pip is just a ball now.
+- Pip asks about far more than YouTube: social, video, chat, games, shopping, news and sports. See or change the list in Settings, under Pip asks about.
+- When a break ends, Pip walks you back to what you were working on.
+- Pip stays quiet while your microphone or camera is on, so calls go undisturbed.
+- Twelve kinds of work to pick from, with a library, gym, studio and observatory for your town. Pick the building for your own, or change one later by right-clicking it.
+- Pip watches Opera, Chromium, Comet and Safari Technology Preview too.
+
 # 8.3
 December 24, 2026
-- You can't knock Pip over. Tap or throw Pip, in the window or in the town, and Pip rocks until twelve is back at the top.
-- Finish something and Pip goes once round, like the hand of a clock. Three quick taps get you one for free.
+- You can't knock Pip over. Tap Pip, or pick Pip up and let go, and Pip rocks until twelve is back at the top.
+- Finish something and Pip goes once round, like the hand of a clock. Three quick taps in the Today window get you one for free.
 - Pip has a look for YouTube now. It isn't a warm one.
 - Carrying your pointer back is hard work, and it shows.
 - In the last minute Pip looks up from work to watch.

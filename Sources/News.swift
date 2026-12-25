@@ -39,7 +39,7 @@ final class News {
         let root = NSView(frame: NSRect(origin: .zero, size: size))
         let title = NSTextField(labelWithString: "What's new")
         title.font = roundedFont(24, .bold)
-        title.frame = NSRect(x: 32, y: size.height - 76, width: 300, height: 34)
+        title.frame = NSRect(x: 30, y: size.height - 76, width: 300, height: 34)
         let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: size.width, height: size.height - 88))
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = false

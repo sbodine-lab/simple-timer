@@ -27,17 +27,17 @@ extension AppDelegate {
         let hideOthers = NSMenuItem(title: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
         hideOthers.keyEquivalentModifierMask = [.command, .option]
         func add(_ title: String, _ items: [NSMenuItem]) { main.addItem(submenu(title, items)) }
-        add("Simple Timer", [
-            ActionItem("About Simple Timer") { [weak self] in self?.openAbout() },
+        add("Pip the Timer", [
+            ActionItem("About Pip the Timer") { [weak self] in self?.openAbout() },
             .separator(),
             ActionItem("Settings…", key: ",") { [weak self] in self?.openSettings() },
             ActionItem("Restore a Backup…") { [weak self] in self?.openBackups() },
             .separator(),
-            NSMenuItem(title: "Hide Simple Timer", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"),
+            NSMenuItem(title: "Hide Pip the Timer", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"),
             hideOthers,
             NSMenuItem(title: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: ""),
             .separator(),
-            NSMenuItem(title: "Quit Simple Timer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
+            NSMenuItem(title: "Quit Pip the Timer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
         ])
         add("Timer", [
             ActionItem("New Time…", key: "n") { [weak self] in self?.focusInput() },
@@ -89,9 +89,29 @@ extension AppDelegate {
         Date(timeIntervalSinceNow: model.remaining).formatted(date: .omitted, time: .shortened)
     }
 
+    /// The newest on top. Each has its own two things to do.
+    private var thoughtItems: [NSMenuItem] {
+        thoughts.all.reversed().map { t in
+            let item = submenu(t.text.count > 46 ? t.text.prefix(45) + "…" : t.text, [
+                ActionItem("Copy") { [weak self] in self?.tray.copy(t.text); self?.sounds.play(.tap) },
+                ActionItem("Clear") { [weak self] in self?.clear(t) },
+            ])
+            item.toolTip = t.text
+            return item
+        } + (thoughts.all.count > 1 ? [.separator(), ActionItem("Clear All") { [weak self] in self?.clear(nil) }] : [])
+    }
+    private func clear(_ t: Thoughts.Thought?) {
+        if let t { thoughts.clear(t) } else { thoughts.clearAll() }
+        if tray.panel != nil { tray.show(tray.shown.filter { s in t.map { $0.at != s.at || $0.text != s.text } ?? false }) }
+        sounds.play(.tap)
+    }
+
+    /// The same three groups as in Settings. Many of your own go in a menu of their own, so it still fits on the screen.
     private var themeItems: [NSMenuItem] {
-        [themes.always, themes.week, themes.mine].filter { !$0.isEmpty }.map { $0.map { t in ActionItem(t.title, on: view.theme == t) { [weak self] in self?.setTheme(t) } } }
-            .reduce(into: []) { all, some in if !all.isEmpty { all.append(.separator()) }; all += some }
+        func items(_ some: [Theme]) -> [NSMenuItem] { some.map { t in ActionItem(t.title, on: view.theme == t) { [weak self] in self?.setTheme(t) } } }
+        let t = themes, mine = items(t.mine), many = submenu("Yours", mine)
+        many.state = t.mine.contains(view.theme) ? .on : .off
+        return items(t.always) + [.sectionHeader(title: Weekly.now(game.now()).name)] + items(t.week) + (mine.isEmpty ? [] : mine.count > 6 ? [.separator(), many] : [.sectionHeader(title: "Yours")] + mine)
     }
 
     /// The menu bar menu and the right-click menu are the same one, built when opened.
@@ -101,8 +121,10 @@ extension AppDelegate {
 
         var items: [NSMenuItem] = []
         if model.finished {
-            items += [label("Time's up"),
-                      ActionItem("Stop Alarm", key: "p", modifiers: global) { [weak self] in self?.stopAlarm() }]
+            items += [label(model.calm ? "\(spoken(max(1, (model.worked / 60).rounded()) * 60)) counted" : "Time's up"),
+                      ActionItem(model.calm ? "Done" : "Stop Alarm", key: "p", modifiers: global) { [weak self] in self?.stopAlarm() }]
+        } else if model.open {
+            items.append(label((model.over ? "\(spoken(max(1, (model.worked / 60).rounded(.down)) * 60)) in all" : clock(model.passed) + " so far") + (model.running ? "" : " (paused)")))
         } else {
             items.append(label(model.hasTimer ? clock(model.remaining) + " left" + (model.running ? ", ends " + endTime : " (paused)")
                                               : "No timer running"))
@@ -110,14 +132,17 @@ extension AppDelegate {
         items += [
             .separator(),
             ActionItem("New Time…", key: "t", modifiers: global) { [weak self] in self?.focusInput() },
+            ActionItem("Hold a Thought…", key: "n", modifiers: global) { [weak self] in self?.holdThought() },
         ]
+        if !thoughts.all.isEmpty { items.append(submenu("Thoughts", thoughtItems)) }
         if aims.now != nil, model.hasTimer { items.append(ActionItem("Did It") { [weak self] in self?.reached() }) }
         if model.finished {
+            if canGoOn { items.append(ActionItem("Keep Going") { [weak self] in self?.keepGoing() }) }
             items.append(ActionItem("5 More Minutes") { [weak self] in self?.snooze() })
         } else if model.hasTimer {
             items += [
                 ActionItem(model.running ? "Pause" : "Resume", key: "p", modifiers: global) { [weak self] in self?.togglePause() },
-                ActionItem("End Timer") { [weak self] in self?.resetTimer() },
+                ActionItem("End Timer") { [weak self] in self?.endTimer() },
             ]
         }
         items += [
@@ -125,7 +150,7 @@ extension AppDelegate {
             ActionItem("Keep Me on Task", on: focus.on) { [weak self] in guard let self else { return }; setFocus(!focus.on); sounds.play(.tap); settings.refresh() },
         ]
         if focus.on, let p = focus.place, model.hasTimer, !model.finished {
-            items.append(focus.distractions[p.id] == nil ? ActionItem("\(p.name) Is Not for Work") { [weak self] in self?.focus.mark(p) }
+            items.append(!focus.isMarked(p.id) ? ActionItem("\(p.name) Is Not for Work") { [weak self] in self?.focus.mark(p) }
                                                          : ActionItem("Allow \(p.name) Again") { [weak self] in self?.focus.unmark(p.id) })
         }
         items += [
@@ -140,14 +165,14 @@ extension AppDelegate {
             ActionItem(panel.isVisible ? "Hide Timer" : "Show Timer", key: "h", modifiers: global) { [weak self] in self?.toggleVisible() },
             ActionItem("Settings…", key: ",") { [weak self] in self?.openSettings() },
             .separator(),
-            NSMenuItem(title: "Quit Simple Timer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
+            NSMenuItem(title: "Quit Pip the Timer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
         ]
         items.forEach(menu.addItem)
     }
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
-        if model.finished { menu.addItem(ActionItem("Stop Alarm") { [weak self] in self?.stopAlarm() }); menu.addItem(.separator()) }
+        if model.finished { menu.addItem(ActionItem(model.calm ? "Done" : "Stop Alarm") { [weak self] in self?.stopAlarm() }); menu.addItem(.separator()) }
         if model.lastDuration > 0, !model.running {
             menu.addItem(ActionItem("Start \(shortDuration(model.lastDuration)) Again") { [weak self] in self?.startAgain() })
         }
@@ -155,7 +180,7 @@ extension AppDelegate {
         menu.addItem(.separator())
         if model.hasTimer, !model.finished {
             menu.addItem(ActionItem(model.running ? "Pause" : "Resume") { [weak self] in self?.togglePause() })
-            menu.addItem(ActionItem("End Timer") { [weak self] in self?.resetTimer() })
+            menu.addItem(ActionItem("End Timer") { [weak self] in self?.endTimer() })
         }
         menu.addItem(ActionItem(panel.isVisible ? "Hide Timer" : "Show Timer") { [weak self] in self?.toggleVisible() })
         menu.addItem(ActionItem("Today…") { [weak self] in self?.openToday() })

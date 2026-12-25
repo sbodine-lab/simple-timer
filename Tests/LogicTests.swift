@@ -50,6 +50,9 @@ func logic() {
     check(g2.sessions, g.sessions, "sessions are kept"); check(g2.size, .medium, "size is kept"); check(g2.label.name, "Recruiting", "label is kept")
     clockNow += 3 * 86400; check(g.streak, 0, "a gap ends it"); check(g.size, .medium, "size carries over")
     g.addLabel("Case Club"); g.addLabel("Five"); g.addLabel("case club"); check(g.labels.count, 5, "own labels, no doubles")
+    g.addLabel("Climbing", icon: "gym"); check(g.labels.last, Label(name: "Climbing", icon: "gym"), "with the building picked"); g.setIcon(g.labels.last!, "studio"); check(g.labels.last!.icon, "studio", "and a new one")
+    check(Game(defaults: store, calendar: utc).labels.last!.icon, "studio", "kept"); g.removeLabel(g.labels.last!)
+    for (i, _) in Game.buildings { check(Icon.image(i).size.width > 0, true, "a picture of \(i)") }
     for (text, icon, rest) in [("45 min school", "school", 2700), ("25 for IB prep", "bank", 1500), ("ib recruiting 1h 30", "bank", 5400), ("30 min case club", "hall", 1800), ("1:30 #school", "school", 90), ("half an hour of homework", "school", 1800), ("study an hour and a half", "school", 5400), ("54min and 2sec for ib", "bank", 3242)] as [(String, String, Double)] {
         let p = g.purpose(in: text); var i = ""; if case .label(let l)? = p?.0 { i = l.icon }
         check(i, icon, "label in \(text)"); check(p.flatMap { understand($0.rest) }?.seconds, rest, "time in \(text)")
@@ -61,10 +64,27 @@ func logic() {
                            ("1h 30m write the memo", "1h 30m", "write the memo"), ("45 min finish IB technicals set", "45 min", "finish IB technicals set"), ("draft email until 3pm", "until 3pm", "draft email")] {
         let r = splitAim(t, g); check(r?.time ?? "none", time, "time in \(t)"); check(r?.aim ?? "none", aim, "goal in \(t)")
     }
-    for t in ["25", "45 min school", "45 min school homework", "10 min coffee break", "banana", "54min and 2sec", "twenty five minutes", "until noon", "an hour and a half", "+5", "ib", "25 for IB prep", "5 more minutes", "min 5 sec", "min 5 sex"] {
+    // The number that belongs to the words stays with them, and the one that is a time is taken, wherever it stands.
+    for (t, time, aim) in [("read chapter 3 30 min", "30 min", "read chapter 3"), ("pset 4 for 45 min", "for 45 min", "pset 4"), ("study for midterm for 45", "for 45", "study for midterm"), ("deep work 90", "90", "deep work"), ("econ 101 45 min", "45 min", "econ 101"),
+                           ("section 2.3 25 min", "25 min", "section 2.3"), ("read pages 20 to 40 in 30 min", "in 30 min", "read pages 20 to 40"), ("write 500 words in 25", "in 25", "write 500 words"), ("write 500 words", "", "write 500 words"),
+                           ("20 pushups", "", "20 pushups"), ("50 problems", "", "50 problems"), ("2025 taxes", "", "2025 taxes"), ("3D model", "", "3D model"), ("10-K analysis 45", "45", "10-K analysis"), ("day 3 of the plan", "", "day 3 of the plan"),
+                           ("read chapter 30", "", "read chapter 30"), ("finish essay by 5", "by 5", "finish essay"), ("finish essay before 5pm", "5pm", "finish essay"), ("25: outline the essay", "25", "outline the essay"),
+                           ("25 - outline the essay", "25", "outline the essay"), ("outline the essay, 25 min", "25 min", "outline the essay"), ("25 break down the case", "25", "break down the case"),
+                           ("make 10 slides", "", "make 10 slides"), ("10 slides 45", "45", "10 slides"), ("10 applications 90 min", "90 min", "10 applications"), ("second draft", "", "second draft"), ("last minute prep", "", "last minute prep"), ("write meeting minutes", "", "write meeting minutes"),
+                           ("hw 3", "", "hw 3"), ("PR 482 30", "30", "PR 482"), ("• outline the essay", "", "outline the essay")] {
+        let r = splitAim(t, g); check(r?.time ?? "none", time, "time in \(t)"); check(r?.aim ?? "none", aim, "goal in \(t)")
+    }
+    for (t, seconds) in [("20 min nap", 1200.0), ("nap 20", 1200), ("3 min tea", 180), ("eggs 7 min", 420), ("2 pomodoros", 3000), ("nap", 1200)] { check(understand(t)?.seconds, seconds, "time in \(t)") }
+    for t in ["another 10", "another 10 minutes", "extend by 10", "10 minutes longer"] { check(understand(t), .add(600), "more in \(t)") }
+    for t in ["from 2 to 4", "day 3", "3d"] { check(understand(t) == nil, true, "no length in \(t)") }
+    for (t, seconds) in [("half past two", 9000.0), ("until two thirty", 9000), ("until 2 30", 9000), ("ten to three", 10200), ("three o'clock", 10800)] { check(understand(t, now: noon, calendar: utc)?.seconds, seconds, "time in \(t)") }
+    // Digits of other keyboards are digits, and nothing to fall over.
+    for (t, seconds) in [("３pm", 10800.0), ("until ٣", 10800), ("２５", 1500), ("१० to 3", 10200)] { check(understand(t, now: noon, calendar: utc)?.seconds, seconds, "time in \(t)") }
+    for t in ["百pm", "until ²", "1️⃣ to 3", "until 3\u{301}", "½pm"] { _ = understand(t, now: noon, calendar: utc) } // no numbers, and once enough to fall over
+    for t in ["25", "45 min school", "45 min school homework", "10 min coffee break", "banana", "54min and 2sec", "twenty five minutes", "until noon", "an hour and a half", "+5", "ib", "25 for IB prep", "5 more minutes", "from 2pm to 4pm", "lunch break 30", "min 5 sec", "min 5 sex"] {
         check(splitAim(t, g)?.aim ?? "none", "none", "no goal in \(t)")
     }
-    aims(); deadlines(); weekly()
+    aims(); deadlines(); weekly(); colors(); paper(); kinds(); personal(); buildings(); townYear(); savedAndDated()
     for t in Theme.allCases { check(Theme.named(t.rawValue), t, "theme kept") }
     check(["glass", "paper", "subtle", "ocean", "starry", "sunset", "lilac", "candy", "nope", nil].map(Theme.named), [.original, .clay, .mono, .tide, .horizon, .horizon, .blossom, .blossom, .original, .original], "old themes find a new home")
     check(g.purpose(in: "ib")?.rest, "", "just a label"); check(g.purpose(in: "five minutes") == nil, true, "a label cannot hide a number"); check(g.purpose(in: "25") == nil, true, "no label")
@@ -129,25 +149,35 @@ func logic() {
     check(abs(away(worked: 120, end: 1000).worked - 120) < 1, true, "time away is not work"); check(abs(away(worked: 120, end: -1).worked - 120) < 1, true, "also when it ran out")
     let lost = away(worked: 2400, end: -30000); check(abs(lost.worked - 2400) < 1, true, "forty minutes are kept overnight"); check(abs(lost.endedAt!.timeIntervalSince1970 - (now - 30000)) < 2, true, "and when it ended"); lost.reset()
     backups()
+    rewards()
+    motions()
     // Which places are which.
     check(Focus.host("https://m.youtube.com/watch?v=1"), "youtube.com", "a video"); check(Focus.host("https://www.docs.google.com/a"), "docs.google.com", "a document"); check(Focus.host("chrome://newtab/"), nil, "a blank tab")
     check(Focus.host("https://notyoutube.com"), "notyoutube.com", "only the real one"); check(Focus.host("https://netflix.com.evil.io/x"), "netflix.com.evil.io", "not a lookalike"); check(Focus.host("https://studio.youtube.com"), "studio.youtube.com", "your own channel")
     check(Focus.site("youtube.com").name, "YouTube", "its name"); check(Focus.site("instagram.com").name, "Instagram", "another"); check(Focus.site("canvas.school.edu").name, "canvas.school.edu", "any other"); check(Focus.often("site:canvas.school.edu"), false, "school is work")
+    // The usual places, and changing the list.
+    let fd = UserDefaults(suiteName: "local.simpletimer.tests.focus9")!; fd.removePersistentDomain(forName: "local.simpletimer.tests.focus9")
+    let f9 = Focus(defaults: fd)
+    for id in ["site:reddit.com", "site:amazon.com", "site:espn.com", "com.valvesoftware.steam", "com.apple.MobileSMS"] { check(Focus.often(id), true, "asks about \(id)") }
+    check(Focus.host("https://www.amazon.com/dp/1"), "amazon.com", "a shop"); check(Focus.site("news.ycombinator.com").name, "Hacker News", "a name for it")
+    f9.set("site:amazon.com", asks: false); check(Focus.often("site:amazon.com"), false, "switched off"); check(Focus(defaults: fd).set("site:amazon.com", asks: true) == (), true, "and on again"); check(Focus.often("site:amazon.com"), true, "on")
+    check(Focus.cleanSite(" https://www.Letterboxd.com/films "), "letterboxd.com", "a typed site"); check(Focus.cleanSite("hello"), nil, "not a site")
+    f9.set("site:letterboxd.com", asks: true); check(Focus.often("site:letterboxd.com"), true, "one you added"); check(Focus.host("https://m.letterboxd.com/x"), "letterboxd.com", "under its own name")
+    _ = Focus(defaults: fd); check(Focus.often("site:letterboxd.com"), true, "kept"); f9.set("site:letterboxd.com", asks: false); check(Focus.often("site:letterboxd.com"), false, "taken off")
+    Focus.off = []; Focus.added = []
     for (k, want) in [(Browser.chrome, ["acTa", "URL "]), (.safari, ["cTab", "pURL"])] { let q = k.question.description; check(want.allSatisfy(q.contains), true, "asks \(k) the right thing: \(q)") }
 
     // Presents, the town, and a day off.
     let gd = UserDefaults(suiteName: "local.simpletimer.tests.game5")!; gd.removePersistentDomain(forName: "local.simpletimer.tests.game5")
     let g5 = Game(defaults: gd), midday = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!
     func on(_ ago: Int, _ n: Int) { g5.now = { midday.addingTimeInterval(Double(-ago) * 86400) }; g5.size = .light; for _ in 0..<n { _ = g5.finish(worked: 1500) } }
-    check(g5.nextGift?.id, "flower", "first present"); on(12, 2); check(g5.has(Gift.all[0]), true, "after one session"); check(g5.wearing, ["flower"], "and Pip puts it on"); check(g5.town.count, 3, "two homes and a landmark")
-    on(11, 1); check(g5.wearing, ["flower", "bow"], "different spots together"); g5.remove(g5.sessions.last!); check(g5.has(Gift.all[1]), true, "a present is for keeps")
-    g5.wear(Gift.all[3], true); check(g5.wearing.contains("party"), false, "not before it is earned")
+    on(12, 2); check(g5.town.count, 3, "two homes and a landmark")
     gd.removePersistentDomain(forName: "local.simpletimer.tests.game5"); let g6 = Game(defaults: gd)
     func day(_ ago: Int) { g6.now = { midday.addingTimeInterval(Double(-ago) * 86400) }; g6.size = .light; for _ in 0..<2 { _ = g6.finish(worked: 1500) } }
     for a in [9, 8, 7, 5, 4, 3, 2, 1] { day(a) }; g6.now = { midday }; check(g6.streak, 8, "one day off is free")
     gd.removePersistentDomain(forName: "local.simpletimer.tests.game5"); let g7 = Game(defaults: gd)
     for a in [6, 5, 3, 1] { g7.now = { midday.addingTimeInterval(Double(-a) * 86400) }; g7.size = .light; for _ in 0..<2 { _ = g7.finish(worked: 1500) } }; g7.now = { midday }; check(g7.streak, 2, "but not two in a week")
-    g7.plantFlag(); check(Game(defaults: gd).sessions.last?.flag, true, "flags are remembered"); gd.removePersistentDomain(forName: "local.simpletimer.tests.game5")
+    g7.plantFlag(on: g7.sessions.last!); check(Game(defaults: gd).sessions.last?.flag, true, "flags are remembered"); gd.removePersistentDomain(forName: "local.simpletimer.tests.game5")
 
     // Sounds: clicks are short and quieter than any alarm, nothing clips, everything ends in silence.
     func peak(_ s: [Double]) -> Double { s.map(abs).max()! }
@@ -231,6 +261,7 @@ func deadlines() {
     a.add(.init(title: "Exam", day: day(9), label: "School")); a.add(.init(title: "Superday", day: day(3), label: "IB recruiting")); a.add(.init(title: "Old", day: day(-1), label: "School"))
     check(a.coming.map(\.title), ["Superday", "Exam"], "soonest first, old ones gone"); check(a.next(for: "School")?.title, "Exam", "the one for this work"); check(a.next(for: "Personal")?.title, "Superday", "or the soonest")
     check(a.nudge(a.coming[0]), "Superday is 3 days out. I'm counting.", "nudge"); check(a.line(a.coming[1]), "Exam in 9 days", "line")
+    for (name, line) in [("Finals", "Finals are tomorrow"), ("Essay", "Essay is tomorrow"), ("Physics", "Physics is tomorrow"), ("Case comps", "Case comps are tomorrow")] { check(a.line(.init(title: name, day: a.read("x tomorrow", label: "")!.day, label: "")), line, name) }
     check(Deadlines(defaults: d).coming.count, 2, "kept"); a.remove(a.coming[0]); check(a.coming.count, 1, "removed")
     check(Deadlines.sounds("STATS 250 Midterm"), true, "an exam"); check(Deadlines.sounds("Lunch with Alex"), false, "not lunch"); check(Deadlines.sounds("Problem set 4 due"), true, "due")
     d.removePersistentDomain(forName: suite)
@@ -248,7 +279,7 @@ func town() {
     check(Set((0..<200).map { "\(TownScene.plot($0))" }).count, 200, "a plot each")
     let all: [TownScene.Thing] = (0..<41).map { i in let icon = ["bank", "school", "home", "tower", "hall", "lighthouse", "shop", "cabin", "balloon", "wheel", "castle"][i % 11]
         return (icon, i % 4 == 0, i % 11 > 7 ? nil : Session(at: Date(timeIntervalSince1970: Double(i) * 1777), seconds: Double(600 + i * 97), label: "School", icon: icon)) }
-    for w in [at(12, 23), at(7, 12)] { for n in TownScene.names(all, w).union(["flag", "boat", "isle", "whale", "blimp", "rocket", "ship", "car0", "taxi3"]) { check(TownArt.image(n, w) != nil, true, "a picture of \(n)") } }
+    for w in [at(12, 23), at(7, 12)] { for n in TownScene.names(all, w).union(["flag", "boat", "isle", "whale", "blimp", "rocket", "rocket-b", "ship", "car0", "taxi3"]) { check(TownArt.image(n, w) != nil, true, "a picture of \(n)") } }
     let v = TownScene(all, best: 41, size: NSSize(width: 416, height: 420), pip: nil, rising: (icon: "bank", seconds: 2700), fresh: 1)
     v.progress(0.5); v.progress(7); v.show(3); check(v.zoomed, false, "seen whole at first")
 }
@@ -274,14 +305,57 @@ func weekly() {
     func at(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 12) -> Date { c.date(from: DateComponents(year: y, month: m, day: d, hour: h))! }
     func name(_ d: Date) -> String { Weekly.now(d, in: c.timeZone).name }
     check(name(at(2026, 12, 21, 4)), "After dark", "from Monday at four"); check(name(at(2026, 12, 27, 23)), "After dark", "through Sunday"); check(name(at(2026, 12, 28, 3)), "After dark", "and its night")
-    check(name(at(2026, 12, 28, 4)), "Fruit stand", "then the next"); check(name(at(2027, 1, 4)), "In bloom", "and the next"); check(name(at(2027, 1, 11)), "Big sky", "to the last"); check(name(at(2027, 1, 18)), "After dark", "and round again"); check(name(at(2026, 12, 20)), "Big sky", "a clock set back is fine")
-    var day = at(2027, 1, 4), good = true
-    for i in 0..<800 { good = good && name(day) == Weekly.sets[(2 + i / 7) % 4].name; day = c.date(byAdding: .day, value: 1, to: day)! }
-    check(good, true, "seven days each, summer time or not")
-    check(Set(Theme.originals + Weekly.sets.flatMap(\.themes)).count, Theme.allCases.count, "every theme has its place"); check(Theme.originals.first, .original, "Classic first")
+    check(name(at(2026, 12, 28, 4)), Weekly.year[11].second, "then the month's other one"); check(name(at(2027, 1, 3)), Weekly.year[11].second, "also after New Year"); check(name(at(2027, 1, 4)), Weekly.year[0].first, "January begins with its first Monday"); check(name(at(2026, 11, 30)), Weekly.year[10].first, "a fifth Monday is like the first")
+    // Every week for ten years and more, told by the calendar and not by the code: the table, never the same twice in a row, and all of them within a year.
+    var monday = at(2020, 1, 6), last = "", seen: [String: Date] = [:], times = 0
+    while monday < at(2038, 1, 1) {
+        let d = c.dateComponents([.month, .day, .weekday], from: monday), nth = 1 + (d.day! - 1) / 7, month = Weekly.year[d.month! - 1], want = [1, 3, 5].contains(nth) ? month.first : month.second
+        check(d.weekday, 2, "a Monday")
+        for n in 0..<7 { let day = c.date(byAdding: .day, value: n, to: monday)!; if name(day) != want { check(name(day), want, "the week of \(monday), day \(n)") } }
+        check(want != last, true, "\(want) twice in a row, \(monday)"); if let s = seen[want] { check(monday.timeIntervalSince(s) < 367 * 86400, true, "\(want) within a year") }
+        seen[want] = monday; last = want; times += 1; monday = c.date(byAdding: .day, value: 7, to: monday)!
+    }
+    check(times > 900, true, "enough weeks"); check(seen.count, Weekly.sets.count, "every set has its turn")
+    check(Weekly.year.count, 12, "twelve months"); check(Weekly.year.flatMap { [$0.first, $0.second] }.allSatisfy { n in Weekly.sets.contains { $0.name == n } }, true, "all of them known")
+    for zone in ["Pacific/Kiritimati", "Asia/Tokyo", "Asia/Kolkata", "Europe/London", "America/New_York", "America/Los_Angeles", "Pacific/Pago_Pago"].map({ TimeZone(identifier: $0)! }) {
+        var z = Calendar(identifier: .gregorian); z.timeZone = zone
+        for (y, m, d) in [(2026, 12, 21), (2027, 3, 15), (2027, 11, 8), (2028, 2, 28)] {
+            let four = z.date(from: DateComponents(year: y, month: m, day: d, hour: 4))!
+            check(Weekly.now(four, in: zone).name, Weekly.now(four.addingTimeInterval(6 * 86400), in: zone).name, "one week in \(zone.identifier)")
+            check(Weekly.now(four, in: zone).name != Weekly.now(four.addingTimeInterval(-1), in: zone).name, true, "a new one at four in \(zone.identifier)")
+            check(Weekly.week(four, in: zone), Weekly.week(four.addingTimeInterval(-1), in: zone) + 1, "with the week number")
+        }
+    }
+    let weekly = Weekly.sets.flatMap(\.themes)
+    check(Set(Theme.originals + weekly).count, Theme.allCases.count, "every theme has its place"); check(Theme.originals.count + weekly.count, Theme.allCases.count, "and only one"); check(Theme.originals.first, .original, "Classic first"); check(Weekly.sets.allSatisfy { $0.themes.count == 2 }, true, "two by two")
     let id = "local.simpletimer.tests.weekly", d = UserDefaults(suiteName: id)!; d.removePersistentDomain(forName: id); defer { d.removePersistentDomain(forName: id) }
-    let w = Weekly(defaults: d), now = Date(), here = Weekly.now(now).themes, gone = Weekly.sets.flatMap(\.themes).first { !here.contains($0) }!
+    let w = Weekly(defaults: d), now = Date(), here = Weekly.now(now).themes, gone = weekly.first { !here.contains($0) }!
     w.finished(with: .original, at: now); w.finished(with: gone, at: now); check(w.kept, [], "only this week's can be earned")
     w.finished(with: here[0], at: now); w.finished(with: here[0], at: now); check(w.kept, [here[0]], "one session keeps it")
-    check(w.mine(now, on: .original), [], "it is on this week's shelf"); check(w.mine(now.addingTimeInterval(7 * 86400), on: here[1]), here, "next week: yours, and the one that is on")
+    let later = (1...20).lazy.map { now.addingTimeInterval(Double($0) * 7 * 86400) }.first { Weekly.now($0).themes != here }!
+    check(w.mine(now, on: .original), [], "it is on this week's shelf"); check(w.mine(later, on: here[1]), here, "next week: yours, and the one that is on")
+    // What someone kept before stays, whatever it was called.
+    d.set(["blossom", "aurora", "moon", "citrus", "from a newer version"], forKey: "themes.kept")
+    check(Set(w.kept), [.blossom, .aurora, .moon, .citrus], "all from before"); check(Set(w.mine(later, on: .original) + Weekly.now(later).themes).isSuperset(of: w.kept), true, "and all to pick")
+    let next = Weekly.now(later).themes.first { !w.kept.contains($0) } ?? Weekly.now(later).themes[0], before = d.stringArray(forKey: "themes.kept")!
+    w.finished(with: next, at: later); check(Array(d.stringArray(forKey: "themes.kept")!.prefix(before.count)), before, "nothing is ever taken off the list")
+}
+
+/// Every theme can be read, on the timer and in the windows, and none looks like another.
+func colors() {
+    func clear(_ a: Int, _ b: Int, _ least: Double, _ what: String) { let c = Look.contrast(a, b); check(c >= least, true, String(format: "%@ can be read, %.2f", what, c)) }
+    check(Look.contrast(0, 0xFFFFFF), 21, "black on white")
+    for t in Theme.allCases where t != .original {
+        let p = t.paint, l = Look.of(t)
+        for (under, what) in [(p.left, "the time left"), (p.edge ?? p.left, "its far end"), (p.tray, "the tray")] { clear(p.ink, under, 3, "\(t) on \(what)") }
+        clear(p.last, p.end, 3, "\(t) when time is up")
+        check(t.isLight, Look.contrast(p.ink, 0xFFFFFF) > 3, "\(t) knows if it is light")
+        for page in Set([l.page.light, l.page.dark]) {
+            clear(Look.readable(l.accent, on: page), page, 4.5, "\(t), words in the accent on \(String(page, radix: 16))")
+            clear(l.accent, page, Weekly.sets[1...3].flatMap(\.themes).contains(t) ? 3 : 2.5, "\(t), the accent on \(String(page, radix: 16))")
+        }
+        clear(l.accent, l.page.light, [.citrus, .melon, .blossom, .clay, .matcha].contains(t) ? 3.5 : 4.5, "\(t), the accent on its page")
+        clear(l.word, l.accent, 3.5, "\(t), words on the accent")
+    }
+    let seen = Theme.allCases.map { "\($0.paint.left) \($0.paint.tray) \($0.paint.edge ?? 0)" }; check(Set(seen).count, seen.count, "no two the same")
 }

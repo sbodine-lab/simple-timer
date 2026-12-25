@@ -26,21 +26,23 @@ enum Feel {
     }
 }
 
-extension NSView {
+extension CALayer {
     /// Goes to a new shape on a spring, from wherever it is now.
     func spring(to t: CATransform3D, stiffness: CGFloat = 480, damping: CGFloat = 21) {
-        guard let layer else { return }
-        let from = (layer.presentation() ?? layer).transform
+        let from = (presentation() ?? self).transform
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        layer.transform = t
+        transform = t
         CATransaction.commit()
         guard Feel.on else { return }
         let a = CASpringAnimation(keyPath: "transform")
         a.fromValue = from; a.toValue = t
         a.stiffness = stiffness; a.damping = damping; a.mass = 1
         a.duration = min(a.settlingDuration, 0.8)
-        layer.add(a, forKey: "spring")
+        add(a, forKey: "spring")
     }
+}
+extension NSView {
+    func spring(to t: CATransform3D, stiffness: CGFloat = 480, damping: CGFloat = 21) { layer?.spring(to: t, stiffness: stiffness, damping: damping) }
     /// Larger or smaller about its middle.
     func squeeze(_ s: CGFloat) {
         let x = bounds.midX, y = bounds.midY

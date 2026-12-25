@@ -19,13 +19,21 @@ func result(_ what: String) {
 let suite = "local.simpletimer.tests.\(getpid())"
 UserDefaults().removePersistentDomain(forName: suite)
 let store = UserDefaults(suiteName: suite)!
+Game.account = { "Alex Morgan" } // nobody's real name in a picture
 
 // What macOS can be asked for, to see how it looks: SOLID=1 less transparency, FIRM=1 more contrast.
 Touch.firmOverride = ProcessInfo.processInfo.environment["FIRM"].map { _ in true }
 
+// Whether someone really is on a call right now is none of the checks' business.
+Calls.pretend = false
+
 switch CommandLine.arguments.dropFirst().first {
+case "work": work()
 case "cost": cost()
 case "gallery": gallery(CommandLine.arguments[2])
+case "sheets": sheets(CommandLine.arguments[2])
+case "themes": themeList(CommandLine.arguments[2])
+case "worlds": worlds(CommandLine.arguments[2], only: CommandLine.arguments.dropFirst(3).first)
 case "ui": ui()
 case "use": use()
 case "feel": feel()
@@ -37,6 +45,8 @@ case "sounds":
     for s in Sfx.allCases { for t in 0..<SoundBoard.takes(s) { try! SoundBoard.wav(SoundBoard.samples(s, take: t)).write(to: folder.appendingPathComponent("click-\(s)-\(t).wav")) } }
     for a in Alarm.allCases { try! SoundBoard.wav(SoundBoard.samples(a)).write(to: folder.appendingPathComponent("alarm-\(a).wav")) }
 case "setup": setupPictures(CommandLine.arguments[2])
+case "settings": settingsPictures(CommandLine.arguments[2])
+case "paper": paperLive()
 default: logic()
 }
 UserDefaults().removePersistentDomain(forName: suite)

@@ -2,7 +2,7 @@ import AppKit
 
 /// A small dated copy of everything you have earned: sessions, goals, deadlines and what Pip wears. One for each day, the last two weeks.
 final class Backups {
-    static let keys = ["game.sessions", "game.labels", "game.goals", "game.size", "game.best", "game.label", "pip.wearing", "pip.kept", "pip.tone", "town.starter", "themes.kept", "aims", "deadlines"]
+    static let keys = ["game.sessions", "game.labels", "game.goals", "game.size", "game.best", "game.prizes", "game.label", "pip.wearing", "pip.kept", "pip.tone", "pip.have", "pip.queue", "pip.opened", "pip.noWorld", "pip.auto", "pip.pick", "pip.picked", "pip.own", "pip.moves", "town.starter", "town.since10", "themes.kept", "aims", "deadlines", "you.name", "town.name", "postcard.month", "postcard.wore", "worlds.kept", "guests.met", "thoughts"]
     static let kept = 14
     struct Copy { var day: String, sessions: Int, file: URL }
     private let defaults: UserDefaults, folder: URL
@@ -11,7 +11,11 @@ final class Backups {
     static var home: URL {
         guard let id = Bundle.main.bundleIdentifier else { return FileManager.default.temporaryDirectory.appendingPathComponent("Simple Timer Tests/Backups") }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return support.appendingPathComponent(id == "local.simpletimer" ? "Simple Timer/Backups" : id + "/Backups")
+        guard id == "local.simpletimer" else { return support.appendingPathComponent(id + "/Backups") }
+        // The app used to be called Simple Timer. Its folder moves over once, with everything in it.
+        let old = support.appendingPathComponent("Simple Timer"), new = support.appendingPathComponent("Pip the Timer"), files = FileManager.default
+        if files.fileExists(atPath: old.path), !files.fileExists(atPath: new.path) { try? files.moveItem(at: old, to: new) }
+        return new.appendingPathComponent("Backups")
     }
     init(defaults: UserDefaults, folder: URL = Backups.home) { self.defaults = defaults; self.folder = folder }
 

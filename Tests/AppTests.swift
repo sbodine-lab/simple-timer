@@ -7,7 +7,7 @@ import Carbon.HIToolbox
 func launch(with saved: [String: Any] = [:]) -> AppDelegate {
     forget()
     if !saved.isEmpty { UserDefaults.standard.setPersistentDomain(saved, forName: ProcessInfo.processInfo.processName) }
-    let d = AppDelegate()
+    let d = AppDelegate(); d.paper.load = { $1(.nothing) } // never online
     NSApplication.shared.setActivationPolicy(.accessory)
     d.sounds.volume = 0
     d.focus.looks = false; d.blocker.looks = false; d.metPip = true
@@ -175,7 +175,7 @@ func ui() {
     d.setTheme(ours); let extra = d.game.finish(worked: 1500)!; check(d.weekly.kept, [ours], "a session with this week's theme keeps it"); d.game.remove(extra)
     model.reset(); d.setTheme(.clay); d.settings.show(takeFocus: false)
     wait(0.3)
-    if let w = app.windows.first(where: { $0.title == "Simple Timer" && $0 !== panel && $0.isVisible }) {
+    if let w = app.windows.first(where: { $0.title == "Pip the Timer" && $0 !== panel && $0.isVisible }) {
         let tile = w.contentView!.hitTest(NSPoint(x: 80, y: w.contentView!.bounds.height - 80))!
         tile.mouseDown(with: NSEvent()); check(view.theme, .original, "clicking the Classic tile picks it")
         w.close()
@@ -194,11 +194,11 @@ func ui() {
     // As someone new, with nothing in town yet.
     let savedGame = ["game.sessions", "game.labels", "game.label", "town.starter"].map { ($0, d.defaults.object(forKey: $0)) }, wasLabels = d.game.labels
     d.defaults.removeObject(forKey: "game.sessions"); d.defaults.removeObject(forKey: "town.starter"); d.game.load(); d.welcomed = false; d.metPip = false; d.welcome.go(to: .hello)
-    bubble("Hi, Pip"); check(d.welcome.page, .pip, "Pip's page"); inWelcome(ToneDot.self)[2].performClick(nil); check(d.game.tone, .mint, "a color for Pip"); check(inWelcome(PipView.self)[0].wearing.contains("tone-mint"), true, "seen at once"); inWelcome(ToneDot.self)[0].performClick(nil)
+    inWelcome(NSTextField.self).first { $0.isEditable }!.stringValue = " Jo "; bubble("Hi, Pip"); check(d.welcome.page, .pip, "Pip's page"); check(d.game.you, "Jo", "what Pip calls you"); d.game.you = nil; inWelcome(ToneDot.self)[Pip.Tone.allCases.firstIndex(of: .mint)!].performClick(nil); check(d.game.tone, .mint, "a color for Pip"); check(inWelcome(PipView.self)[0].wearing.contains("tone-mint"), true, "seen at once"); inWelcome(ToneDot.self)[0].performClick(nil)
     bubble("That's you"); check(d.welcome.page, .build, "building page")
     let hadTimer = model.hasTimer, lastTime = model.lastDuration
     let demo = inWelcome(TimerView.self)[0]
-    inWelcome(Pill.self)[3].performClick(nil); check(demo.field.stringValue, "25 outline the essay", "an example fills in")
+    inWelcome(Pill.self)[3].performClick(nil); check(demo.field.stringValue, "25 draft the intro", "an example fills in")
     demo.delegate!.submit("54min and 2sec"); check(demo.model.displayText, "54:02", "the example timer runs"); check(demo.model.running, true, "and counts")
     check(model.hasTimer, hadTimer, "but the real one is untouched"); check(model.lastDuration, lastTime, "and nothing is remembered")
     wait(1.2); check(demo.model.remaining < 3000, true, "the minutes fly by"); wait(1.6); check(inWelcome(TownScene.self).count, 1, "and a home lands"); check(d.game.town.map(\.icon), ["home"], "which is kept"); check(d.game.sessions.count, 0, "without counting as work")
@@ -211,7 +211,7 @@ func ui() {
     bubble("Next"); inWelcome(DayTile.self)[1].performClick(nil); check(d.game.size, .medium, "picks a day"); check(d.welcome.page, .day, "and stays to show it")
     bubble("Back"); bubble("Back"); bubble("Back"); check(d.welcome.page, .pip, "back"); bubble("Skip"); check(d.welcome.page, .day, "skip goes to the end")
     let place = panel.frame
-    bubble("10"); check(model.displayText, "10 min", "welcome starts a timer"); check(d.welcome.window == nil, true, "and closes"); check(d.welcomed, true, "and is done"); check(d.game.labels.map(\.name), ["Creative", "School"], "with the work that was picked")
+    bubble("10"); check(model.displayText, "10 min", "welcome starts a timer"); check(d.welcome.window == nil, true, "and closes"); check(d.welcomed, true, "and is done"); check(d.game.labels.map(\.name), ["Side project", "Classes"], "with the work that was picked")
     wait(0.8); checkAwake(panel.frame, place, "the timer lands in its place")
 
     // Someone who saw an earlier welcome keeps their own kinds of work.
@@ -315,7 +315,7 @@ func goals(_ d: AppDelegate) {
     pretend(900); d.begin("+5"); check(d.game.sessions.count, n, "adding time ends nothing")
     for _ in 0..<60 { d.addTime(-60, scrolling: true) }; check(d.model.remaining <= 60 && d.model.remaining > 55, true, "scrolling stops at a minute"); d.resetTimer(); n = d.game.sessions.count
     d.begin("25 call the bank"); pretend(240); d.reached(); check(d.game.sessions.count, n + 1, "a goal reached early counts"); check(d.game.sessions.last?.flag, true, "with a flag")
-    d.today.window?.close(); d.game.newGift = nil
+    d.today.window?.close(); d.game.got = []; d.game.came = false
     // Every question fits, even on a tiny timer.
     for size in [NSSize(width: 150, height: 56), NSSize(width: 100, height: 36)] {
         d.panel.setFrame(NSRect(origin: d.panel.frame.origin, size: size), display: true); d.begin("25 outline the essay"); d.view.question = "YouTube"
@@ -337,7 +337,7 @@ func motion(_ d: AppDelegate) {
     check(abs(a.x - b.x) < 0.001, true, "a late frame lands in the same place")
 
     let t = d.today, g = d.game
-    for _ in 0..<14 { _ = g.finish(worked: 1500) }; g.newGift = nil
+    for _ in 0..<14 { _ = g.finish(worked: 1500) }; g.got = []; g.came = false
     func ms(_ body: () -> Void) -> Double { let n = DispatchTime.now().uptimeNanoseconds; body(); return Double(DispatchTime.now().uptimeNanoseconds - n) / 1e6 }
     func ready(_ tab: Today.Tab) -> Double { ms { t.open(tab); t.window!.displayIfNeeded(); CATransaction.flush() } }
     t.show(takeFocus: false); wait(0.4)
@@ -394,12 +394,12 @@ func touch() {
     w.contentView = host; host.addSubview(p)
     p.pickUp(); check(p.held, true, "picked up"); check(p.mood, .wow, "and surprised")
     p.drag(to: CGPoint(x: 60, y: 20)); for _ in 0..<60 { p.step(1 / 60) }
-    let near = p.layer!.transform.m41; check(near > 40 && near < 60, true, "close by it follows the hand")
+    let near = p.ball.transform.m41; check(near > 40 && near < 60, true, "close by it follows the hand")
     p.drag(to: CGPoint(x: 2000, y: 0)); for _ in 0..<60 { p.step(1 / 60) }
-    check(p.layer!.transform.m41 < 230, true, "but never leaves")
+    check(p.ball.transform.m41 < 230, true, "but never leaves")
     p.letGo(); check(p.held, false, "let go"); var n = 0
     while !p.resting, n < 400 { p.step(1 / 60); n += 1 }
-    checkAwake(n < 200, true, "home within three seconds"); checkAwake(CATransform3DIsIdentity(p.layer!.transform), true, "exactly at home"); checkAwake(p.mood, .happy, "and itself again")
+    checkAwake(n < 200, true, "home within three seconds"); checkAwake(CATransform3DIsIdentity(p.ball.transform), true, "exactly at home"); checkAwake(p.mood, .happy, "and itself again")
     p.look(at: NSPoint(x: 300, y: 300)); p.look(at: nil)
     // Rocked, it goes over and comes back a little less far each time.
     let sway = (0...90).map { PipView.sway(0.4, at: Double($0) / 60) }
@@ -422,7 +422,7 @@ func touch() {
 /// Buttons go down and come back, plots lift and settle, and nothing is left out of place or moving.
 func tactile(_ d: AppDelegate) {
     let g = d.game
-    for _ in 0..<2 { _ = g.finish(worked: 1500) }; g.newGift = nil; g.size = .medium
+    for _ in 0..<2 { _ = g.finish(worked: 1500) }; g.got = []; g.came = false; g.size = .medium
     d.model.reset(); d.today.show(takeFocus: false); wait(0.9)
     func all<T: NSView>(_: T.Type) -> [T] { func f(_ v: NSView) -> [T] { ((v as? T).map { [$0] } ?? []) + v.subviews.flatMap(f) }; return f(d.today.window!.contentView!) }
     let street = all(StreetView.self)[0], stage = d.today.stage!, still = { (v: NSView) in v.subviews.allSatisfy { CATransform3DIsIdentity($0.layer?.transform ?? CATransform3DIdentity) } }
@@ -463,22 +463,22 @@ func holiday(_ d: AppDelegate) {
     check([at(12, 30), at(12, 31), at(1, 1), at(1, 2)].map { Weather($0, holiday: .christmas).newYear }, [false, true, true, false], "fireworks on two nights")
     check(Holiday.birthday.greeting(at(3, 9, 2027), cal, years: 1), "Your town turns one", "and is one"); check(Holiday.christmas.greeting(at(12, 10), cal), nil, "an ordinary day in December")
     for h in Holiday.allCases { for n in h.pieces where !["bigtree", "litpine", "snowman", "sleigh"].contains(n) { check(TownArt.image(n, { var w = Weather(at(7, 7)); w.light = .night; return w }()) != nil, true, "a picture of \(n)") } }
-    for g in Gift.extras { check(Bundle.main.path(forResource: "icons/wear-\(g.id)", ofType: "png") != nil || Pip.picture(.happy, [g.id]).size.width > 0, true, "a picture of the \(g.title)") }
+    for g in Gift.worlds + Gift.holidays { check(Bundle.main.path(forResource: "icons/wear-\(g.id)", ofType: "png") != nil || Pip.picture(.happy, [g.id]).size.width > 0, true, "a picture of the \(g.title)") }
     let g = d.game, was = g.now
-    defer { g.now = was; g.store.removeObject(forKey: "pip.kept"); g.holidays = .calendar; d.decorate() }
-    g.holidays = .calendar; g.now = { at(1, 5) }; d.sounds.alarm = .chime; d.decorate(); g.now = { at(12, 20) }; d.decorate()
-    let hat = Gift.all.first { $0.id == "straw" }!, had = g.wearing.filter { $0 != "santa" }
-    check(g.wearing.contains("santa"), true, "a Santa hat by itself"); check(d.sounds.alarm, .chime, "and your own alarm"); check(g.nextGift?.id != "santa", true, "not a present to wait for")
+    defer { g.now = was; g.worldChoice = .year; d.decorate() }
+    g.worldChoice = .year; g.now = { at(1, 5) }; d.sounds.alarm = .chime; d.decorate(); g.now = { at(12, 20) }; d.decorate()
+    let hat = Gift.of("straw")!, had = g.wearing.filter { $0 != "santa" }
+    check(g.wearing.contains("santa"), true, "a Santa hat by itself"); check(d.sounds.alarm, .chime, "and your own alarm"); check(g.nextPresent?.inside.contains(.santa) ?? false, false, "not a present to wait for")
     if g.has(hat) { g.wear(hat, true); check(g.wearing.contains("santa"), false, "another hat replaces it"); check(g.wearing.contains("straw"), true, "and is on") }
     g.wear(.santa, true); check(g.wearing.contains("santa"), true, "Santa again"); check(g.wearing.contains("straw"), false, "one hat at a time")
     g.now = { at(1, 2) }; d.decorate(); check(g.wearing.contains("santa"), false, "gone after New Year"); check(Set(had).isSubset(of: g.wearing), true, "and what was on before")
     // Working through a holiday keeps its outfit.
     g.now = { at(10, 30) }; d.decorate(); check(g.wearing.contains("witch"), true, "a witch hat")
-    let gift = g.newGift; g.newGift = nil; g.store.removeObject(forKey: "pip.kept"); let s = g.finish(worked: 1500)!; check(g.newGift, .witch, "earned for good"); g.newGift = nil
-    g.now = { at(11, 5) }; d.decorate(); check(g.wearing.contains("witch"), false, "put away"); check(g.gifts.contains(.witch), true, "but in the wardrobe"); check(g.gifts.contains(.santa), false, "unlike one never earned")
-    g.wear(.witch, true); check(g.wearing.contains("witch"), true, "any day of the year"); g.wear(.witch, false); g.remove(s); g.newGift = gift
+    let s = g.finish(worked: 1500)!; check(g.got.contains(.witch), true, "earned for good"); g.got = []; g.came = false
+    g.now = { at(11, 5) }; d.decorate(); check(g.wearing.contains("witch"), false, "put away"); check(g.things.contains(.witch), true, "but in the wardrobe"); check(g.things.contains(.bunny), false, "unlike one never earned")
+    g.wear(.witch, true); check(g.wearing.contains("witch"), true, "any day of the year"); g.wear(.witch, false); g.remove(s)
     g.tone = .mint; check(g.wearing.last, "tone-mint", "a color"); g.wear(.santa, true); check(g.wearing.filter { $0.hasPrefix("tone") }.count, 1, "one color"); g.tone = .coral; check(g.wearing.contains { $0.hasPrefix("tone") }, false, "coral is just Pip")
-    g.holidays = .christmas; check(g.holiday, .christmas, "all year if you like"); g.holidays = .off; g.now = { at(12, 25) }; check(g.holiday, nil, "or not at all")
+    g.worldChoice = .christmas; check(g.holiday, .christmas, "all year if you like"); g.worldChoice = .plain; g.now = { at(12, 25) }; check(g.holiday, nil, "or not at all")
     for n in ["bigtree", "litpine", "snowman", "sleigh", "plot"] { check(TownArt.image(n, .snowyDay) != nil, true, "a picture of \(n)") }
 }
 
@@ -497,16 +497,16 @@ func next(_ d: AppDelegate) {
     check(g.label, one, "closing the window forgets it"); check(d.planning, false, "all of it"); check(d.model.running, true, "and the timer runs on")
     new(); tab("Break"); check(d.resting, false, "a break next does not make this one a break"); t.window!.close(); check(g.onBreak, false, "nor when you think better of it")
     new(); tab("Break"); all(TimeEntry.self)[0].submit(); check(g.onBreak, true, "a break picked for next is a break"); check(d.model.total, 300, "of five minutes"); check(g.sessions.count, n + 1, "and the work before it counts"); check(g.sessions.last?.label, one.name, "as what it was"); n += 1
-    d.today.window?.close(); g.newGift = nil
+    d.today.window?.close(); g.got = []; g.came = false
     new(); check(g.onBreak, false, "after a break comes work"); tab(two.name); d.model.pretendWorked(1500); all(TimeEntry.self)[0].submit()
     check(g.onBreak, false, "work again"); check(g.sessions.count, n, "and the break built nothing"); check(g.label, two, "for what was picked")
     new(); tab(one.name); d.model.pretendWorked(1500); d.resetTimer(); check(g.sessions.last?.label, two.name, "ending it counts it as what it was"); check(d.planning, false, "and nothing is left over")
-    t.window?.close(); g.newGift = nil
+    t.window?.close(); g.got = []; g.came = false
     d.begin("break"); d.begin("+5"); check(g.onBreak, true, "more time on a break is still a break"); d.begin("25"); d.begin("break +5"); check(g.onBreak, false, "and on work still work"); d.resetTimer()
     // A day finished with a goal gets its fanfare once.
     d.aims.close(done: false, worked: 0); while let last = g.sessions.last { g.remove(last) }; while g.today.count < g.size.rawValue - 1 { _ = g.finish(worked: 1500) }
     d.begin("25 outline the essay"); d.model.pretendWorked(1499); d.model.add(-1499); wait(1.2); check(d.dayDone, true, "that was the day"); d.ended(true); check(d.dayDone, false, "said once")
-    t.window?.close(); while let last = g.sessions.last { g.remove(last) }; g.newGift = nil; d.model.reset()
+    t.window?.close(); while let last = g.sessions.last { g.remove(last) }; g.got = []; g.came = false; d.model.reset()
 }
 
 /// Typing a deadline: the name and the date can come one after the other, and Esc leaves only the field.

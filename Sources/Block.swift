@@ -20,7 +20,7 @@ final class Blocker {
 
     /// One was opened, in the tab in front.
     var onCaught: (String) -> Void = { _ in }
-    var onDenied: (Bool) -> Void = { _ in }
+    var onDenied: (String, Bool) -> Void = { _, _ in }
     /// Tests never look at the real browsers.
     var looks = true
     private var timer: Timer?, busy = false
@@ -41,7 +41,7 @@ final class Blocker {
             var s = w.lowercased()
             if !s.contains(".") { s += ".com" }
             if !s.contains("://") { s = "https://" + s }
-            guard let h = Focus.host(s), h.contains("."), !h.hasPrefix("."), !h.hasSuffix("."), !all.contains(h) else { continue }
+            guard let h = Focus.host(s, asTyped: true), h.contains("."), !h.hasPrefix("."), !h.hasSuffix("."), !all.contains(h) else { continue }
             all.append(h)
         }
         return all
@@ -51,14 +51,18 @@ final class Blocker {
     /// The site on the list that this address belongs to.
     func match(_ address: String) -> String? {
         guard let u = URLComponents(string: address), ["http", "https"].contains(u.scheme?.lowercased() ?? ""), let h = u.host?.lowercased() else { return nil }
-        return sites.first { h == $0 || h.hasSuffix("." + $0) }
+        return Self.match(h, sites)
+    }
+    /// Under any of its names: x.com is twitter.com too.
+    private static func match(_ host: String, _ sites: [String]) -> String? {
+        sites.first { Focus.addresses(of: $0).contains { host == $0 || host.hasSuffix("." + $0) } }
     }
 
     // MARK: Watching
 
     /// Looks only while a browser is in front, and not at all with nothing to block.
     func check() {
-        let front = NSWorkspace.shared.frontmostApplication, watch = looks && on && Browser.known[front?.bundleIdentifier ?? ""] != nil
+        let front = NSWorkspace.shared.frontmostApplication, watch = looks && on && Browser.of(front) != nil
         if watch, timer == nil {
             let t = Timer(timeInterval: 0.8, repeats: true) { [weak self] _ in self?.sweep() }
             t.tolerance = 0.2
@@ -69,7 +73,7 @@ final class Blocker {
     }
 
     private func sweep() {
-        guard on, !busy, let front = NSWorkspace.shared.frontmostApplication, let browser = Browser.known[front.bundleIdentifier ?? ""] else { return check() }
+        guard on, !busy, let front = NSWorkspace.shared.frontmostApplication, let browser = Browser.of(front), let id = front.bundleIdentifier else { return check() }
         busy = true
         _ = Self.picture // drawn here, on the main thread
         let pid = front.processIdentifier, list = sites, words = words
@@ -78,12 +82,12 @@ final class Blocker {
             let found = browser.turnAway(pid) { address in
                 // Asked with the list as it was, away from the main thread.
                 guard let u = URLComponents(string: address), let h = u.host?.lowercased(), ["http", "https"].contains(u.scheme?.lowercased() ?? ""),
-                      let site = list.first(where: { h == $0 || h.hasSuffix("." + $0) }) else { return nil }
+                      let site = Self.match(h, list) else { return nil }
                 return Self.page(site, words)?.absoluteString
             }
             DispatchQueue.main.async {
                 self.busy = false
-                self.onDenied(found.denied)
+                self.onDenied(id, found.denied)
                 if let a = found.front, let site = self.match(a) { self.onCaught(Focus.site(site).name) }
             }
         }

@@ -63,12 +63,13 @@ final class Demo: TimerViewDelegate {
 
     func submit(_ text: String) {
         if text.trimmingCharacters(in: .whitespaces).isEmpty { return begin(1500, false) } // Return on the pale time takes it
-        let split = splitAim(text, app.game), rest = split?.time ?? app.game.purpose(in: text)?.1 ?? text
+        let split = splitAim(text, app.game), rest = split?.time ?? app.kind(text)?.rest ?? text
         view.aim = split?.aim
         switch rest.isEmpty ? Request.run(1500, exact: false) : understand(rest) {
         case .run(let d, let exact): begin(d, exact)
         case .until(let d): begin(d, false)
         case .add(let d) where d > 0: begin(d, false)
+        case .open: begin(1500, false) // it is over in a second here either way
         default: app.sounds.play(.reject); view.field.currentEditor()?.selectAll(nil)
         }
     }

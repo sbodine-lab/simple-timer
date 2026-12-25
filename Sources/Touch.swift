@@ -156,10 +156,10 @@ final class Slab: CALayer {
         CATransaction.commit()
     }
     private func color() { backgroundColor = night ? CGColor(gray: pressed ? 0.20 : 0.27, alpha: 1) : CGColor(gray: pressed ? 0.94 : 1, alpha: 1) }
-    func place(_ r: CGRect) {
+    func place(_ r: CGRect, radius: CGFloat? = nil) {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         frame = r
-        cornerRadius = min(r.width, r.height) / 2
+        cornerRadius = radius ?? min(r.width, r.height) / 2
         shadowPath = CGPath(roundedRect: CGRect(origin: .zero, size: r.size), cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)
         CATransaction.commit()
     }

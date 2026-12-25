@@ -1,0 +1,34 @@
+/* Next month's town under a sheet. --u is one unit of the town's own 3D world. */
+#year { --u: max(min((100svh - 356px) / 10.3, 100vw / 24.6, 44px + max(0px, 100svh - 900px) * .06), min(100vw / 23.6, 22px)); position: relative; padding: clamp(28px, 5.4svh, 56px) 0 clamp(36px, 6svh, 60px); text-align: center; overflow: clip; }
+#year h2 { padding: 0 20px; }
+/* The box is bigger than the island, so the sheet has room to fly. It lies partly behind the heading. */
+#year .next { position: relative; width: calc(var(--u) * 24.8); height: calc(var(--u) * 15); left: 50%; margin: calc(var(--u) * -3.35 + 14px) 0 0 calc(var(--u) * -12.4); pointer-events: none; }
+#year .next > * { position: absolute; }
+#year .next canvas { left: 0; top: 0; width: 100%; height: 100%; max-width: none; }
+#year .shade { left: calc(2% - var(--sun, -1) * 7%); top: 55%; width: 96%; height: 40%; background: radial-gradient(closest-side, rgb(120 62 58 / .34), rgb(120 62 58 / .2) 45%, transparent); rotate: calc(var(--sun, -1) * 4deg); }
+#year .sheet { z-index: 2; }
+#year .shape { z-index: 2; opacity: 0; mix-blend-mode: multiply; filter: blur(1.6px); }
+#year .shape::before { content: ""; position: absolute; inset: 0; background: var(--shape); mask: var(--pic); -webkit-mask-image: var(--pic); mask-size: 100% 100%; -webkit-mask-size: 100% 100%; -webkit-mask-composite: source-in; mask-composite: intersect; }
+#year .seat { width: var(--d, 90px); margin: 0; z-index: 3; pointer-events: auto; }
+#year .seat.under { z-index: 1; }
+#year .rider { position: absolute; inset: 0; border-radius: 50%; will-change: transform; }
+#year .rider .ground { opacity: 0 !important; }
+#year .leak { left: 0; top: 0; width: 0; height: 0; z-index: 0; opacity: 0; mix-blend-mode: screen; }
+#year .leak::before, #year .leak::after { content: ""; position: absolute; width: calc(var(--u) * 15); height: calc(var(--u) * 11); translate: -50% -50%; }
+#year .leak::before { background: radial-gradient(closest-side, var(--light-hot, #fff) 0, var(--light, #9cf) 24%, transparent); }
+#year .leak::after { background: conic-gradient(from 96deg, transparent 0, #fff 14deg, transparent 27deg, transparent 38deg, #fff 58deg, transparent 80deg, transparent 88deg, #fff 104deg, transparent 118deg, transparent 126deg, #fff 143deg, transparent 160deg); mask-image: radial-gradient(closest-side, #000 10%, rgb(0 0 0 / .45) 45%, transparent); -webkit-mask-image: radial-gradient(closest-side, #000 10%, rgb(0 0 0 / .45) 45%, transparent); opacity: .75; }
+/* What you can take hold of: the sheet itself, down to its hem. */
+#year .grip { left: 0; top: 0; width: 100%; height: 100%; z-index: 4; pointer-events: auto; cursor: grab; touch-action: pan-y; clip-path: polygon(2% 65%, 20% 38%, 32% 24%, 60% 26%, 97% 43%, 97% 52%, 66% 94%, 59% 94%, 4% 73%); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#year .grip.held { cursor: grabbing; }
+
+/* A paper label on a string, tied to the middle of the hem. */
+#year .tag { left: 0; top: 0; z-index: 5; width: max-content; padding: 15px 20px 12px; line-height: 1.2; border-radius: 9px 9px 12px 12px; background: linear-gradient(#fffdf6, #f7efdd); color: #3a2e2a; box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgb(120 90 50 / .1), 0 2px 3px rgb(90 40 30 / .16), 0 12px 20px -6px rgb(90 40 30 / .32); transform-origin: 50% -16px; will-change: transform; pointer-events: auto; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#year .tag.held { cursor: grabbing; }
+#year .tag::before { content: ""; position: absolute; left: 50%; top: 5px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: #cdbd9f; box-shadow: inset 0 1.5px 1.5px rgb(60 40 10 / .5), 0 0 0 2.5px #efe3c8; }
+#year .tag i { position: absolute; left: 50%; top: -17px; width: 1.6px; height: 25px; margin-left: -.8px; border-radius: 1px; background: #a08c70; }
+#year .tag span:not(.hidden) { display: block; font: 600 13px/1.2 var(--round); color: #6b584c; }
+#year .tag b { display: block; font: 740 28px/1.2 var(--round); font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
+@media (max-width: 760px), (max-height: 700px) { #year .tag { padding: 13px 16px 10px; } #year .tag b { font-size: 21px; } }
+
+#year .sheet, #year .tag { opacity: 0; transition: opacity .3s; } #year.ready .sheet, #year.ready .tag { opacity: 1; }
+#year .peek { position: relative; z-index: 5; margin-top: calc(var(--below, 112px) - var(--u) * 1.95); padding: 14px 34px; font-size: 19px; }

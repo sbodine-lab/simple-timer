@@ -64,9 +64,9 @@ enum Holiday: String, CaseIterable {
     }
     /// How old something begun on `began` turns today, if it is that day.
     static func birthday(_ date: Date, _ began: Date?, _ calendar: Calendar = .current) -> Int? {
-        guard let began else { return nil }
-        let a = calendar.dateComponents([.year, .month, .day], from: began), b = calendar.dateComponents([.year, .month, .day], from: date)
-        return a.month == b.month && a.day == b.day && b.year! > a.year! ? b.year! - a.year! : nil
+        guard let began, case let n = calendar.component(.year, from: date) - calendar.component(.year, from: began), n > 0,
+              let day = calendar.date(byAdding: .year, value: n, to: began), calendar.isDate(day, inSameDayAs: date) else { return nil } // from February 29 it is the 28th in most years
+        return n
     }
     /// The day of the first month in the Chinese calendar, if it is that month.
     private static func lunarDay(_ date: Date) -> Int? {
@@ -78,31 +78,23 @@ enum Holiday: String, CaseIterable {
         let e = (32 + 2 * (b % 4) + 2 * (c / 4) - d - c % 4) % 7, f = d + e - 7 * ((a + 11 * d + 22 * e) / 451) + 114
         return calendar.date(from: DateComponents(year: y, month: f / 31, day: f % 31 + 1))
     }
-
-    /// The switch in Settings.
-    enum Choice: Int, CaseIterable {
-        case calendar, christmas, off
-        var title: String { ["On the day", "Always Christmas", "Off"][rawValue] }
-    }
 }
 
 extension Game {
-    var holidays: Holiday.Choice {
-        get { Holiday.Choice(rawValue: store.integer(forKey: "holiday")) ?? .calendar }
-        set { store.set(newValue.rawValue, forKey: "holiday") }
-    }
+    /// What is laid over the world today.
     var holiday: Holiday? {
-        switch holidays {
-        case .off: return nil
+        switch worldChoice {
+        case .plain: return nil
         case .christmas: return .christmas
-        case .calendar: return Holiday.on(now(), began: sessions.first?.at)
+        case .year, .world: return Holiday.on(now(), began: sessions.first?.at)
         }
     }
     /// What to say at the top of a fresh day.
     var greeting: String {
         let date = now()
-        if holidays != .off, let years = Holiday.birthday(date, sessions.first?.at), let g = Holiday.birthday.greeting(date, years: years) { return g }
+        if worldChoice != .plain, let years = Holiday.birthday(date, sessions.first?.at), let g = Holiday.birthday.greeting(date, years: years) { return g }
         if let g = holiday?.greeting(date) { return g }
+        if worldChoice == .year, let w = World.opens(date) { return w.hello }
         switch Calendar.current.component(.hour, from: date) { case 4..<12: return "Good morning"; case 12..<17: return "Good afternoon"; default: return "Good evening" }
     }
 }
@@ -112,11 +104,5 @@ extension AppDelegate {
     func decorate() {
         game.turnSeason()
         dressPip()
-    }
-    func setHolidays(_ h: Holiday.Choice) {
-        game.holidays = h
-        decorate()
-        sounds.play(.tap)
-        today.refresh()
     }
 }

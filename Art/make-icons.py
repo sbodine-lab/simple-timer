@@ -4,7 +4,7 @@ import bpy, math, sys, os
 from mathutils import Vector
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons")
 C = dict(red=(.98,.2,.31), snow=(1,.995,.99), cream=(.98,.93,.86), white=(.97,.96,.94), coral=(1,.27,.34), rose=(1,.55,.55), sage=(.55,.74,.52), lawn=(.80,.90,.74), leaf=(.36,.62,.40),
-         sky=(.52,.72,.86), glass=(.62,.80,.92), navy=(.22,.27,.40), honey=(1,.72,.28), wood=(.72,.47,.30), sand=(.93,.84,.72), stone=(.86,.84,.82), dark=(.30,.24,.24))
+         sky=(.52,.72,.86), glass=(.62,.80,.92), navy=(.22,.27,.40), honey=(1,.72,.28), wood=(.72,.47,.30), bark=(.72,.47,.30), sand=(.93,.84,.72), stone=(.86,.84,.82), dark=(.30,.24,.24))
 mats = {}
 def lin(c): return tuple(((x+.055)/1.055)**2.4 if x > .04 else x/12.92 for x in c)
 def mat(n):
@@ -88,7 +88,7 @@ def cabin():
     gable(1.55,1.35,1.6,c="wood",b=.05); gable(1.2,.06,1.2,y=-.67,z=.05,c="sand",b=.02)
     box(.28,.06,.48,y=-.7,c="coral",b=.03); cyl(.13,.05,0,-.72,.8,"glass",.01,axis="y")
     for x,y,s in ((-.92,-.1,1.1),(.9,-.3,.85)):
-        cyl(.05,.2,x,y,0,"wood",.01)
+        cyl(.05,.2,x,y,0,"bark",.01)
         for k in range(3): cyl((.28-.06*k)*s,.36*s,x,y,(.16+.22*k)*s,"leaf",.02,r2=.02)
 def lighthouse():
     cyl(.75,.16,c="stone",b=.05)
@@ -126,6 +126,33 @@ def castle():
     for i in range(4): box(.17,.9,.14,-.45+.3*i,0,.84,"cream",.02)
     for x,y,h in((-.68,-.4,1.15),(.68,-.4,1.15),(0,.25,1.5)): cyl(.27,h,x,y,0,"white",.03); cyl(.36,.5,x,y,h-.01,"coral",.03,r2=.02); window(x,y-.27,h-.42,.12,.2,"navy")
     box(.34,.06,.42,y=-.45,c="wood",b=.03); cyl(.17,.06,0,-.45,.42,"wood",.02,axis="y")
+def library():
+    "Reading: a reading room with tall windows and a stack of books by the door."
+    box(1.6,1.1,.12,c="stone",b=.03); box(1.4,.95,.95,z=.11,c="white"); box(1.52,1.07,.12,z=1.05,c="bluebell",b=.04); gable(1.52,1.07,.36,z=1.16,c="bluebell",b=.05)
+    for x in(-.46,.46): window(x,-.48,.3,.2,.56)
+    box(.3,.06,.56,y=-.48,z=.11,c="wood",b=.03); cyl(.15,.06,0,-.55,.86,"glass",.01,axis="y"); window(.705,0,.32,.36,.5,side=True)
+    for i,(c,w) in enumerate((("coral",.46),("honey",.4),("sage",.44))): box(w,.32,.12,.98,-.42,i*.12,c,.03,rz=.15*(i-1))
+def gym():
+    "Fitness: a low hall with a glass front and a dumbbell on the roof."
+    box(1.6,1.05,.12,c="stone",b=.03); box(1.45,.92,.8,z=.11,c="coral"); box(1.55,1.0,.1,z=.9,c="white",b=.03)
+    window(-.24,-.47,.2,.82,.5); box(.3,.06,.56,.46,-.47,.11,"wood",.03); window(.735,0,.3,.5,.4,side=True)
+    rod((-.42,0,1.18),(.42,0,1.18),.045,"dark")
+    for x in(-.42,.42): cyl(.2,.13,x,0,1.18,"navy",.03,axis="x"); cyl(.14,.09,x*1.28,0,1.18,"navy",.03,axis="x")
+    for x in(-.3,.3): box(.05,.05,.14,x,0,.99,"dark",.01)
+def studio():
+    "Music: a little studio with a round window and a big note on top."
+    box(1.25,1.0,.95,c="plum"); box(1.35,1.1,.12,z=.93,c="white",b=.04)
+    cyl(.24,.05,-.2,-.5,.5,"glass",.01,axis="y"); ring(.24,.04,-.2,-.52,.5,"white"); box(.28,.06,.5,.33,-.5,0,"wood",.03); window(.625,0,.35,.36,.34,side=True)
+    ball(.2,-.1,0,1.25,"honey",(1.25,1,.9)); box(.07,.07,.78,.13,0,1.22,"honey",.02); box(.34,.07,.16,.27,0,1.86,"honey",.03,rz=0)
+    ball(.16,.9,-.4,.15,"leaf")
+def lab():
+    "Coding and science: an observatory with its dome open to the sky."
+    cyl(.72,.12,c="stone",b=.04); cyl(.6,.75,z=.11,c="white",b=.03); cyl(.66,.08,z=.84,c="sand",b=.02)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=.6, location=(0,0,.9)); o=bpy.context.object
+    for v in o.data.vertices:
+        if v.co.z<0: v.co.z=0
+    finish(o,"sky",0); box(.2,1.24,.62,0,-.02,1.0,"navy",.03)
+    rod((0,-.1,1.18),(.12,-.62,1.62),.08,"honey"); box(.28,.06,.46,.3,-.58,.11,"wood",.03); window(-.25,-.59,.38,.2,.2,"navy")
 def plot(): box(2.0,2.0,.16,z=-.16,c="lawn",b=.07); box(2.0,2.0,.12,z=-.26,c="sand",b=.05)
 def capsule(a, b, r, c):
     a, b = Vector(a), Vector(b); d = b-a
@@ -150,7 +177,7 @@ def group(fs):
 def day_light(): group([(lambda: home(tr=True),(.15,0),1.0)])
 def day_medium(): group([(tower,(.55,.55),.72),(lambda: home(tr=False),(-.5,-.1),.72),(lambda: tree(0,0,1.0),(.45,-.6),.9)])
 def day_heavy(): group([(tower,(.2,.75),.8),(bank,(-.72,.1),.6),(shop,(.75,-.1),.6),(lambda: home(tr=False),(-.05,-.75),.52)])
-ALL = dict(home=home,bank=bank,school=school,tower=tower,shop=shop,cabin=cabin,lighthouse=lighthouse,hall=hall,cup=cup,balloon=balloon,wheel=wheel,castle=castle,plot=plot,clock=clock,light=day_light,medium=day_medium,heavy=day_heavy)
+ALL = dict(home=home,bank=bank,school=school,tower=tower,shop=shop,cabin=cabin,lighthouse=lighthouse,hall=hall,cup=cup,balloon=balloon,wheel=wheel,castle=castle,plot=plot,library=library,gym=gym,studio=studio,lab=lab,clock=clock,light=day_light,medium=day_medium,heavy=day_heavy)
 
 # ---- Pip: one smooth dot. No limbs, no mouth. Two eyes do all the talking, and four soft dots hint at a clock.
 PZ=1.12
@@ -167,7 +194,8 @@ def dot(tone="coral"):
     t.links.new(r.outputs[0],b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value=.16
     o.data.materials.append(m); return o
 TONES=dict(coral=((.90,.07,.36),(1,.24,.34),(1,.55,.44)), gold=((.88,.44,.06),(.96,.63,.12),(.98,.75,.36)),
-    sky=((.20,.36,.86),(.30,.58,.97),(.56,.82,1)), mint=((.05,.55,.50),(.20,.74,.62),(.56,.90,.72)), lilac=((.44,.26,.82),(.64,.46,.95),(.86,.70,1)), night=((.10,.12,.28),(.20,.24,.46),(.42,.46,.72)))
+    sky=((.20,.36,.86),(.30,.58,.97),(.56,.82,1)), mint=((.05,.55,.50),(.20,.74,.62),(.56,.90,.72)), lilac=((.44,.26,.82),(.64,.46,.95),(.86,.70,1)), night=((.10,.12,.28),(.20,.24,.46),(.42,.46,.72)),
+    rose=((.76,.26,.50),(.93,.47,.64),(1,.74,.80)), butter=((.69,.41,.08),(.88,.60,.18),(1,.82,.44)), forest=((.03,.20,.15),(.10,.38,.25),(.36,.62,.40)), cocoa=((.22,.11,.08),(.43,.25,.18),(.72,.51,.38)))
 def front(x, z): return -math.sqrt(max(0,1-x*x-z*z))
 def tube(pts, r, c):
     cu=bpy.data.curves.new("t","CURVE"); cu.dimensions="3D"; cu.bevel_depth=r; cu.bevel_resolution=8; cu.use_fill_caps=True
@@ -198,7 +226,7 @@ def marks():
         q=on(x,z); lift=(q[1]-front(.8,0))*math.tan(math.radians(6)) # level, as the camera sees it
         o=ball(.044,q[0],q[1]+.012,q[2]-lift,"snow"); o.data.materials.clear(); o.data.materials.append(m)
 MOODS=dict(happy="open", hello="glad", work="down", rest="shut", cheer="glad", wait="side", wow="wide", doubt="flat", push="strain")
-MARKS=True # False for nothing but the eyes
+MARKS=False # True puts back the four soft dots at twelve, three, six and nine
 def pip(mood, tone="coral"):
     dot(tone); eyes(MOODS[mood])
     if MARKS: marks()
@@ -210,35 +238,7 @@ def look(mood): dot().is_holdout=True; eyes(MOODS[mood])
 def wear(name):
     "Only the thing itself: Pip hides what is behind, but is not drawn."
     dot().is_holdout=True; top=PZ+.89
-    if name=="flower":
-        x,z=.50,.78; y=-.66
-        for i in range(6): a=i*math.pi/3; ball(.12,x+.14*math.cos(a),y,PZ+z+.14*math.sin(a),"honey",(1,.45,1))
-        ball(.095,x,y-.07,PZ+z,"snow",(1,.6,1))
-    elif name=="bow":
-        z=PZ-.73; y=-.80
-        for s_ in (-1,1):
-            o=cyl(.2,.3,s_*.17,y,z,"bluebell",.05,r2=.055,axis="x"); o.scale=(1,.55,1)
-            if s_>0: o.rotation_euler=(0,-math.pi/2,0)
-        ball(.085,0,y-.03,z,"bluebell",(1,.8,1.1))
-    elif name=="glasses":
-        z=PZ-.03; y=-1.04
-        for s_ in (-1,1): ring(.225,.03,s_*.27,y,z,"coal")
-        tube([(-.05,y,z+.05),(0,y-.02,z+.072),(.05,y,z+.05)],.027,"coal")
-        for s_ in (-1,1): tube([(s_*.48,y,z+.03),(s_*.78,-.85,z+.05),(s_*.98,-.35,z+.07)],.024,"coal")
-    elif name=="party":
-        cyl(.3,.62,0,0,top-.01,"bluebell",.02,r2=.03); ball(.1,0,0,top+.63,"honey")
-        for a,h in ((-1.9,.16),(-1.2,.22),(-1.55,.38),(-2.3,.32),(-.8,.12)): r=.3*(1-h/.62)+.01; ball(.042,r*math.cos(a),r*math.sin(a),top-.01+h,"snow")
-    elif name=="scarf": # a real loop around the middle, dipping at the front
-        o=ring(.83,.135,0,0,PZ-.5,"mint",axis="z"); o.rotation_euler=(math.radians(9),0,0)
-        for x,l,r in ((.3,.34,.1),(.5,.26,-.2)): o=box(.21,.12,l,x,-.95,PZ-.66-l,"mint",.05); o.rotation_euler[1]=-r
-        ball(.15,.38,-.95,PZ-.66,"mint",(1,.8,.95))
-    elif name=="straw":
-        cyl(.64,.06,0,0,top-.02,"straw",.03); cyl(.36,.3,0,0,top+.02,"straw",.09,r2=.3); cyl(.37,.09,0,0,top+.04,"snow",.02,r2=.35)
-    elif name=="medal":
-        for x,c,w in ((-.075,"bluebell",.08),(0,"snow",.08),(.075,"bluebell",.08)):
-            o=box(w,.05,.2,x,-.85,PZ-.64,c,.015); o.rotation_euler[0]=math.radians(28)
-        cyl(.18,.08,0,-.80,PZ-.75,"gold",.03,axis="y"); cyl(.115,.05,0,-.85,PZ-.75,"honey",.02,axis="y")
-    elif name=="santa": # tipped over to one side, with its soft edge around Pip's head
+    if name=="santa": # tipped over to one side, with its soft edge around Pip's head
         o=ring(.585,.125,0,-.02,top-.06,"snow",axis="z"); o.rotation_euler=(math.radians(8),math.radians(-4),0)
         pts=[(0,0,top-.10),(.02,0,top+.22),(.12,-.02,top+.42),(.30,-.05,top+.52),(.48,-.09,top+.46)]; rs=[.59,.42,.27,.155,.09]
         for (p,r0),(q,r1) in zip(zip(pts,rs),list(zip(pts,rs))[1:]): # one cone after another, rounded where they meet
@@ -265,17 +265,7 @@ def wear(name):
             tube(pts,.040,"honey")
         tube([(-.07,-1.05,z+.08),(0,-1.07,z+.10),(.07,-1.05,z+.08)],.027,"honey")
         for s_ in (-1,1): tube([(s_*.585,-1.0,z+.09),(s_*.78,-.85,z+.09),(s_*.98,-.35,z+.09)],.024,"honey")
-    elif name=="grad":
-        cyl(.36,.2,0,0,top-.03,"navy",.04); o=box(.92,.92,.06,0,0,top+.16,"navy",.025,math.pi/4)
-        ball(.04,0,0,top+.24,"honey"); tube([(0,0,top+.24),(.34,-.2,top+.235),(.5,-.3,top+.19),(.52,-.31,top-.02)],.018,"honey"); cyl(.03,.14,.52,-.31,top-.14,"honey",.01,r2=.045)
-    elif name=="tophat":
-        cyl(.52,.055,0,0,top-.02,"plum",.025); cyl(.31,.5,0,0,top+.02,"plum",.04,r2=.35); cyl(.32,.1,0,0,top+.04,"rose",.015,r2=.328)
-    elif name=="crown":
-        cyl(.37,.17,0,0,top-.02,"gold",.03,r2=.4)
-        for i in range(7):
-            a=-math.pi/2+i*2*math.pi/7; x,y=.37*math.cos(a),.37*math.sin(a); cyl(.12,.26,x,y,top+.11,"gold",.01,r2=.02); ball(.05,x*1.03,y*1.03,top+.39,"snow")
-            ball(.045,x*1.08,y*1.08,top+.065,"coral" if i%2==0 else "bluebell")
-WEAR="witch bunny hearts santa flower bow glasses party scarf straw medal grad tophat crown".split()
+WEAR="witch bunny hearts santa".split()
 ALL.update({f"wear-{n}":(lambda n=n: wear(n)) for n in WEAR})
 def garden():
     "A little tree in the corner of a plot, for a session that never wandered."
@@ -292,15 +282,43 @@ def present():
     box(.82,.17,.67,c="snow",b=.02); box(.17,.82,.67,c="snow",b=.02)
     for s_ in (-1,1): o=ring(.15,.05,s_*.15,0,.76,"snow"); o.scale=(1.1,1,.8); o.rotation_euler[2]=math.radians(20)
     ball(.08,0,0,.72,"snow")
+def paper():
+    "A folded newspaper leaning back a little, for a break. No name on it and no words."
+    from mathutils import Matrix
+    had=set(bpy.data.objects); C.setdefault("print",(.70,.63,.58))
+    for i in range(3): box(1.5-.03*i,1.5-.02*i,.085,.015*i,.02*i,.095*i,"sand" if i<2 else "cream",.035)
+    cyl(.14,1.46,-.74,0,.138,"cream",.03,axis="y")
+    z=.272
+    box(1.18,.24,.02,.04,.50,z,"ink",.008)
+    box(.58,.50,.024,-.26,.03,z,"sky",.008)
+    for i in range(3): box(.48,.085,.018,.39,.22-.19*i,z,"print",.006)
+    for i in range(2): box(1.18 if i<1 else .78,.085,.018,.04 if i<1 else -.16,-.36-.19*i,z,"print",.006)
+    m=Matrix.Translation((0,0,.62))@Matrix.Rotation(math.radians(20),4,"Z")@Matrix.Rotation(math.radians(46),4,"X")
+    bpy.context.view_layer.update()
+    for o in set(bpy.data.objects)-had: o.matrix_world=m@o.matrix_world
 def head(): # the app icon
     pip("happy")
-ALL.update(present=present, garden=garden, flag=flag, head=head)
+ALL.update(present=present, garden=garden, flag=flag, head=head, paper=paper)
+ALL.update(library=library, gym=gym, studio=studio, lab=lab)
 C.update(ink=(.23,.11,.15), blush=(1,.55,.58), gold=(1,.74,.22), bluebell=(.36,.5,.86), mint=(.45,.76,.66), plum=(.42,.26,.5), straw=(.95,.8,.52), coal=(.2,.2,.24))
 ALL.update({f"pip-{m}":(lambda m=m: pip(m)) for m in MOODS})
 ALL.update({f"gold-{m}":(lambda m=m: pip(m,"gold")) for m in MOODS})
-ALL.update({"pip-body":body, "gold-body":lambda: body("gold"), **{f"tone-{t}-body":(lambda t=t: body(t)) for t in ("sky","mint","lilac","night")}}); ALL.update({f"eyes-{m}":(lambda m=m: look(m)) for m in MOODS})
+ALL.update({"pip-body":body, "gold-body":lambda: body("gold"), **{f"tone-{t}-body":(lambda t=t: body(t)) for t in ("sky","mint","lilac","night","rose","butter","forest","cocoa")}}); ALL.update({f"eyes-{m}":(lambda m=m: look(m)) for m in MOODS})
 
-def frontal(n): return n in ("clock","head") or n.split("-")[0] in ("pip","gold","wear","eyes","tone")
+import glob
+for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "things-*.py"))): # each has a dict THINGS, name -> function
+    g=dict(globals()); exec(compile(open(f).read(), f, "exec"), g); ALL.update(g["THINGS"])
+def shade(path):
+    "A breath of shade around his eyes, as if they stood out a little. White on butter, gold or mint reads much better with it."
+    import numpy as np
+    im=bpy.data.images.load(path); im.colorspace_settings.name="Non-Color"; w,h=im.size; p=np.array(im.pixels[:],np.float32).reshape(h,w,4); a=p[:,:,3]; s=w/640; d=a.copy()
+    for k in range(1,round(4*s)+1):
+        for x,y in ((k,0),(-k,0),(0,k),(0,-k),(round(.7*k),round(.7*k)),(-round(.7*k),round(.7*k)),(round(.7*k),-round(.7*k)),(-round(.7*k),-round(.7*k))): d=np.maximum(d,np.roll(a,(y,x),(0,1)))
+    g=np.exp(-.5*(np.arange(-round(18*s),round(18*s)+1)/(6*s))**2); g/=g.sum()
+    for ax in (0,1): d=np.apply_along_axis(lambda v: np.convolve(v,g,"same"),ax,d)
+    d*=.35; o=a+d*(1-a); c=(p[:,:,:3]*a[:,:,None]+np.array((.27,.12,.08))*(d*(1-a))[:,:,None])/np.maximum(o,1e-4)[:,:,None]
+    im.pixels.foreach_set(np.dstack((c*(o>.002)[:,:,None],o*(o>.002))).astype(np.float32).ravel()); im.filepath_raw=path; im.file_format="PNG"; im.save()
+def frontal(n): return n in ("clock","head") or n.split("-")[0] in ("pip","gold","wear","eyes","tone","ball")
 def scene(name):
     bpy.ops.wm.read_factory_settings(use_empty=True); mats.clear()
     s=bpy.context.scene; s.render.engine="CYCLES"
@@ -322,5 +340,7 @@ def scene(name):
     c=bpy.data.cameras.new("c"); c.type="ORTHO"; c.ortho_scale=2.6 if name in ("clock","head") else 2.9 if facing else 3.1; o=bpy.data.objects.new("c",c); s.collection.objects.link(o); o.location=t+d*12; o.rotation_euler=(-d).to_track_quat("-Z","Y").to_euler(); s.camera=o
     ALL[name]()
     s.render.filepath=os.path.join(OUT,name+".png"); bpy.ops.render.render(write_still=True)
+    if name.startswith("eyes-"): shade(s.render.filepath)
+more=os.path.join(os.path.dirname(os.path.abspath(__file__)),"buildings-more.py"); exec(compile(open(more).read(),more,"exec")) # more buildings, landmarks, grand ones and colors
 names=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
 for n in names or ALL: scene(n)

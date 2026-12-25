@@ -1,0 +1,93 @@
+/* Pip's things: a potter's wheel he stands on, clay to colour him with, and the looks of his timer. Sizes hang on --d, Pip's width, and --R, half the wheel's. */
+#yours { --R: min(48.5vw, 45svh, 400px); --d: max(var(--R) * .49, min(var(--R) * .68, 17svh)); padding: clamp(28px, 6svh, 72px) 24px clamp(30px, 6svh, 60px); text-align: center; overflow-x: clip; }
+
+#yours .wheel { position: relative; align-self: stretch; height: calc(var(--d) * 1.36 + var(--R) * .715); margin: 10px -24px 0; z-index: 2; touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#yours .wheel.held { cursor: grabbing; }
+#yours .hub { position: absolute; left: 50%; top: calc(var(--d) * 1.36); width: 0; height: 0; isolation: isolate; }
+#yours .hub > * { position: absolute; }
+#yours .floor { pointer-events: none; left: calc(var(--R) * -1.12); top: calc(var(--R) * .36); width: calc(var(--R) * 2.24); height: calc(var(--R) * .56); background: radial-gradient(closest-side, rgb(120 62 40 / .3), rgb(120 62 40 / .12) 62%, transparent); }
+#yours .stand { left: calc(var(--R) * -1.03); top: calc(var(--R) * -.3594); width: calc(var(--R) * 2.06); max-width: none; height: auto; z-index: 1; pointer-events: none; }
+#yours .ticks { left: calc(var(--R) * -1); top: calc(var(--R) * -1); width: calc(var(--R) * 2); height: calc(var(--R) * 2); z-index: 2; fill: #b98f78; opacity: .5; will-change: transform; pointer-events: none; }
+#yours .word { z-index: 3; top: calc(var(--R) * .475); width: 14em; left: -7em; line-height: 1; font: 740 21px/1.1 var(--round); letter-spacing: -.015em; color: #7a4d3b; text-shadow: 0 1px 0 rgb(255 255 255 / .6); pointer-events: none; transition: opacity .2s; }
+#yours .word.out { opacity: 0; }
+#yours .turn { z-index: 3; opacity: 0; pointer-events: none; left: calc(var(--R) * -.5); top: calc(var(--R) * .45); width: var(--R); height: calc(var(--R) * .15); margin: 0; }
+#yours .hub:has(.turn:focus-visible) .word { outline: 3px solid var(--coral); outline-offset: 6px; border-radius: 14px; }
+#yours .wheel .seat { width: var(--d); left: calc(var(--d) * -.5); top: calc(var(--d) * -.97); z-index: 40; margin: 0; }
+#yours .wheel .seat.out { z-index: 90; }
+#yours .wheel .seat.away .ground { visibility: hidden; }
+
+/* A place on the wheel: a dent, and the present that waits on it. The picture's foot is at 80.9 % of its height. */
+#yours .slot { left: 0; top: 0; width: var(--b); height: var(--b); margin: calc(var(--b) * -.809) 0 0 calc(var(--b) * -.5); padding: 0; transform-origin: 50% 80.9%; will-change: transform; border-radius: 30%; }
+#yours .slot > * { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; }
+#yours .slot .dent { left: 22%; top: 71.5%; width: 56%; height: 19.2%; border-radius: 50%; background: linear-gradient(#e6cfbd, #fbf0e4 85%); box-shadow: inset 0 1.5px 2.5px rgb(130 78 52 / .3), 0 1px 0 rgb(255 255 255 / .9); }
+#yours .slot .dent::after { content: ""; position: absolute; inset: -32% -26%; background: radial-gradient(closest-side, rgb(130 78 52 / .5), rgb(130 78 52 / .22) 60%, transparent); transition: opacity .2s; }
+#yours .slot.empty .dent::after { opacity: 0; }
+#yours .slot .box, #yours .slot .lid { transform-origin: 50% 80.9%; }
+#yours .slot:not(.shut, .worn) { pointer-events: none; }
+
+#yours .thing { left: 0; top: 0; padding: 0; visibility: hidden; transform-origin: 0 0; will-change: transform; border-radius: 40%; }
+#yours .thing img { width: 100%; height: 100%; max-width: none; pointer-events: none; transition: scale .3s var(--spring); }
+#yours .thing::before { content: ""; position: absolute; inset: 50%; margin: -44px; }
+#yours .thing.offer { touch-action: pan-y; cursor: grab; }
+#yours .thing.offer img { animation: yours-bob 1.5s ease-in-out infinite alternate; }
+#yours .thing.offer.b img { animation-delay: -1s; }
+#yours .thing.fly { pointer-events: none; }
+@keyframes yours-bob { from { transform: translateY(5%) rotate(-2.5deg); } to { transform: translateY(-5%) rotate(2.5deg); } }
+@media (hover: hover) { #yours .thing.offer:hover img { scale: 1.16; } #yours .thing.plate:hover img { scale: 1.1; } }
+#yours .thing.offer:focus-visible img { scale: 1.16; }
+
+/* New colour runs over him from where the clay hit. */
+#yours .wash { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; }
+#yours .wash i { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
+#yours .wash img { width: 100%; height: 100%; max-width: none; }
+
+#yours .tones { --t: clamp(46px, 7.2svh, 64px); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 100%; margin: clamp(4px, 1.6svh, 18px) auto 0; }
+#yours .tone { position: relative; width: var(--t); aspect-ratio: 1; padding: 0; border-radius: 50%; }
+#yours .tone > * { position: absolute; left: 0; width: 100%; max-width: none; pointer-events: none; }
+#yours .tone .dish { bottom: 4%; }
+#yours .tone .clay { width: 62%; left: 19%; bottom: 27%; transition: transform .45s var(--spring); }
+#yours .tone.gone .clay { transform: scale(0); transition: none; }
+@media (hover: hover) { #yours .tone:not(.gone):hover .clay { transform: translateY(-14%); } }
+
+/* His timer. He comes down on it, and it turns over under him. */
+#yours .looks { --h: clamp(84px, min(12.5svh, 27vw), 150px); position: relative; z-index: 1; margin-top: clamp(24px, 4.6svh, 60px); }
+#yours .rack { position: relative; width: calc(var(--h) * 230 / 96); height: var(--h); margin: calc(var(--h) * 1.34) auto 0; perspective: 900px; }
+#yours .rack h3 { position: absolute; left: 0; bottom: calc(100% + 14px); max-width: 7em; text-align: left; text-wrap: balance; font-size: 28px; line-height: 1.04; letter-spacing: -.03em; font-weight: 760; }
+#yours .rack .seat { position: absolute; width: calc(var(--h) * .98); left: 78%; bottom: calc(100% - var(--h) * .13); margin: 0; translate: -50%; }
+#yours .rack .seat .ground { visibility: hidden; }
+#yours .tile { position: absolute; inset: 0; transform-style: preserve-3d; }
+#yours .tile .face, #yours .tile .back { position: absolute; inset: 0; border-radius: calc(var(--h) * .1875); backface-visibility: hidden; box-shadow: var(--lift); }
+#yours .tile .back { background: linear-gradient(#4a4346, #2e2a2c); transform: rotateX(180deg); }
+#yours .called { color: var(--words); margin-top: 14px; font: 720 21px/1.2 var(--round); letter-spacing: -.02em; }
+#yours .deck { --c: clamp(44px, 7.4svh, 64px); --w: calc(var(--c) * 230 / 96); display: grid; justify-items: center; gap: clamp(28px, 4.6svh, 44px); margin-top: clamp(24px, 4svh, 40px); }
+#yours .fan, #yours .two { position: relative; height: var(--c); touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+#yours .card { position: absolute; left: 0; top: 0; width: var(--w); height: var(--c); border-radius: calc(var(--c) * .1875); cursor: pointer; transition: transform .38s var(--spring); will-change: transform; -webkit-tap-highlight-color: transparent; box-shadow: 0 1px 2px rgb(60 30 20 / .16), 0 6px 14px -4px rgb(60 30 20 / .32); }
+#yours .card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1.5px 0 rgb(255 255 255 / .38), inset 0 -2.5px 0 rgb(40 20 15 / .16); pointer-events: none; }
+#yours .card input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; pointer-events: none; }
+#yours .card:has(:focus-visible) { outline: 3px solid var(--coral); outline-offset: 3px; }
+#yours .week { display: grid; justify-items: center; gap: 14px; }
+#yours .week p { font-size: 17px; line-height: 1.4; color: var(--words); max-width: 19em; text-wrap: balance; }
+#yours .week b { display: block; font-weight: 720; }
+
+/* Room for both: the wheel on the left with the heading over it, and his timer beside it. */
+@media (min-width: 1000px) {
+  #yours { --W: min(100vw - 96px, 1600px); --R: min(var(--W) * .291, 43svh); --d: calc(var(--R) * .49); min-height: 100svh; padding-inline: calc((100% - var(--W)) / 2); display: grid; grid-template: auto auto 1fr / 60% 40%; text-align: left; }
+  #yours :is(h2, .sub) { grid-column: 1 / -1; text-align: center; }
+  #yours .show { grid-column: 1; align-self: end; }
+  #yours .wheel { margin-inline: 0; }
+  #yours .word { text-align: center; }
+  #yours .looks { --h: min(var(--W) * .128, 20.5svh); grid-area: 3 / 2 / 4 / 3; align-self: center; margin: 0; padding-left: clamp(24px, 4vw, 72px); }
+  #yours .rack { margin: 44px 0 0; }
+  #yours .deck { --c: min(var(--W) * .05, 8.6svh); justify-items: start; }
+  #yours .week { justify-items: start; }
+}
+@media (min-width: 1260px) { #yours .week { grid-auto-flow: column; align-items: center; gap: 22px; } #yours .week p { max-width: 15.5em; } }
+@media (min-width: 1400px) { #yours .rack h3 { max-width: none; } }
+/* Two rows of dishes, the second one between the first. */
+@media (max-width: 600px) {
+  #yours .sub { margin-inline: -12px; }
+  #yours .tones { --t: clamp(50px, 7svh, 58px); max-width: calc(var(--t) * 5 + 17px); margin-inline: auto; } #yours .tone:nth-child(n + 6) { margin-top: -12px; }
+}
+@media (max-width: 480px) { #yours .rack h3 { max-width: 5em; } }
+@media (min-width: 1000px) and (min-height: 701px) { #yours .word { font-size: 28px; } }
+@media (prefers-reduced-motion: reduce) { #yours .thing.offer img { animation: none; } #yours :is(.thing img, .tone .clay, .card, .word) { transition: none; } }

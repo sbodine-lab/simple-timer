@@ -1,0 +1,44 @@
+#night { position: relative; min-height: 0; padding: 12svh 24px 0; text-align: center; color: #fff; overflow: clip; }
+#night h2 { margin-bottom: 0; }
+#night .moon { position: absolute; width: clamp(110px, 13vw, 190px); left: max(5vw, calc(50vw - 640px)); top: 9svh; overflow: visible; filter: drop-shadow(0 0 26px rgb(255 240 205 / .5)); }
+#night .bed { --p: clamp(140px, 23svh, 220px); position: relative; width: min(100%, 420px); margin: calc(var(--p) * 1.14) auto 0; }
+.hatted #night .bed { margin-top: calc(var(--p) * 1.4); }
+#night .seat { position: absolute; width: var(--p); left: 50%; translate: -50%; bottom: calc(100% - var(--p) * .045); z-index: 2; }
+#night .big { position: relative; z-index: 1; display: block; font-size: 28px; padding: 24px 40px 26px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .42), 0 5px 0 #a3142f, 0 18px 34px rgb(0 0 0 / .45); }
+#night .big:active { transform: translateY(4px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .42), 0 1px 0 #a3142f, 0 4px 10px rgb(0 0 0 / .4); }
+#night .end-stage > p { text-wrap: balance; margin-top: 24px; color: var(--words); transition: color .25s; font-size: 17px; }
+#night h3 { font-size: 28px; letter-spacing: -.026em; line-height: 1.1; font-weight: 760; }
+
+#night .install { max-width: 1120px; margin: clamp(90px, 14svh, 140px) auto 0; scroll-margin-top: 60px; }
+#night ol { list-style: none; padding: 0; margin: 30px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; text-align: left; font-size: 17px; line-height: 1.45; color: #dfe3f7; counter-reset: n; }
+#night .pic { position: relative; height: 176px; margin-bottom: 18px; border-radius: 26px; background: linear-gradient(#2f3a72, #28316360); box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 18px 30px -14px rgb(0 0 0 / .5); display: flex; align-items: center; justify-content: center; gap: 22px; overflow: hidden; }
+#night .app { display: block; width: 74px; aspect-ratio: 1; border-radius: 23%; background: #fff url(../img/pip/icon.webp) center / 100%; box-shadow: 0 8px 14px rgb(0 0 0 / .35); }
+#night .folder { width: 88px; height: 68px; border-radius: 6px 12px 12px 12px; background: linear-gradient(#7fc4f5, #4fa2e8); position: relative; box-shadow: 0 8px 14px rgb(0 0 0 / .3), inset 0 1px 0 rgb(255 255 255 / .5); }
+#night .folder::before { content: ""; position: absolute; left: 0; top: -9px; width: 38px; height: 16px; border-radius: 7px 9px 0 0; background: #6db7f0; z-index: -1; }
+#night .folder::after { content: ""; position: absolute; inset: 20px 30px; background: rgb(255 255 255 / .75); clip-path: polygon(50% 0, 100% 100%, 82% 100%, 70% 72%, 30% 72%, 18% 100%, 0 100%); }
+#night .to { width: 46px; height: 3px; border-radius: 3px; background: #aab4e6; position: relative; } #night .to::after { content: ""; position: absolute; right: 1px; top: -4.5px; width: 9px; height: 9px; border: solid #aab4e6; border-width: 3px 3px 0 0; rotate: 45deg; border-radius: 1px; }
+#night .dialog, #night .pane { background: #f3f2f5; border-radius: 16px; box-shadow: 0 14px 26px rgb(0 0 0 / .4); padding: 14px; }
+#night .dialog { width: 176px; display: grid; justify-items: center; gap: 7px; } #night .dialog .app { width: 38px; box-shadow: 0 2px 4px rgb(0 0 0 / .25); }
+#night .pic b { display: block; height: 6px; border-radius: 6px; background: #cbc7d0; width: 80%; } #night .pic b + b { width: 60%; }
+#night .dialog > div { display: flex; gap: 7px; width: 100%; margin-top: 4px; }
+#night em { font: 650 13px/1 -apple-system, sans-serif; flex: 1; height: 24px; display: grid; place-content: center; border-radius: 8px; background: #dcd9e0; color: #1f1b1d; } #night em.on { background: var(--deep); color: #fff; }
+#night .pane { width: 214px; height: 134px; padding: 0; display: grid; grid-template-columns: 62px 1fr; grid-template-rows: repeat(4, 1fr) 4px; overflow: hidden; }
+#night .pane s { margin: 8px 9px 2px; border-radius: 5px; background: #d9d5de; grid-column: 1; } #night .pane s.lit { background: #8d9bea; }
+#night .pane > div { grid-area: 1 / 2 / 6 / 3; background: #fff; padding: 18px 14px; display: flex; flex-direction: column; gap: 8px; } #night .pane em { flex: none; height: 27px; margin-top: auto; }
+
+#night .ask { max-width: 760px; margin: clamp(80px, 12svh, 120px) auto 0; }
+#night .ask h3 { margin-bottom: 20px; }
+#night details { border-top: 1px solid rgb(255 255 255 / .14); text-align: left; } #night details:last-child { border-bottom: 1px solid rgb(255 255 255 / .14); }
+#night summary { list-style: none; cursor: pointer; padding: 19px 2px; display: flex; justify-content: space-between; align-items: center; gap: 20px; font-weight: 650; font-size: 19px; letter-spacing: -.01em; }
+#night summary::-webkit-details-marker { display: none; }
+#night summary::after { content: ""; flex: none; width: 16px; height: 16px; background: linear-gradient(#ff9aa8, #ff9aa8) center / 100% 2.5px no-repeat, linear-gradient(#ff9aa8, #ff9aa8) center / 2.5px 100% no-repeat; transition: rotate .4s var(--spring); }
+#night [open] summary::after { rotate: 45deg; }
+#night details p { padding: 0 40px 22px 2px; color: #c6cbea; font-size: 17px; text-wrap: pretty; }
+#night :focus-visible { outline-color: #ff9aa8; }
+
+#night footer { position: relative; margin: 10px -24px 0; }
+/* The town he sleeps in. He lies on the empty lot by the balloon. */
+#night .town { position: relative; width: clamp(760px, 100%, 1500px); left: 50%; translate: -50%; margin-bottom: -5%; } #night .shore { width: 100%; max-width: none; }
+#night .home { width: 5.2%; left: 78.6%; top: 41.2%; bottom: auto; filter: brightness(.88) saturate(.94); }
+#night footer p { position: absolute; left: 0; right: 0; bottom: 26px; font-size: 17px; } #night footer a { padding: 8px 14px; border-radius: 99px; background: rgb(13 18 48 / .6); text-decoration: none; } #night footer a:hover { text-decoration: underline; }
+@media (max-width: 760px) { #night .moon { top: 3svh; left: 5vw; width: 60px; } #night .big { font-size: 21px; padding: 19px 20px 21px; white-space: nowrap; } #night .town { translate: -62%; } #night ol { grid-template-columns: 1fr; gap: 34px; max-width: 420px; margin-inline: auto; } }

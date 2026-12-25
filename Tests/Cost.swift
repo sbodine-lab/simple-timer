@@ -4,10 +4,10 @@ import AppKit
 func cost() {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
-    let d = AppDelegate()
+    let d = AppDelegate(); d.paper.load = { $1(.nothing) } // never online
     d.sounds.volume = 0; d.focus.looks = false; d.blocker.looks = false; d.carrier.hands = StillHands(); d.welcomed = true; d.metPip = true
     d.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
-    for _ in 0..<2 { _ = d.game.finish(worked: 1500) }; d.game.newGift = nil
+    for _ in 0..<2 { _ = d.game.finish(worked: 1500) }; d.game.got = []; d.game.came = false
     d.model.start(1500)
     d.today.show(takeFocus: false); wait(3)
     func spent() -> Double { var u = rusage(); getrusage(RUSAGE_SELF, &u); return Double(u.ru_utime.tv_sec + u.ru_stime.tv_sec) + Double(u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1e6 }

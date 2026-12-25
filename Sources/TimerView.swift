@@ -102,6 +102,8 @@ protocol TimerViewDelegate: AnyObject {
     /// One of the two buttons once the time is up.
     func ended(_ first: Bool)
     func reached()
+    /// Enough, for one that counts up.
+    func stopped()
     func makeRoom(_ needed: Bool)
     func describe(_ typed: String) -> String
     func stepped(up: Bool)
@@ -114,6 +116,7 @@ protocol TimerViewDelegate: AnyObject {
 extension TimerViewDelegate {
     func ended(_ first: Bool) { if first { stopAlarm() } else { startAgain() } }
     func reached() { resetTimer() }
+    func stopped() { resetTimer() }
     func makeRoom(_ needed: Bool) {}
 }
 
@@ -141,6 +144,18 @@ final class TimerView: NSView, NSTextFieldDelegate {
     /// A quiet word after finishing something, until the next timer.
     var praise: String? { didSet { if praise != oldValue { fieldLayout = nil; refresh() } } }
 
+    /// A line for something that came to mind, in place of whatever is shown. What runs underneath runs on.
+    var holding = false {
+        didSet {
+            guard holding != oldValue else { return }
+            field.setAccessibilityLabel(holding ? "Thought" : "Time")
+            fieldLayout = nil
+            refresh()
+        }
+    }
+    /// Yesterday's goal, shown pale where you type, with a word on where it comes from. Return takes it, like any pale time.
+    var offer: (text: String, note: String)? { didSet { if offer?.text != oldValue?.text { fieldLayout = nil; refresh() } } }
+
     /// The label found in what is being typed.
     var noteIcon: String? { get { words.noteIcon } set { words.noteIcon = newValue } }
 
@@ -156,8 +171,18 @@ final class TimerView: NSView, NSTextFieldDelegate {
     private var noButton: CapsuleButton!
     private let pip = PipView(.work, [])
     /// What the session that just ended has built. It comes down next to the words.
+    /// How Pip takes it when the time is up.
+    var finishing = Finish.hop
     var built: String? { didSet { if built != oldValue { refresh() } } }
     private let home = NSImageView()
+    // What it shows right now, for the checks.
+    var shownText: String { words.item?.text ?? "" }
+    var shownControls: [String] { let was = hovering; hovering = true; defer { hovering = was }; return controls.buttons.filter { !$0.isHidden }.map(\.face) }
+    var shownNote: (over: String, under: String) { (words.status, words.note) }
+    var wayOn: String { againButton.isHidden ? "" : againButton.face }
+
+    /// Someone is pointing at it, so nothing on it should change under their hand.
+    var pointed: Bool { hovering || holding }
     private var hovering = false { didSet { if hovering != oldValue { refresh() } } }
 
     init(model: TimerModel, theme: Theme, frame: NSRect) {
@@ -188,7 +213,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
         controls = ControlRow([
             pauseButton,
             CapsuleButton(text: "+5", tip: "5 minutes more") { [weak self] in self?.delegate?.addTime(300, scrolling: false) },
-            CapsuleButton(symbol: "xmark", tip: "End this timer") { [weak self] in if self?.aim == nil { self?.delegate?.resetTimer() } else { self?.delegate?.reached() } },
+            CapsuleButton(symbol: "xmark", tip: "End this timer") { [weak self] in guard let self else { return }; if aim != nil { delegate?.reached() } else if model.open { delegate?.stopped() } else { delegate?.resetTimer() } },
         ])
         controls.dropOrder = [controls.buttons[1]]
         addSubview(controls)
@@ -244,10 +269,10 @@ final class TimerView: NSView, NSTextFieldDelegate {
 
     /// Puts everything where the current state says it goes. Cheap enough to call on every change.
     func refresh() {
-        let w = bounds.width, h = bounds.height, phase = model.phase
+        let w = bounds.width, h = bounds.height, phase = holding ? .input : model.phase
         let middle = CGPoint(x: w / 2, y: h / 2)
         background.update(theme: theme, model: model, alarmHovered: hovering)
-        let ink = theme.ink(finished: model.finished)
+        let ink = theme.ink(finished: model.rings)
         words.ink = ink
         controls.tint(ink)
         for b in chips + [againButton, noButton] { b?.ink = ink }
@@ -258,6 +283,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
         setHidden(field, phase != .input)
         words.sizeLabel = showsSize ? "\(Int(w)) × \(Int(h))" : nil
         words.status = phase == .timer && !model.running && !showControls && !asks && !showsSize && h >= 60 ? model.held ? "Waiting for you" : "Paused" : ""
+        if holding, h >= 60 { words.status = model.finished ? model.rings ? "Time's up" : "" : model.hasTimer ? model.displayText : "" }
         if words.status.isEmpty, phase == .timer, !showControls, !asks, !showsSize, h >= 60, let aim { words.status = aim }
         switch phase {
         case .timer where asks:
@@ -268,18 +294,20 @@ final class TimerView: NSView, NSTextFieldDelegate {
             let text = model.displayText
             var size = timeSize(text.count, false), center = middle
             if showControls {
-                controls.buttons[2].set(symbol: aim == nil ? "xmark" : "checkmark", tip: aim == nil ? "End this timer" : "Did it")
+                let done = aim != nil || model.open
+                controls.buttons[2].set(symbol: done ? "checkmark" : "xmark", tip: aim != nil ? "Did it" : model.open ? "That's it" : "End this timer")
                 size *= h >= 90 ? 0.76 : 0.6
                 controls.buttons.forEach { $0.roomy = h >= 90 }
                 center.y += (h >= 90 ? 0.14 : 0.18) * h
-                controls.arrange(within: w - 8)
+                controls.arrange(within: w - 8, without: model.open ? controls.buttons[1] : nil)
                 controls.setFrameOrigin(NSPoint(x: ((w - controls.frame.width) / 2).rounded(), y: max(4, 0.07 * h).rounded()))
                 pauseButton.set(symbol: model.running ? "pause.fill" : "play.fill",
                                 tip: model.running ? "Pause (⌃⌥P)" : "Resume (⌃⌥P)")
             }
             words.item = .init(text: text, size: size, center: center, alpha: model.running ? 1 : 0.6)
         case .finished:
-            let e = ending ?? Ask(text: "Time's up", yes: "Done", no: rests ? "Break" : "Again", yesTip: "Stop the alarm (click anywhere, Esc, or ⌃⌥P)",
+            // Stopped by hand it says what that came to, because nobody has to be told that the time is up.
+            let e = ending ?? Ask(text: model.calm ? spoken(max(1, (model.worked / 60).rounded()) * 60) : "Time's up", yes: "Done", no: rests ? "Break" : "Again", yesTip: model.calm ? "Click anywhere, Esc, or ⌃⌥P" : "Stop the alarm (click anywhere, Esc, or ⌃⌥P)",
                                   noTip: rests ? "Rest for \(shortDuration(Game.rest))" : "Start \(shortDuration(model.lastDuration)) again", mood: .cheer)
             stopButton.set(text: e.yes, tip: e.yesTip); againButton.set(text: e.no, tip: e.noTip)
             layoutPair(e.text, stopButton, againButton, e.mood)
@@ -290,7 +318,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
         if !asks { setHidden(yesButton, true); setHidden(noButton, true) }
         if phase == .timer, !asks { walk(!showControls && !showsSize) } else if phase == .input { setHidden(pip, true) }
         layoutInput(visible: phase == .input)
-        delegate?.makeRoom(phase == .timer && ask != nil || phase == .finished && ending != nil)
+        delegate?.makeRoom(holding || phase == .timer && ask != nil || phase == .finished && ending != nil)
     }
 
     private func setHidden(_ v: NSView, _ hidden: Bool) { if v.isHidden != hidden { v.isHidden = hidden } }
@@ -301,7 +329,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
         guard shown, wearing != nil, h >= 70, w >= 150 else { setHidden(pip, true); return }
         pip.rim = false
         // Heads down like you, until the last minute is worth watching.
-        pip.mood = model.held ? .wait : !model.running ? .rest : model.remaining <= 60 && model.lastDuration > 60 ? .wow : .work
+        pip.mood = model.held ? .wait : !model.running ? .rest : !model.open && model.remaining <= 60 && model.lastDuration > 60 ? .wow : .work
         let side = (h * 0.36).rounded(), inset = BackgroundView.cornerRadius(h) * 0.5
         let x = min(max(w * model.fraction - side / 2, inset), w - side - inset).rounded()
         // Just high enough to see over the edge, so the number keeps the space.
@@ -317,7 +345,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
             let friend = wearing != nil && h >= 70 && w >= 150, new = h >= 70 && w >= 200 && model.finished ? built : nil
             let size = min(timeSize(text.count + (friend ? 4 : 0) + (new == nil ? 0 : 4), true), h * 0.36)
             let textSize = TextLayerView.size(of: text, size), textHeight = textSize.height
-            let side = friend ? max(size * 2, h * 0.48) : 0, dot = side * PipView.dot, space = friend ? size * 0.35 : 0
+            let side = friend ? max(size * 2, h * 0.48) : 0, dot = side * PipView.dot, company = friend && (wearing ?? []).contains { Gift.of($0)?.spot == .side }, space = friend ? size * 0.35 + (company ? side * 0.1 : 0) : 0
             let lot = new == nil ? 0 : h * 0.42, beside = new == nil ? 0 : size * 0.3 // the building and the air next to it
             first.layout(.stop(min(max(0.13 * h, h < 70 ? 11 : 12), 22)))
             let rowHeight = max(first.frame.height, second.frame.height), gap = 0.06 * h
@@ -329,7 +357,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
                 let was = pip.isHidden || pip.frame.minY < 0
                 pip.frame = NSRect(x: ((w - textSize.width - dot - space - lot - beside - (side - dot)) / 2).rounded(), y: (middle - side * PipView.middle).rounded(), width: side, height: side * PipView.shape)
                 setHidden(pip, false)
-                if was { if mood == .cheer { pip.lap() } else { pip.hop(0.14) } }
+                if was { pip.finish(mood == .cheer ? finishing : .hop) }
             } else { setHidden(pip, true) }
             if let new {
                 let r = NSRect(x: ((w + textSize.width + dot + space + beside - lot) / 2).rounded(), y: (middle - lot * 0.5).rounded(), width: lot, height: lot)
@@ -365,7 +393,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
         v.setFrameOrigin(NSPoint(x: x.rounded(), y: (middleY - v.frame.height / 2).rounded()))
     }
 
-    private var fieldLayout: (size: NSSize, last: Double, typed: String, chips: Bool)?
+    private var fieldLayout: (size: NSSize, last: Double, typed: String, chips: Bool, offer: String?)?
 
     private func layoutInput(visible: Bool) {
         let w = bounds.width, h = bounds.height
@@ -378,38 +406,47 @@ final class TimerView: NSView, NSTextFieldDelegate {
         let typed = visible ? field.stringValue : ""
         if !visible || h < 70 { words.note = "" }
         // At rest it is only the last time, waiting. Quick times appear when you point at it or start to type.
-        let showChips = visible && showsChips && h >= 70 && !fitting.isEmpty && typed.isEmpty && (hovering || field.currentEditor() != nil)
+        // Yesterday's goal is only there while you are typing, and for that moment it has the row to itself.
+        let offered = !holding && typed.isEmpty && field.currentEditor() != nil ? offer : nil
+        let showChips = visible && showsChips && !holding && offered == nil && h >= 70 && !fitting.isEmpty && typed.isEmpty && (hovering || field.currentEditor() != nil)
         for chip in chips { setHidden(chip, !(showChips && fitting.contains(chip))) }
-        guard visible, fieldLayout?.size != bounds.size || fieldLayout?.last != model.lastDuration || fieldLayout?.typed != typed || fieldLayout?.chips != showChips else { return }
-        fieldLayout = (bounds.size, model.lastDuration, typed, showChips)
+        guard visible, fieldLayout?.size != bounds.size || fieldLayout?.offer != offered?.text || fieldLayout?.last != model.lastDuration || fieldLayout?.typed != typed || fieldLayout?.chips != showChips else { return }
+        fieldLayout = (bounds.size, model.lastDuration, typed, showChips, offered?.text)
 
         // Long phrases shrink to stay in view.
         var size = timeSize(6, h >= 70)
-        if !typed.isEmpty { size = max(min(size, 13), min(size, size * (w - 34) / TextLayerView.size(of: typed, size).width)) }
+        let pale = holding ? "Hold a thought" : offered?.text
+        if let pale, typed.isEmpty { size = max(min(size, 13), min(size, size * (w - 34) / TextLayerView.size(of: pale, size).width)) }
+        // A thought starts at the size of the words it takes the place of, so it does not jump.
+        if holding, !typed.isEmpty { size = min(size, size * (w - 34) / TextLayerView.size(of: pale!, size).width) }
+        // Past that it scrolls. A thought is a whole sentence, so it stays as large as the line under it.
+        if !typed.isEmpty { size = max(min(size, holding ? max(13, min(h * 0.14, 20)) : 13), min(size, size * (w - 34) / TextLayerView.size(of: typed, size).width)) }
         let font = roundedFont(size, .bold)
         let minutes = model.lastDuration / 60
-        let hint = minutes >= 1 && minutes == minutes.rounded() ? "\(Int(minutes)) min" : "25 min"
+        let hint = pale ?? (minutes >= 1 && minutes == minutes.rounded() ? "\(Int(minutes)) min" : "25 min")
         let centered = NSMutableParagraphStyle()
         centered.alignment = .center
+        centered.lineBreakMode = .byTruncatingTail
         if field.font != font {
             field.font = font
             if let editor = field.currentEditor() as? NSTextView { editor.font = font; editor.typingAttributes[.font] = font }
         }
         field.textColor = theme.ink(finished: false)
         field.placeholderAttributedString = NSAttributedString(string: hint, attributes: [
-            .font: font, .foregroundColor: theme.ink(finished: false).withAlphaComponent(0.35), .paragraphStyle: centered])
+            .font: font, .foregroundColor: theme.ink(finished: false).withAlphaComponent(pale == nil ? 0.35 : 0.5), .paragraphStyle: centered])
         let fieldHeight = ceil(field.cell!.cellSize.height), chipHeight = chips.first?.frame.height ?? 0
         // The row under the field holds either the quick times or what was understood.
-        let thanks = typed.isEmpty && !showChips ? praise : nil
+        let thanks = holding ? (model.hasTimer && !model.finished ? "You get it back at the end" : "It waits in the menu") : offered?.note ?? (typed.isEmpty && !showChips ? praise : nil)
         let row = h >= 70 && (showChips || !typed.isEmpty || thanks != nil)
         let stack = row ? fieldHeight + 4 + chipHeight : fieldHeight
         let bottom = (h - stack) / 2
         if h >= 70 {
-            words.note = delegate?.describe(typed) ?? ""
-            if let thanks { words.note = thanks }
+            words.note = thanks ?? delegate?.describe(typed) ?? ""
+            if thanks != nil { words.noteIcon = nil }
             words.noteMiddle = max(bottom, 5) + chipHeight / 2
         }
-        field.frame = NSRect(x: 10, y: (bottom + stack - fieldHeight).rounded(), width: w - 20, height: fieldHeight)
+        let side: CGFloat = holding ? max(10, min(14, h * 0.12)) : 10 // a long one scrolls, and not under the round corner
+        field.frame = NSRect(x: side, y: (bottom + stack - fieldHeight).rounded(), width: w - side * 2, height: fieldHeight)
         var x = (w - chipsWidth) / 2
         for chip in fitting {
             place(chip, x, max(bottom, 5) + chipHeight / 2)
@@ -431,6 +468,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
         switch command {
         case #selector(insertNewline(_:)): delegate?.submit(field.stringValue)
         case #selector(cancelOperation(_:)): delegate?.cancelInput()
+        case #selector(moveUp(_:)) where holding, #selector(moveDown(_:)) where holding: return false
         case #selector(moveUp(_:)): step(1)
         case #selector(moveDown(_:)): step(-1)
         default: return false
@@ -508,7 +546,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
         let p = superview.map { convert(point, from: $0) } ?? point
         guard bounds.contains(p) else { return nil }
         // Edges resize even where a button or the text field reaches them.
-        if !model.finished, !edges(at: p).isEmpty { return self }
+        if !model.finished || holding, !edges(at: p).isEmpty { return self }
         let hit = super.hitTest(point) ?? self
         return hit is CapsuleButton ? hit : nearbyButton(p) ?? hit
     }
@@ -535,12 +573,12 @@ final class TimerView: NSView, NSTextFieldDelegate {
     }
 
     override func mouseDown(with event: NSEvent) {
-        if model.finished { drag = nil; delegate?.stopAlarm(); return }
+        if model.finished, !holding { drag = nil; delegate?.stopAlarm(); return }
         guard let window else { return }
         let e = edges(at: convert(event.locationInWindow, from: nil))
         drag = e.isEmpty ? .move(window.frame, NSEvent.mouseLocation) : .resize(e, window.frame, NSEvent.mouseLocation)
         dragged = false
-        if e.isEmpty, model.phase == .timer { pressed = true }
+        if e.isEmpty, model.phase == .timer, !holding { pressed = true }
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -565,6 +603,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
         switch drag {
         case .move:
             if dragged { delegate?.windowMoved() }
+            else if holding { break } // typing goes on
             else if model.phase == .timer { delegate?.togglePause() }
             else if model.phase == .input, field.currentEditor() == nil { delegate?.focusInput() }
         case .resize: showsSize = false; if dragged { delegate?.windowResized() }
@@ -584,7 +623,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
             delegate?.scale(by: 1 + dy * (event.hasPreciseScrollingDeltas ? 0.008 : 0.06))
             return
         }
-        guard !model.finished else { return }
+        guard !model.finished, !holding else { return }
         scrolled += event.hasPreciseScrollingDeltas ? dy / 40 : dy
         let steps = Int(scrolled)
         guard steps != 0 else { return }

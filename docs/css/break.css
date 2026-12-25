@@ -1,0 +1,28 @@
+/* Pip on a pile of cards. */
+#break { padding: clamp(56px, 9svh, 100px) 24px clamp(56px, 8svh, 90px); text-align: center; overflow-x: clip; }
+#break .topics { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 10px; max-width: 760px; margin: 26px auto 0; position: relative; z-index: 6; }
+#break .topics button { padding: 12px 20px 13px; border-radius: 99px; font-weight: 680; font-size: 17px; line-height: 1.2; background: linear-gradient(#fff, #f6f3f4); box-shadow: inset 0 1px 0 #fff, 0 0 0 .5px rgb(31 27 60 / .12), 0 3px 0 #d3cbd2, 0 9px 16px -4px rgb(31 27 60 / .2); transition: transform .12s, box-shadow .12s, background .2s, color .2s; }
+#break .topics button:active, #break .topics button[aria-pressed=true] { transform: translateY(2.5px); }
+#break .topics button[aria-pressed=true] { color: #fff; background: linear-gradient(#c21d3c, #d32a49); box-shadow: inset 0 2px 4px rgb(110 6 34 / .5), 0 .5px 0 #a3142f; }
+
+#break .table { --w: clamp(300px, min(33vw, 46svh), 420px); --p: calc(var(--w) * .37); position: relative; width: var(--w); margin: calc(var(--p) * 1.06 + 26px) auto 0; }
+.hatted #break .table { margin-top: calc(var(--p) * 1.32 + 26px); }
+#break .seat { position: absolute; z-index: 45; width: var(--p); left: 50%; translate: -50%; bottom: calc(100% - var(--p) * .05); }
+#break .pile { display: block; position: relative; width: 100%; aspect-ratio: 1.62; padding: 0; perspective: 1400px; border-radius: 22px; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#break .card { position: absolute; inset: 0; transition: transform .42s var(--spring); } #break .card.held { transition: none; cursor: grabbing; }
+#break .turn { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .46s var(--out) .1s; }
+#break .card.up .turn { transform: rotateX(-180deg); }
+#break .turn > * { position: absolute; inset: 0; border-radius: 22px; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: inset 0 1.5px 0 rgb(255 255 255 / .8), inset 0 0 0 .5px rgb(31 27 60 / .12), 0 1.5px 2px rgb(31 27 60 / .12), 0 16px 26px -14px rgb(31 27 60 / .36); }
+#break .back { background: linear-gradient(#fff, #f7f3f4); }
+#break .back::before { content: ""; position: absolute; inset: 14px; border-radius: 12px; background: linear-gradient(#ffa49a, #fb6f7f); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35); }
+/* His eyes, shut: he is on a break too. */
+#break .back::after { content: ""; position: absolute; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' fill='none' stroke='%23fff' stroke-width='7' stroke-linecap='round'%3E%3Cpath d='M12 16c4 9 18 9 22 0M66 16c4 9 18 9 22 0'/%3E%3C/svg%3E") center / 30% no-repeat; }
+#break .front { transform: rotateX(180deg); padding: 24px 26px 20px; text-align: left; display: flex; flex-direction: column; background: #fffdfa; }
+#break .front b { font: 700 15px/1 var(--round); color: color-mix(in srgb, var(--paper) 62%, #201a2c); display: flex; align-items: center; gap: 8px; } #break .front b::before { content: ""; width: 10px; aspect-ratio: 1; border-radius: 50%; background: var(--paper); }
+#break .front p { font: 700 28px/1.14 ui-serif, "New York", Charter, Georgia, serif; letter-spacing: -.012em; margin: auto 0; text-wrap: balance; color: var(--ink); }
+#break .front small { font: 400 15px/1 ui-serif, "New York", Charter, Georgia, serif; color: var(--soft); border-top: 1px solid rgb(31 27 60 / .14); padding-top: 13px; }
+#break .last b, #break .last small { display: none; } #break .last p { text-align: center; }
+#break .note { font-size: 15px; line-height: 1.45; color: var(--words-soft); max-width: 27em; margin: 48px auto 0; text-wrap: balance; }
+@media (max-width: 760px) { #break .topics { gap: 11px 8px; } #break .topics button { padding: 12px 16px 13px; } #break .table { --w: min(100%, 350px); --p: 128px; } #break .pile { aspect-ratio: 1.38; } #break .front { padding: 22px 22px 18px; } }
+@media (prefers-reduced-motion: reduce) { #break .card, #break .turn, #break .topics button { transition: none; } }
+@media (max-width: 350px) { #break .front p { font-size: 21px; } }

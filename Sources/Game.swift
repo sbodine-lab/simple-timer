@@ -5,19 +5,25 @@ enum DaySize: Int, CaseIterable {
     case light = 2, medium = 4, heavy = 6
     var title: String { switch self { case .light: "Light"; case .medium: "Medium"; case .heavy: "Heavy" } }
     var icon: String { switch self { case .light: "light"; case .medium: "medium"; case .heavy: "heavy" } }
-    /// What joins the street once the goal is met.
-    /// Starting from its own one and taking turns, so a week of good days is not a row of Ferris wheels.
-    func prize(after days: Int) -> String {
-        let all = ["balloon", "wheel", "castle"]
-        return all[(DaySize.allCases.firstIndex(of: self)! + days) % all.count]
+    /// What joins the street once the goal is met, one landmark for each day.
+    static let landmarks = ["balloon", "wheel", "castle", "windmill", "fountain", "carousel", "treehouse", "clocktower"]
+    private var first: Int { DaySize.allCases.firstIndex(of: self)! }
+    /// The one the town has the fewest of, looking from its own one on. So all eight come before one comes again.
+    func prize(standing: [String]) -> String {
+        let turns = Self.landmarks.indices.map { Self.landmarks[(first + $0) % Self.landmarks.count] }, had = turns.map { l in standing.filter { $0 == l }.count }
+        return turns[had.firstIndex(of: had.min()!)!]
     }
+    /// How version 9 chose, out of three. Days from before nothing was saved for keep what they have.
+    func prize(after days: Int) -> String { Self.landmarks[(first + days) % 3] }
 }
 
 /// What a session is for. Each one puts up its own kind of building.
 struct Label: Equatable { var name: String; var icon: String }
 
-/// `flag` is for one that finished what it set out to.
-struct Session: Equatable { var at: Date; var seconds: Double; var label: String; var icon: String; var flag = false }
+/// `flag` is for one that finished what it set out to. `turn` is how many of its kind stood before it, which picks its color.
+/// Sessions from before version 10 have no turn, and keep the look they had.
+/// `day` is the day it counted for where you were then, so a trip to another time zone never takes a finished day apart. Older ones have none.
+struct Session: Equatable { var at: Date; var seconds: Double; var label: String; var icon: String; var flag = false; var turn: Int?; var day: String? }
 
 /// Every finished session builds a home that stays in your town, and brings Pip closer to a gift.
 final class Game {
@@ -26,15 +32,23 @@ final class Game {
     /// Finishing what you set out to counts sooner than just putting in the time.
     static let shortest: Double = 600, shortestDone: Double = 180
     static let usual = [Label(name: "Work", icon: "tower"), Label(name: "School", icon: "school"), Label(name: "Personal", icon: "home")]
-    private static let spare = ["bank", "hall", "lighthouse", "shop", "cabin", "tower"]
+    private static let spare = ["bank", "hall", "lighthouse", "shop", "cabin", "tower", "library", "lab", "studio", "gym", "castle", "wheel", "balloon", "cafe", "greenhouse", "hospital", "courthouse", "theater", "stadium", "workshop"]
+    /// Every building a kind of work can put up, with a word for each, in the order they are offered.
+    static let buildings: [(icon: String, name: String)] = [("home", "Home"), ("tower", "Tower"), ("school", "School"), ("bank", "Bank"), ("shop", "Shop"), ("cabin", "Cabin"), ("library", "Library"),
+        ("lab", "Observatory"), ("studio", "Studio"), ("gym", "Gym"), ("lighthouse", "Lighthouse"), ("hall", "Hall"), ("castle", "Castle"), ("wheel", "Big wheel"), ("balloon", "Balloon"),
+        ("cafe", "Café"), ("greenhouse", "Greenhouse"), ("hospital", "Hospital"), ("courthouse", "Courthouse"), ("theater", "Theater"), ("stadium", "Stadium"), ("workshop", "Workshop")]
+
+    static func building(named icon: String) -> String { buildings.first { $0.icon == icon }?.name ?? "Home" }
 
     private let defaults: UserDefaults
     var store: UserDefaults { defaults }
-    private let calendar: Calendar
+    private(set) var calendar: Calendar
     var now: () -> Date = Date.init
     private(set) var sessions: [Session]
     private(set) var labels: [Label]
-    private var goals: [String: Int]
+    private(set) var goals: [String: Int]
+    /// The landmark each day has earned, by day.
+    private var prizes: [String: String] = [:]
     /// A break runs like any timer but builds nothing. It lasts for one timer.
     var onBreak: Bool { didSet { defaults.set(onBreak, forKey: "game.break") } }
 
@@ -47,14 +61,20 @@ final class Game {
     }
     /// From what is saved. Also after going back to a backup.
     func load() {
+        if defaults.object(forKey: "town.since10") == nil { defaults.set(Date().timeIntervalSince1970, forKey: "town.since10") }
+        prizes = defaults.dictionary(forKey: "game.prizes") as? [String: String] ?? [:]
         sessions = (defaults.array(forKey: "game.sessions") as? [[String: Any]] ?? []).compactMap {
             guard let at = $0["at"] as? Double, let s = $0["s"] as? Double else { return nil }
-            return Session(at: Date(timeIntervalSince1970: at), seconds: s, label: $0["label"] as? String ?? "", icon: Self.named($0["icon"] as? String ?? ""), flag: $0["flag"] as? Bool ?? false)
+            return Session(at: Date(timeIntervalSince1970: at), seconds: s, label: $0["label"] as? String ?? "", icon: Self.named($0["icon"] as? String ?? ""), flag: $0["flag"] as? Bool ?? false, turn: turn(at, $0["turn"] as? Int), day: $0["day"] as? String)
         }
         let saved = (defaults.array(forKey: "game.labels") as? [[String]] ?? []).filter { $0.count == 2 }.map { Label(name: $0[0], icon: Self.named($0[1])) }
         labels = saved.isEmpty ? Self.usual : saved
         goals = defaults.dictionary(forKey: "game.goals") as? [String: Int] ?? [:]
+        moveIn()
     }
+
+    /// Nothing for a session from before version 10 first ran, so what it built stays as it is.
+    private func turn(_ at: Double, _ turn: Int?) -> Int? { at < defaults.double(forKey: "town.since10") ? nil : turn ?? Int(at) }
 
     /// Version 3.0 saved emoji. Anything unknown becomes a house.
     private static func named(_ icon: String) -> String {
@@ -75,27 +95,30 @@ final class Game {
     }
     private var days: [Int: String] = [:]
     private func dayOf(_ date: Date) -> String {
-        let c = calendar.dateComponents([.year, .month, .day], from: date.addingTimeInterval(-4 * 3600))
+        let c = calendar.dateComponents([.year, .month, .day], from: Daily.day(date, calendar))
         return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
     }
+    func day(of s: Session) -> String { s.day ?? day(s.at) }
+    /// The Mac is in another time zone now.
+    func moved(to c: Calendar = .current) { calendar = c; days = [:] }
     private func daysAgo(_ n: Int) -> Date { calendar.date(byAdding: .day, value: -n, to: now())! }
 
     var size: DaySize {
         get { DaySize(rawValue: goals[day(now())] ?? defaults.integer(forKey: "game.size")) ?? .light }
         set {
-            goals[day(now())] = newValue.rawValue
+            earning(day(now())) { goals[day(now())] = newValue.rawValue }
             defaults.set(newValue.rawValue, forKey: "game.size")
             defaults.set(goals, forKey: "game.goals")
         }
     }
-    func sessions(on date: Date) -> [Session] { let d = day(date); return sessions.filter { day($0.at) == d } }
+    func sessions(on date: Date) -> [Session] { let d = day(date); return sessions.filter { day(of: $0) == d } }
     var today: [Session] { sessions(on: now()) }
     var goalMet: Bool { today.count >= size.rawValue }
 
     /// Days with the goal met, going back. Today only ever adds to it, and one day off in seven does not break it.
     var streak: Int {
         var counts: [String: Int] = [:]
-        for s in sessions { counts[day(s.at), default: 0] += 1 }
+        for s in sessions { counts[day(of: s), default: 0] += 1 }
         func met(_ n: Int) -> Bool {
             let d = day(daysAgo(n))
             guard let count = counts[d], let goal = goals[d] else { return false }
@@ -110,66 +133,43 @@ final class Game {
 
     // MARK: Pip
 
-    /// Everything there is to wear: what the season brings, what was kept from earlier ones, and what sessions earn.
-    var gifts: [Gift] { let kept = store.stringArray(forKey: "pip.kept") ?? []; return Gift.extras.filter { $0 == holiday?.outfit || kept.contains($0.id) } + Gift.all }
+    // What he has and has on is in Presents.swift.
+
     /// The most sessions there have ever been, so removing one never takes a gift back.
     var best: Int { max(sessions.count, defaults.integer(forKey: "game.best")) }
-    var nextGift: Gift? { gifts.first { $0.at > best } }
-    func has(_ g: Gift) -> Bool { best >= g.at }
-    /// Just unlocked by the last session.
-    var newGift: Gift?
-
-    private(set) var wearing: [String] {
-        get {
-            let have = gifts, on = (defaults.stringArray(forKey: "pip.wearing") ?? []).filter { id in have.contains { $0.id == id } }
-            // The outfit of the season goes over what is on that spot, without taking it away.
-            guard let o = seasonal else { return on + tone.mark }
-            return on.filter { id in id != o.id && !have.contains { $0.id == id && $0.spot == o.spot } } + [o.id] + tone.mark
-        }
-        set { defaults.set(newValue.filter { !$0.hasPrefix("tone-") }, forKey: "pip.wearing") }
-    }
-    private var seasonal: Gift? { defaults.bool(forKey: "pip.noSanta") ? nil : holiday?.outfit }
-    /// A new season starts with its own outfit on and its own alarm.
-    func turnSeason() {
-        let now = holiday?.rawValue ?? ""
-        guard defaults.string(forKey: "holiday.now") ?? "" != now else { return }
-        defaults.set(now, forKey: "holiday.now")
-        defaults.removeObject(forKey: "pip.noSanta")
-    }
-    var tone: Pip.Tone {
-        get { Pip.Tone(rawValue: defaults.string(forKey: "pip.tone") ?? "") ?? .coral }
-        set { defaults.set(newValue.rawValue, forKey: "pip.tone") }
-    }
-    /// One thing in each spot.
-    func wear(_ g: Gift, _ on: Bool) {
-        guard has(g) else { return }
-        let o = holiday?.outfit
-        if g == o { defaults.set(!on, forKey: "pip.noSanta"); return }
-        if g.spot == o?.spot, on { defaults.set(true, forKey: "pip.noSanta") }
-        let saved = defaults.stringArray(forKey: "pip.wearing") ?? []
-        wearing = saved.filter { id in id != g.id && !(on && (Gift.extras + Gift.all).contains { $0.id == id && $0.spot == g.spot }) } + (on ? [g.id] : [])
-    }
+    /// What the last session brought besides its building, from the work or the season. Shown once.
+    var got: [Gift] = []
+    /// The last session brought a present.
+    var came = false
+    /// How Pip shows that the last session is over: once round for a goal or a whole day, and something small for any other.
+    private(set) var finishing = Finish.hop
 
     // MARK: The town
 
     /// Everything ever built, in order, with a landmark for each day that met its goal.
-    var town: [(icon: String, flag: Bool, session: Session?)] {
-        var all: [(String, Bool, Session?)] = starter.map { [($0, false, nil)] } ?? [], today = "", count = 0, met = 0
+    var town: [(icon: String, flag: Bool, session: Session?)] { town(of: sessions[...]) }
+    /// The town as it was after the first of them.
+    func town(of sessions: ArraySlice<Session>) -> [(icon: String, flag: Bool, session: Session?)] {
+        var all: [(String, Bool, Session?)] = starter.map { [($0, false, nil)] } ?? [], counts: [String: Int] = [:], met = 0
         for s in sessions {
-            let d = day(s.at)
-            if d != today { today = d; count = 0 }
-            count += 1
+            let d = day(of: s)
+            counts[d, default: 0] += 1
             all.append((s.icon, s.flag, s))
-            if let goal = goals[d], count == goal, let size = DaySize(rawValue: goal) { all.append((size.prize(after: met), false, nil)); met += 1 }
+            if let goal = goals[d], counts[d] == goal, let size = DaySize(rawValue: goal) { all.append((prizes[d] ?? size.prize(after: met), false, nil)); met += 1 }
         }
         return all
     }
-    /// What finishing today puts up.
-    var prize: String {
-        var counts: [String: Int] = [:]
-        for s in sessions { counts[day(s.at), default: 0] += 1 }
-        counts[day(now())] = nil
-        return size.prize(after: counts.filter { d, n in goals[d].map { n >= $0 && DaySize(rawValue: $0) != nil } ?? false }.count)
+    private var landmarks: [String] { town.filter { $0.session == nil }.map(\.icon) }
+    /// What finishing today puts up, or what it has put up.
+    var prize: String { prizes[day(now())] ?? (goalMet ? landmarks.last : nil) ?? size.prize(standing: landmarks) }
+    /// The moment a day's goal is met its landmark is picked and written down, and from then on it is that day's.
+    private func earning(_ d: String, _ change: () -> Void) {
+        func size() -> DaySize? { goals[d].flatMap { g in sessions.filter { day(of: $0) == d }.count >= g ? DaySize(rawValue: g) : nil } }
+        let before = size() == nil ? landmarks : nil
+        change()
+        guard let before, let size = size(), prizes[d] == nil else { return }
+        prizes[d] = size.prize(standing: before)
+        defaults.set(prizes, forKey: "game.prizes")
     }
     /// The home from the welcome. It is only ever given to a town with nothing in it, so nothing has to move.
     private(set) var starter: String? {
@@ -177,17 +177,18 @@ final class Game {
         set { defaults.set(newValue, forKey: "town.starter") }
     }
     func giveStarter() { if starter == nil, sessions.isEmpty { starter = "home" } }
-    var townName: String {
-        switch sessions.count { case ..<5: "Your camp"; case ..<15: "Your hamlet"; case ..<40: "Your village"; case ..<100: "Your town"; default: "Your city" }
+    var townSize: String { Self.townSize(sessions.count) }
+    static func townSize(_ built: Int) -> String {
+        switch built { case ..<5: "camp"; case ..<15: "hamlet"; case ..<40: "village"; case ..<100: "town"; default: "city" }
     }
 
     enum Mark { case none, some, met }
-    /// Seven days ending today.
+    /// Seven days ending today, each by the moment it began.
     var week: [(date: Date, mark: Mark)] { week(back: 0) }
     func week(back: Int) -> [(date: Date, mark: Mark)] {
         (back * 7..<back * 7 + 7).reversed().map { n in
             let date = daysAgo(n), count = sessions(on: date).count
-            return (date.addingTimeInterval(-4 * 3600), count == 0 ? .none : count >= goals[day(date)] ?? 1 ? .met : .some)
+            return (calendar.date(bySettingHour: 4, minute: 0, second: 0, of: Daily.day(date, calendar))!, count == 0 ? .none : count >= goals[day(date)] ?? 1 ? .met : .some)
         }
     }
 
@@ -197,43 +198,57 @@ final class Game {
     /// Returns what was built, or nothing for a break or a timer that is too short.
     func finish(worked: Double, label given: Label? = nil, done: Bool = false, at: Date? = nil) -> Session? {
         guard !onBreak, worked >= (done ? Self.shortestDone : Self.shortest) - 1 else { return nil }
-        let l = given ?? label, s = Session(at: at ?? now(), seconds: worked.rounded(), label: l.name, icon: l.icon, flag: done)
-        if goals[day(s.at)] == nil { goals[day(s.at)] = size.rawValue; defaults.set(goals, forKey: "game.goals") }
-        let before = best
-        sessions.append(s)
+        let l = given ?? label, at = at ?? now(), s = Session(at: at, seconds: worked.rounded(), label: l.name, icon: l.icon, flag: done, turn: turn(at.timeIntervalSince1970, sessions.filter { $0.icon == l.icon }.count), day: day(at)), d = day(at)
+        if goals[d] == nil { goals[d] = size.rawValue; defaults.set(goals, forKey: "game.goals") }
+        let before = best, boxes = waiting
+        earning(d) { sessions.append(s) }
         saveSessions()
         onBuilt(s)
         if sessions.count > before { defaults.set(sessions.count, forKey: "game.best") }
-        newGift = gifts.last { $0.at > before && $0.at <= best }
-        // One session during a holiday, and its outfit is Pip's for good.
-        let kept = defaults.stringArray(forKey: "pip.kept") ?? []
-        if let o = holiday?.outfit, !kept.contains(o.id) {
-            defaults.set(kept + [o.id], forKey: "pip.kept")
-            if newGift == nil { newGift = o; return s }
-        }
-        if let g = newGift { wear(g, true) }
+        got = receive()
+        came = waiting > boxes
+        finishing = done || sessions(on: s.at).count == goals[d] ? .lap : .small(nextMove())
         return s
     }
 
-    /// What the last session was for got done after all.
-    func plantFlag() {
-        guard !sessions.isEmpty else { return }
-        sessions[sessions.count - 1].flag = true
+    /// The same session went on, so what it built is bigger. Nil when there is nothing to add, or it was taken away.
+    func grow(_ s: Session, to seconds: Double) -> Session? {
+        guard let i = sessions.lastIndex(where: { $0.at == s.at }), seconds.rounded() > sessions[i].seconds else { return nil }
+        sessions[i].seconds = seconds.rounded()
         saveSessions()
+        return sessions[i]
     }
 
-    func remove(_ s: Session) {
-        guard let i = sessions.lastIndex(of: s) else { return }
+    /// What a session was for got done after all. Nothing happens when it was taken away again.
+    @discardableResult
+    func plantFlag(on s: Session) -> Session? {
+        guard let i = sessions.lastIndex(where: { $0.at == s.at }) else { return nil }
+        sessions[i].flag = true
+        saveSessions()
+        return sessions[i]
+    }
+
+    /// Where it stood, to put it back exactly there.
+    @discardableResult
+    func remove(_ s: Session) -> Int? {
+        guard let i = sessions.lastIndex(of: s) else { return nil }
+        defaults.set(best, forKey: "game.best")
         sessions.remove(at: i)
         saveSessions()
+        return i
     }
-    func putBack(_ s: Session) {
-        sessions.insert(s, at: sessions.firstIndex { $0.at > s.at } ?? sessions.count)
+    func putBack(_ s: Session, at i: Int? = nil) {
+        guard !sessions.contains(s) else { return }
+        sessions.insert(s, at: min(i ?? sessions.firstIndex { $0.at > s.at } ?? sessions.count, sessions.count))
         saveSessions()
     }
 
     private func saveSessions() {
-        defaults.set(sessions.map { ["at": $0.at.timeIntervalSince1970, "s": $0.seconds, "label": $0.label, "icon": $0.icon, "flag": $0.flag] as [String: Any] }, forKey: "game.sessions")
+        defaults.set(sessions.map { s in
+            var d: [String: Any] = ["at": s.at.timeIntervalSince1970, "s": s.seconds, "label": s.label, "icon": s.icon, "flag": s.flag]
+            d["turn"] = s.turn; d["day"] = s.day
+            return d
+        }, forKey: "game.sessions")
     }
 
     // MARK: Labels
@@ -244,15 +259,40 @@ final class Game {
     }
     var icon: String { onBreak ? "cup" : label.icon }
 
-    func addLabel(_ text: String) {
+    /// A different building for a kind of work, from the next session on.
+    func setIcon(_ l: Label, _ icon: String) {
+        guard let i = labels.firstIndex(of: l) else { return }
+        let was = label == l
+        labels[i].icon = icon
+        saveLabels()
+        if was { label = labels[i] }
+    }
+    func addLabel(_ text: String, icon: String? = nil) {
         let name = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(18))
         guard !name.isEmpty else { return }
         if let same = labels.first(where: { $0.name.lowercased() == name.lowercased() }) { label = same; return }
         guard labels.count < 8 else { return }
-        let new = Label(name: name, icon: Self.spare.first { i in !labels.contains { $0.icon == i } } ?? "home")
+        let new = Label(name: name, icon: icon ?? building(for: name))
         labels.append(new)
         saveLabels()
         label = new
+    }
+    /// What fits the name, or else the first one nobody has yet.
+    func building(for name: String) -> String { Kind.building(for: name) ?? Self.spare.first { i in !labels.contains { $0.icon == i } } ?? "home" }
+    /// Another name for the same kind of work. What was done under the old name moves along, so nothing is counted twice or lost.
+    @discardableResult
+    func rename(_ l: Label, _ text: String) -> Label? {
+        let name = Self.tidy(text, 18)
+        guard !name.isEmpty, name != l.name, let i = labels.firstIndex(of: l), !labels.contains(where: { $0 != l && $0.name.lowercased() == name.lowercased() }) else { return nil }
+        let was = label == l
+        labels[i].name = name
+        saveLabels()
+        if was { label = labels[i] }
+        if sessions.contains(where: { $0.label == l.name }) {
+            for n in sessions.indices where sessions[n].label == l.name { sessions[n].label = name }
+            saveSessions()
+        }
+        return labels[i]
     }
     /// Chosen in the welcome.
     func setLabels(_ new: [Label]) { guard !new.isEmpty else { return }; labels = new; saveLabels(); label = new[0] }
@@ -261,36 +301,6 @@ final class Game {
         labels.removeAll { $0 == l }
         saveLabels()
     }
-    func putBack(_ l: Label, at i: Int) { labels.insert(l, at: min(i, labels.count)); saveLabels() }
+    func putBack(_ l: Label, at i: Int) { guard !labels.contains(where: { $0.name == l.name }) else { return }; labels.insert(l, at: min(i, labels.count)); saveLabels() }
     private func saveLabels() { defaults.set(labels.map { [$0.name, $0.icon] }, forKey: "game.labels") }
-
-    enum Purpose: Equatable { case label(Label), rest }
-
-    /// Finds a label in what was typed: "45 min school", "25 for homework", "10 min break".
-    func purpose(in text: String) -> (Purpose, rest: String)? {
-        var words = text.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
-        if words.count > 40 { words = Array(words.prefix(20) + words.suffix(20)) } // as in splitAim
-        func plain(_ w: String) -> String { w.trimmingCharacters(in: CharacterSet(charactersIn: "#,.!()")) }
-        func means(_ w: String) -> Bool { isTime(w) || isTime("5 " + w) }
-        var found: Purpose?
-        if words.contains(where: { plain($0) == "break" }) {
-            found = .rest
-            words.removeAll { plain($0) == "break" }
-        } else {
-            let also = ["recruiting": ["recruiting", "ib", "banking", "interview", "interviews", "technicals"], "school": ["study", "studying", "homework", "class"], "work": ["job", "office", "meeting"], "projects": ["project"], "creative": ["writing", "design", "music"]]
-            search: for l in labels {
-                let name = l.name.lowercased().split(separator: " ").map(String.init)
-                if let i = words.indices.first(where: { words[$0...].prefix(name.count).map(plain) == name }), !name.allSatisfy(means) {
-                    words.removeSubrange(i..<i + name.count); found = .label(l); break
-                }
-                for w in [name.first ?? ""] + (also[name.last ?? ""] ?? []) where w.count > 1 && !means(w) {
-                    if let i = words.firstIndex(where: { plain($0) == w }) { words.remove(at: i); found = .label(l); break search }
-                }
-            }
-        }
-        guard let found else { return nil }
-        words.removeAll { w in w.allSatisfy(\.isLetter) && !means(w) && !["until", "till", "til", "by", "at", "noon", "midnight", "past", "am", "pm", "more", "add", "plus"].contains(w) }
-        if words.allSatisfy({ w in w.allSatisfy(\.isLetter) && !isTime(w) }) { words = [] }
-        return (found, words.joined(separator: " "))
-    }
 }

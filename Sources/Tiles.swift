@@ -90,32 +90,202 @@ final class DayTile: StandingButton {
     }
     required init?(coder: NSCoder) { fatalError() }
     override func draw(_ dirtyRect: NSRect) {
-        if on { Touch.well(bounds, radius: corner, dark: Touch.dark(effectiveAppearance)) }
+        if on { Touch.well(bounds, radius: corner, dark: Touch.dark(effectiveAppearance), fill: accent.withAlphaComponent(0.12)) }
         func put(_ s: String, _ font: NSFont, _ color: NSColor, _ y: CGFloat) {
             let a = NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color])
             a.draw(at: NSPoint(x: (bounds.width - a.size().width) / 2, y: y))
         }
         thing.place(NSRect(x: (bounds.width - 98) / 2, y: 48, width: 98, height: 98), Icon.at(98, day.icon).cgImage(forProposedRect: nil, context: nil, hints: nil))
-        put(day.title, roundedFont(16, .semibold), .labelColor, 30)
+        put(day.title, roundedFont(16, .semibold), on ? Look.accentWords : .labelColor, 30)
         put("\(day.rawValue) sessions", .systemFont(ofSize: 12), .secondaryLabelColor, 13)
     }
 }
 
 /// A kind of work and the building it puts up. Pick as many as you like.
 final class WorkTile: StandingButton {
-    private let icon: String, on: Bool
-    override var corner: CGFloat { 18 }
-    init(_ l: Label, on: Bool, press: @escaping () -> Void) {
-        icon = l.icon; self.on = on
+    enum Size { case tiny, small, big
+        /// The tile, its picture, how high that stands, and the words.
+        fileprivate var look: (NSSize, CGFloat, CGFloat, CGFloat, CGFloat) {
+            switch self {
+            case .tiny: (NSSize(width: 77, height: 69), 44, 22, 11, 6)
+            case .small: (NSSize(width: 88, height: 96), 62, 28, 12, 10)
+            case .big: (NSSize(width: 86, height: 112), 76, 32, 13, 13)
+            }
+        }
+    }
+    private let icon: String, on: Bool, big: Size
+    override var corner: CGFloat { big == .tiny ? 14 : 18 }
+    init(_ l: Label, on: Bool, size: Size = .big, press: @escaping () -> Void) {
+        icon = l.icon; self.on = on; big = size
         super.init(l.name, says: l.name, on: on, press: press)
-        size(86, 112)
+        self.size(size.look.0.width, size.look.0.height)
     }
     required init?(coder: NSCoder) { fatalError() }
     override func draw(_ dirtyRect: NSRect) {
-        if on { Touch.well(bounds, radius: corner, dark: Touch.dark(effectiveAppearance), fill: accent.withAlphaComponent(0.12)) }
-        thing.place(NSRect(x: 5, y: 32, width: 76, height: 76), Icon.at(76, icon).cgImage(forProposedRect: nil, context: nil, hints: nil))
-        let a = NSAttributedString(string: title, attributes: [.font: roundedFont(13, .semibold), .foregroundColor: on ? accent : NSColor.labelColor])
-        a.draw(at: NSPoint(x: (bounds.width - a.size().width) / 2, y: 13))
+        let (_, side, up, letters, low) = big.look
+        if on { Touch.well(bounds.insetBy(dx: big == .tiny ? 2 : 0, dy: big == .tiny ? 1 : 0), radius: corner, dark: Touch.dark(effectiveAppearance), fill: accent.withAlphaComponent(0.12)) }
+        thing.place(NSRect(x: (bounds.width - side) / 2, y: up, width: side, height: side), Icon.at(side, icon).cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let p = NSMutableParagraphStyle(), room = bounds.width - 6
+        p.alignment = .center; p.lineBreakMode = .byTruncatingTail
+        var a = NSAttributedString(), s = letters
+        repeat { a = NSAttributedString(string: title, attributes: [.font: roundedFont(s, .semibold), .foregroundColor: on ? Look.accentWords : NSColor.labelColor, .paragraphStyle: p]); s -= 0.5 } while a.size().width > room && s >= 9.5
+        a.draw(with: NSRect(x: 3, y: low, width: room, height: a.size().height), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+    }
+}
+
+/// Which building a kind of work puts up: the one now. A click opens all of them.
+final class BuildingPicker: SoftButton {
+    private(set) var icon: String
+    private let side: CGFloat
+    private var face: QuietFace!, open: NSPopover?
+    override var corner: CGFloat { bounds.height / 2 }
+    override func feel(near: Bool, down: Bool) { face.feel(near: near, down: down) }
+    init(_ icon: String, side: CGFloat = 26, picked: @escaping (String) -> Void) {
+        self.icon = icon; self.side = side
+        var tell: () -> Void = {}
+        super.init("", press: { tell() })
+        tell = { [weak self] in
+            guard let self else { return }
+            open = BuildingGrid.show(from: self, self.icon) { [weak self] i in self?.show(i); picked(i) }
+        }
+        face = QuietFace(in: layer!, rests: 1)
+        setFrameSize(NSSize(width: side + 26, height: side + 8))
+        size(side + 26, side + 8)
+        toolTip = "Pick its building"
+        say()
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    /// It goes along with the name while that is being typed.
+    func show(_ i: String) { guard i != icon else { return }; icon = i; say(); needsDisplay = true }
+    private func say() { setAccessibilityLabel("Building: " + Game.building(named: icon)) }
+    override func draw(_ dirtyRect: NSRect) {
+        let i = Icon.at(side, icon, small: true), v = symbol("chevron.down", 8, .bold, .secondaryLabelColor)
+        face.draw(self, surface: bounds, scale: window?.backingScaleFactor ?? 2) { b in
+            i.draw(in: NSRect(x: 7, y: (b.height - side) / 2, width: side, height: side))
+            v.map { $0.draw(in: NSRect(x: b.width - 8 - $0.size.width, y: (b.height - $0.size.height) / 2, width: $0.size.width, height: $0.size.height)) }
+        }
+    }
+}
+
+/// Every building there is, as pictures. The name of the one you are at stands on top.
+final class BuildingGrid: NSView {
+    private final class Tile: StandingButton {
+        let icon: String
+        var on = false { didSet { if on != oldValue { needsDisplay = true } } }
+        /// The arrow keys are here.
+        var at = false { didSet { if at != oldValue { feel(near: at, down: false) } } }
+        var near: () -> Void = {}
+        override var corner: CGFloat { 14 }
+        init(_ icon: String, _ name: String, on: Bool, press: @escaping () -> Void) {
+            self.icon = icon; self.on = on
+            super.init(name, says: name, on: on, press: press)
+            setFrameSize(NSSize(width: BuildingGrid.side, height: BuildingGrid.side))
+        }
+        required init?(coder: NSCoder) { fatalError() }
+        override var acceptsFirstResponder: Bool { false } // the keys belong to the grid
+        override func mouseEntered(with event: NSEvent) { super.mouseEntered(with: event); near() }
+        override func draw(_ dirtyRect: NSRect) {
+            if on { Touch.well(bounds.insetBy(dx: 1, dy: 1), radius: corner, dark: Touch.dark(effectiveAppearance), fill: accent.withAlphaComponent(0.14)) }
+            thing.place(bounds.insetBy(dx: 6, dy: 6), Icon.at(bounds.width - 12, icon, small: true).cgImage(forProposedRect: nil, context: nil, hints: nil))
+        }
+    }
+    static let side: CGFloat = 58, columns = 6
+    private var tiles: [Tile] = [], at = 0
+    private let name = NSTextField(labelWithString: ""), picked: (String) -> Void
+
+    init(_ icon: String, picked: @escaping (String) -> Void) {
+        self.picked = picked
+        let all = Game.buildings, n = Self.columns, rows = (all.count + n - 1) / n, side = Self.side, gap: CGFloat = 2, edge: CGFloat = 14, top: CGFloat = 40
+        let wide = edge * 2 + CGFloat(n) * side + CGFloat(n - 1) * gap, high = top + CGFloat(rows) * (side + gap) - gap + edge
+        super.init(frame: NSRect(x: 0, y: 0, width: wide, height: high))
+        widthAnchor.constraint(equalToConstant: wide).isActive = true
+        heightAnchor.constraint(equalToConstant: high).isActive = true
+        name.font = roundedFont(14, .semibold)
+        name.alignment = .center
+        name.frame = NSRect(x: edge, y: high - 32, width: wide - edge * 2, height: 20)
+        addSubview(name)
+        for (i, b) in all.enumerated() {
+            let row = i / n, inRow = min(n, all.count - row * n), start = (wide - CGFloat(inRow) * (side + gap) + gap) / 2
+            let t = Tile(b.icon, b.name, on: b.icon == icon) { [weak self] in self?.pick(i) }
+            t.setFrameOrigin(NSPoint(x: start + CGFloat(i % n) * (side + gap), y: high - top - CGFloat(row) * (side + gap) - side))
+            t.near = { [weak self] in self?.look(i, keys: false) }
+            tiles.append(t)
+            addSubview(t)
+        }
+        look(all.firstIndex { $0.icon == icon } ?? 0, keys: false)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel("Buildings")
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func look(_ i: Int, keys: Bool) {
+        if tiles.indices.contains(at) { tiles[at].at = false }
+        at = i
+        tiles[i].at = keys
+        name.stringValue = Game.buildings[i].name
+    }
+    private func pick(_ i: Int) {
+        for (n, t) in tiles.enumerated() { t.on = n == i }
+        look(i, keys: false)
+        picked(tiles[i].icon)
+    }
+    override var acceptsFirstResponder: Bool { true }
+    override func keyDown(with event: NSEvent) {
+        let n = Self.columns
+        switch event.keyCode {
+        case 123: look(max(0, at - 1), keys: true)
+        case 124: look(min(tiles.count - 1, at + 1), keys: true)
+        case 125, 126: // straight up or down, also into the shorter last row
+            let from = tiles[at].frame, row = at / n + (event.keyCode == 125 ? 1 : -1)
+            if let i = tiles.indices.filter({ $0 / n == row }).min(by: { abs(tiles[$0].frame.midX - from.midX) < abs(tiles[$1].frame.midX - from.midX) }) { look(i, keys: true) }
+        case 36, 49, 76: tiles[at].performClick(nil)
+        default: super.keyDown(with: event)
+        }
+    }
+
+    /// Opens next to something and closes with the choice.
+    @discardableResult
+    static func show(from v: NSView, _ icon: String, picked: @escaping (String) -> Void) -> NSPopover {
+        let p = NSPopover(), c = NSViewController()
+        let grid = BuildingGrid(icon) { [weak p] i in p?.close(); picked(i) }
+        c.view = grid
+        p.contentViewController = c
+        p.behavior = .transient
+        p.animates = false
+        p.show(relativeTo: v.bounds, of: v, preferredEdge: .minY)
+        DispatchQueue.main.async { grid.window?.makeFirstResponder(grid) }
+        return p
+    }
+}
+
+/// The name over the town. A click opens what there is to do with it.
+final class SignButton: SoftButton {
+    private let ink: NSColor
+    override var corner: CGFloat { 11 }
+    override func feel(near: Bool, down: Bool) { hint = near || down }
+    private var hint = false { didSet { if hint != oldValue { needsDisplay = true } } }
+    private let letters: NSFont
+    init(_ name: String, ink: NSColor, width: CGFloat, press: @escaping () -> Void) {
+        self.ink = ink
+        var s: CGFloat = 24
+        while s > 17, NSAttributedString(string: name, attributes: [.font: roundedFont(s, .bold)]).size().width > width - 30 { s -= 1 }
+        letters = roundedFont(s, .bold)
+        super.init(name, press: press)
+        size(min(width, ceil(words.size().width) + 34), 34)
+        toolTip = "Name it, save a postcard"
+        setAccessibilityLabel(name + ", town menu")
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    private var words: NSAttributedString {
+        let p = NSMutableParagraphStyle(); p.lineBreakMode = .byTruncatingTail
+        return NSAttributedString(string: title, attributes: [.font: letters, .foregroundColor: ink, .paragraphStyle: p])
+    }
+    override func draw(_ dirtyRect: NSRect) {
+        // On the sky there is no page to stand out from, so it lies on a thin piece of light instead.
+        if hint { ((ink.usingColorSpace(.sRGB)?.redComponent ?? 0) > 0.5 ? NSColor.black.withAlphaComponent(0.16) : NSColor.white.withAlphaComponent(0.38)).setFill(); NSBezierPath(roundedRect: bounds, xRadius: 11, yRadius: 11).fill() }
+        let w = words, h = w.size().height, wide = min(ceil(w.size().width), bounds.width - 28)
+        w.draw(with: NSRect(x: 8, y: (bounds.height - h) / 2, width: wide, height: h), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        symbol("chevron.down", 10, .bold, ink.withAlphaComponent(hint ? 1 : 0.72)).map { $0.draw(in: NSRect(x: 8 + wide + 6, y: (bounds.height - $0.size.height) / 2 - 1, width: $0.size.width, height: $0.size.height)) }
     }
 }
 
@@ -129,61 +299,17 @@ final class ToneDot: StandingButton {
         size(36, 36)
     }
     required init?(coder: NSCoder) { fatalError() }
-    static func row(_ app: AppDelegate, _ then: @escaping () -> Void) -> NSStackView {
+    static func row(_ app: AppDelegate, gap: CGFloat = 6, _ then: @escaping () -> Void) -> NSStackView {
         let v = NSStackView(views: Pip.Tone.allCases.map { t in
             ToneDot(t, on: t == app.game.tone) { app.game.tone = t; app.dressPip(); app.sounds.play(.pip); then() }
         })
-        v.spacing = 10
+        v.spacing = gap
         return v
     }
     override func draw(_ dirtyRect: NSRect) {
         let r = bounds.insetBy(dx: on ? 7 : 6, dy: on ? 7 : 6)
         if on { Touch.well(bounds, radius: corner, dark: Touch.dark(effectiveAppearance), fill: tone.color.withAlphaComponent(0.26)) }
         thing.place(r, Touch.picture(r.size) { Touch.bead($0, tone.color); Touch.rim($0, $0.height / 2, NSColor(white: 1, alpha: 0.5), from: 1, to: 0.4) })
-    }
-}
-
-/// Something for Pip to wear. Until it is earned, it is a pale shape with the number of sessions it takes.
-final class GiftTile: SoftButton {
-    override var swell: CGFloat { has ? 1.09 : 1 }
-    private var thing: Thing?
-    override func feel(near: Bool, down: Bool) { thing?.to(near: near, down: down) }
-    static let side = NSSize(width: 60, height: 66)
-    private let gift: Gift, has: Bool, on: Bool
-    override var corner: CGFloat { 16 }
-    init(_ gift: Gift, has: Bool, on: Bool, press: @escaping () -> Void) {
-        self.gift = gift; self.has = has; self.on = on
-        super.init(gift.title, press: press)
-        setFrameSize(Self.side)
-        if has { thing = Thing(in: layer!) }
-        toolTip = has ? gift.title.prefix(1).uppercased() + gift.title.dropFirst() : "After \(gift.at) session\(gift.at == 1 ? "" : "s")"
-        setAccessibilityLabel(has ? "\(gift.title), \(on ? "wearing" : "not wearing")" : "\(gift.title), after \(gift.at) sessions")
-        size(Self.side.width, Self.side.height)
-    }
-    required init?(coder: NSCoder) { fatalError() }
-
-    private static var shapes: [String: NSImage] = [:]
-    /// The same drawing with all its color taken out.
-    private static func shape(_ name: String) -> NSImage {
-        if let s = shapes[name] { return s }
-        let i = Icon.small(name), s = NSImage(size: i.size)
-        s.lockFocus()
-        i.draw(in: NSRect(origin: .zero, size: i.size))
-        NSColor.gray.set()
-        NSRect(origin: .zero, size: i.size).fill(using: .sourceAtop)
-        s.unlockFocus()
-        shapes[name] = s
-        return s
-    }
-    override func draw(_ dirtyRect: NSRect) {
-        // What Pip has on is out of its place.
-        if on { Touch.well(bounds.insetBy(dx: 2, dy: 3), radius: corner, dark: Touch.dark(effectiveAppearance), fill: accent.withAlphaComponent(0.12)) }
-        let name = gift == .gold ? "gold-happy" : "wear-" + gift.id, size: CGFloat = has ? 42 : 32
-        let r = NSRect(x: (bounds.width - size) / 2, y: has ? (bounds.height - size) / 2 : 24, width: size, height: size)
-        if has { thing?.place(r, Icon.at(size, name, small: true).cgImage(forProposedRect: nil, context: nil, hints: nil)); return }
-        Self.shape(name).draw(in: r, alpha: 0.22)
-        let a = NSAttributedString(string: "\(gift.at)", attributes: [.font: roundedFont(11, .semibold), .foregroundColor: NSColor.tertiaryLabelColor])
-        a.draw(at: NSPoint(x: (bounds.width - a.size().width) / 2, y: 7))
     }
 }
 
@@ -207,7 +333,7 @@ final class DayDot: NSView {
     override func mouseDown(with event: NSEvent) { tick(); press(self) }
     override func draw(_ dirtyRect: NSRect) {
         let s = NSAttributedString(string: letter, attributes: [
-            .font: roundedFont(10, today ? .bold : .medium), .foregroundColor: today ? NSColor.labelColor : .tertiaryLabelColor])
+            .font: roundedFont(10, today ? .bold : .medium), .foregroundColor: today ? NSColor.labelColor : .secondaryLabelColor])
         s.draw(at: NSPoint(x: 8 - s.size().width / 2, y: 15))
         // A bead for a full day, a pale one for part of it, and an empty hollow.
         let spot = NSRect(x: 3.5, y: 2.5, width: 9, height: 9), dark = Touch.dark(effectiveAppearance)

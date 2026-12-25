@@ -51,6 +51,9 @@ final class CapsuleButton: NSButton {
         if let tip, tip != toolTip { toolTip = tip; setAccessibilityLabel(text ?? tip) }
     }
 
+    /// The word on it, or the name of the picture.
+    var face: String { text.isEmpty ? symbolName ?? "" : text }
+
     /// Sizes the button to its content.
     func layout(_ look: Look) {
         self.look = look
@@ -161,8 +164,8 @@ final class ControlRow: NSView {
 
     /// Lays the buttons out in a line. When there is no room for all of them, the ones
     /// also found in the right-click menu go first.
-    func arrange(within width: CGFloat) {
-        var shown = buttons
+    func arrange(within width: CGFloat, without out: CapsuleButton? = nil) {
+        var shown = buttons.filter { $0 !== out }
         func total() -> CGFloat { shown.reduce(CGFloat(shown.count - 1) * 5 + 12) { $0 + $1.frame.width } }
         for b in dropOrder where total() > width { shown.removeAll { $0 === b } }
         var x: CGFloat = 6

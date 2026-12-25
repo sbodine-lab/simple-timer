@@ -1,7 +1,7 @@
 """Renders the pieces of the town.  blender -b -P Art/make-town.py -- [name ...]
 Pieces that stay put come four times: day, night (~n, windows lit), snow (~s) and a snowy night (~sn).
 Same camera as the icons. SPAN is how many units wide a picture is; Sources/Town.swift has the same numbers."""
-import os, sys, math
+import os, sys, math, glob
 HERE=os.path.dirname(os.path.abspath(__file__))
 src=open(os.path.join(HERE,"make-icons.py")).read()
 exec(compile(src[:src.index("names=sys.argv")],"make-icons.py","exec"))
@@ -215,12 +215,13 @@ def tinted(f,c):
         TINT.update(coral=c); f()
     return g
 C.update(slate=(.42,.55,.80), amber=(1,.70,.33))
-PIECES=dict(cottage=cottage,home=home,villa=villa,branch=branch,bank=bank,hq=hq,schoolhouse=schoolhouse,school=school,campus=campus,tower=tower,hall=hall,lighthouse=lighthouse,shop=shop,cabin=cabin,balloon=balloon,wheel=wheel,castle=castle,
+PIECES=dict(cottage=cottage,home=home,villa=villa,branch=branch,bank=bank,hq=hq,schoolhouse=schoolhouse,school=school,campus=campus,tower=tower,hall=hall,lighthouse=lighthouse,shop=shop,cabin=cabin,balloon=balloon,wheel=wheel,castle=castle,library=library,gym=gym,studio=studio,lab=lab,
   flag=flag,ground=ground,oak=oak,pine=pine,lamp=lamp,site=site,boat=boat,whale=whale,isle=isle,rocket=rocket,ship=ship,blimp=blimp,cloud=cloud)
 for n,c in(("b","slate"),("h","amber")):
     for k,f in(("cottage",cottage),("home",home),("villa",villa)): PIECES[f"{k}-{n}"]=tinted(f,c)
 PIECES.update(PIECES_X); PIECES.update(PIECES_Y)
 SPAN=dict(litpine=1.9,sleigh=4.6,bigtree=3.6)
+more_town() # from buildings-more.py
 def leafy(c):
     def g(): TINT.update(leaf=c); oak()
     return g
@@ -232,6 +233,8 @@ LOW={f"{k}{i}":.15 for k in("car","taxi") for i in range(4)} # where the middle 
 for i,c in enumerate(("coral","bluebell","honey","mint")): PIECES[f"car{i}"]=(lambda i=i: auto("coral",i)); PIECES[f"taxi{i}"]=(lambda i=i: auto("amber",i))
 SPAN.update(hq=5.4,campus=4.2,villa=3.6,site=3.6,ground=7.8,oak=1.9,pine=1.9,lamp=1.9)
 SPAN.update({f"car{i}":1.2 for i in range(4)}); SPAN.update({f"taxi{i}":1.2 for i in range(4)}); SPAN.update({"villa-b":3.6,"villa-h":3.6})
+if os.path.exists(os.path.join(HERE,"town-worlds.py")): exec(compile(open(os.path.join(HERE,"town-worlds.py")).read(),"town-worlds.py","exec")) # the twelve worlds
+for f in sorted(set(glob.glob(os.path.join(HERE,"town-*.py")))-{os.path.join(HERE,"town-worlds.py")}): exec(compile(open(f).read(),f,"exec"),dict(globals())) # more pieces, each file with names of its own
 def render(full):
     global NIGHT,SNOW
     name,_,k=full.partition("~"); NIGHT="n" in k; SNOW="s" in k; TINT.clear()
@@ -239,7 +242,7 @@ def render(full):
     p=bpy.context.preferences.addons["cycles"].preferences; p.compute_device_type="METAL"; p.get_devices()
     for d in p.devices: d.use=d.type=="METAL"
     s.cycles.device="GPU"; s.cycles.samples=40; s.cycles.use_denoising=True; s.render.film_transparent=True; s.view_settings.view_transform="Standard"
-    span=SPAN.get(name,3.1); px=int(span*{"ground":150}.get(name,124)); px=max(px,220) ; px+=px%2
+    span=SPAN.get(name,3.1); px=int(span*(150 if name.startswith("ground") else 124)); px=max(px,220) ; px+=px%2
     s.render.resolution_x=s.render.resolution_y=px; s.render.image_settings.file_format="PNG"; s.render.image_settings.color_mode="RGBA"
     w=bpy.data.worlds.new("w"); s.world=w; w.use_nodes=True; bg=w.node_tree.nodes["Background"]
     bg.inputs[0].default_value=(.30,.38,.78,1) if NIGHT else (.94,.97,1,1) if SNOW else (1,.97,.95,1); bg.inputs[1].default_value=.30 if NIGHT else .62

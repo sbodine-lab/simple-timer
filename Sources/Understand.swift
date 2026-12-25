@@ -6,35 +6,42 @@ enum Request: Equatable {
     case run(Double, exact: Bool)
     case until(Double)   // seconds from now to a clock time
     case add(Double)     // change the running timer
-    var seconds: Double { switch self { case .run(let s, _), .until(let s), .add(let s): s } }
+    case open            // counts up until you stop it
+    var seconds: Double { switch self { case .run(let s, _), .until(let s), .add(let s): s; case .open: 0 } }
 }
 
 /// Reads times the way people write them: "54min and 2sec", "an hour and a half",
 /// "twenty five", "1:30", "3:45pm", "until noon", "+5".
 func understand(_ text: String, now: Date = Date(), calendar: Calendar = .current) -> Request? {
     guard text.count < 200 else { return nil } // nobody says a time like that
-    var s = text.lowercased()
+    // Other keyboards have other digits, "３pm" or "٣pm", and they are the same numbers.
+    var s = String(text.lowercased().map { c in c.isASCII ? c : c.unicodeScalars.count == 1 && c.unicodeScalars.first!.properties.generalCategory == .decimalNumber ? c.wholeNumberValue.map { Character(String($0)) } ?? c : c })
     for (a, b) in [("½", " 1/2"), ("¼", " 1/4"), ("¾", " 3/4"), ("⁄", "/"), ("’", "'"), ("′", "'"), ("“", "\""), ("”", "\""), ("″", "\""),
                    ("−", "-"), ("–", "-"), ("&", " and "), ("o'clock", " oclock "), ("''", "\"")] {
         s = s.replacingOccurrences(of: a, with: b)
     }
     s = s.replacing(#/[!?;~]/#, with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+    if s.wholeMatch(of: openWords) != nil { return .open }
     if let t = endTime(s, now, calendar) { return .until(min(max(t, 1), maxDuration)) }
 
     var sign = 0.0
     if let c = s.first, "+-".contains(c) { sign = c == "+" ? 1 : -1; s.removeFirst() }
-    for word in ["add ", "plus "] where s.hasPrefix(word) { sign = 1; s.removeFirst(word.count) }
-    if s.contains(#/\bmore\b/#) { sign = 1; s = s.replacing(#/\bmore\b/#, with: " ") }
+    for word in ["add ", "plus ", "another ", "extend by ", "extend "] where s.hasPrefix(word) { sign = 1; s.removeFirst(word.count) }
+    if s.contains(#/\b(?:more|longer)\b/#) { sign = 1; s = s.replacing(#/\b(?:more|longer)\b/#, with: " ") }
     guard let (seconds, exact) = duration(s) else { return nil }
     if sign != 0 { return .add(sign * min(seconds, maxDuration)) }
     return .run(min(seconds, maxDuration), exact: exact)
 }
 
+/// "open", or as much as it takes. Alone it is what you meant; in front of other words "go" and "open" are usually verbs, see `openAim`.
+private let openWords = #/open|open ?end(?:ed)?|open timer|go|just go|count(?:ing)? ?up|count ?up timer|stop ?watch/#
+
 /// Whether it is a time at all. Remembered, because typing a goal asks it about the same words with every key.
 func isTime(_ s: String) -> Bool {
+    guard s.utf8.count < 800 else { return false } // a page somebody pasted is not worth remembering
     if let known = times[s] { return known }
     if times.count > 2000 { times = [:] }
-    let time = understand(s) != nil
+    let time = understand(s).map { $0 != .open } ?? false
     times[s] = time
     return time
 }
@@ -57,6 +64,9 @@ private func endTime(_ text: String, _ now: Date, _ calendar: Calendar) -> Doubl
     }
     if s.contains("oclock") { marked = true; s = s.replacingOccurrences(of: "oclock", with: "").replacing(#/\s+/#, with: " ").trimmingCharacters(in: .whitespaces) }
 
+    // "Half past two", "until two thirty".
+    s = s.split(separator: " ").map { w in numberWords[String(w)].flatMap { (1...12).contains($0) || $0 == 15 || $0 == 20 || $0 == 30 ? String(Int($0)) : nil } ?? String(w) }.joined(separator: " ")
+
     func next(_ hour: Int, _ minute: Int) -> Double? {
         calendar.nextDate(after: now, matching: DateComponents(hour: hour, minute: minute, second: 0), matchingPolicy: .nextTime)?
             .timeIntervalSince(now)
@@ -75,12 +85,10 @@ private func endTime(_ text: String, _ now: Date, _ calendar: Calendar) -> Doubl
 
     if s == "noon" || s == "midday" { return next(12, 0) }
     if s == "midnight" { return next(0, 0) }
-    if let m = s.wholeMatch(of: #/(\d{1,2})(?:[:.h]?(\d{2}))? ?(am|pm|a|p)/#) { return at(Int(m.1)!, m.2.flatMap { Int($0) } ?? 0, m.3) }
-    if marked, let m = s.wholeMatch(of: #/(\d{1,2})(?:[:.h]?(\d{2}))?/#) { return at(Int(m.1)!, m.2.flatMap { Int($0) } ?? 0, nil) }
+    if let m = s.wholeMatch(of: #/(\d{1,2})(?:[:.h]?(\d{2}))? ?(am|pm|a|p)/#), let hour = Int(m.1) { return at(hour, m.2.flatMap { Int($0) } ?? 0, m.3) }
+    if marked, let m = s.wholeMatch(of: #/(\d{1,2})(?:[:.h ]?(\d{2}))?/#), let hour = Int(m.1) { return at(hour, m.2.flatMap { Int($0) } ?? 0, nil) }
     if let m = s.wholeMatch(of: #/(?:a )?(half|quarter|\d{1,2})(?: minutes?| mins?)? (past|after|to|before|of) (\d{1,2}|noon|midnight) ?(am|pm)?/#) {
-        let minutes = m.1 == "half" ? 30 : m.1 == "quarter" ? 15 : Int(m.1)!
-        let hour = m.3 == "noon" ? 12 : m.3 == "midnight" ? 0 : Int(m.3)!
-        guard (1..<60).contains(minutes), hour <= 24 else { return nil }
+        guard let minutes = m.1 == "half" ? 30 : m.1 == "quarter" ? 15 : Int(m.1), let hour = m.3 == "noon" ? 12 : m.3 == "midnight" ? 0 : Int(m.3), (1..<60).contains(minutes), hour <= 24 else { return nil }
         let half: Substring? = m.3 == "noon" ? "pm" : m.4
         if m.2 == "past" || m.2 == "after" { return at(hour, minutes, half) }
         // "10 to 3" is an hour earlier with 50 minutes; 12 hours of ambiguity are settled the same way.
@@ -99,7 +107,7 @@ private let numberWords: [String: Double] = [
     "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fourty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80,
     "ninety": 90, "couple": 2, "few": 3, "dozen": 12,
 ]
-/// Things people time so often that the name is enough.
+/// Things people time so often that the name is enough. A length next to it wins: "20 min nap" is twenty minutes.
 private let named: [String: Double] = ["pomodoro": 1500, "pomo": 1500, "tea": 240, "egg": 420, "eggs": 420, "nap": 1200, "ramen": 180]
 private let filler: Set<String> = [
     "for", "in", "timer", "time", "set", "start", "please", "pls", "of", "the", "about", "around", "like", "me", "my", "now", "from",
@@ -111,7 +119,7 @@ private func unit(_ w: String) -> Double? {
     case "h", "hr", "hrs", "hour", "hours": return 3600
     case "m", "mn", "mns", "min", "mins", "minute", "minutes": return 60
     case "s", "sec", "secs", "second", "seconds": return 1
-    case "d", "day", "days": return 86_400
+    case "day", "days": return 86_400 // no "d": a "3D model" is not three days
     default: break
     }
     // Close enough: "mintues", "secnds", "huors".
@@ -148,6 +156,7 @@ private func duration(_ text: String) -> (Double, exact: Bool)? {
     s = s.replacing(#/,/#, with: " ").replacing(#/\.(?!\d)/#, with: " ")
 
     var parts: [Part] = []
+    var usual: Double? // what a name alone would take
     var value: Double?, article = false, joined = false, fromWord = false, isFraction = false
     func flush() {
         if let v = value { parts.append(Part(value: v, unit: nil, isFraction: isFraction)) }
@@ -203,19 +212,20 @@ private func duration(_ text: String) -> (Double, exact: Bool)? {
                 else if let v = value, fromWord, v >= 100 { value = v + n }
                 else { if value != nil, !article { flush() }; value = n }
                 fromWord = true; article = false; joined = false; isFraction = false
-            } else if let n = named[w] {
-                let count = value ?? 1
-                value = nil; article = false
-                parts.append(Part(value: n * count, unit: 1))
+            } else if let n = named[w] ?? (w.hasSuffix("s") ? named[String(w.dropLast())] : nil) {
+                // Two pomodoros are twice as long, but 3 eggs are not, and "20 nap" is about minutes.
+                if w.hasPrefix("pomo"), let v = value { parts.append(Part(value: n * v, unit: 1)); value = nil; article = false } else { usual = n }
             } else if let u = unit(w) {
+                if value == nil, u == 86_400 || w.hasSuffix("s") && w.count > 4 { return nil } // "day 3" has a number, but not of days; "office hours" has none
                 parts.append(Part(value: value ?? 1, unit: u, bareUnit: value == nil))
                 if value == nil, parts.count > 1 || w.count == 1 { return nil } // "min 5 sec" has no number to go with min
                 value = nil; article = false; joined = false; fromWord = false; isFraction = false
-            } else if !filler.contains(w) { return nil }
+            } else if !filler.contains(w) || w == "to" && (value != nil || !parts.isEmpty) { return nil } // "from 2 to 4" is not a length
         } else { return nil }
     }
     if article { value = nil } // a stray "a"
     flush()
+    if parts.isEmpty, let usual { return (usual, false) }
 
     // "min 5 sec" has no number to go with min; "minute and a half" is fine.
     if parts.count > 1, parts[0].bareUnit, parts[0].unit! < 3600, !parts[1].isFraction { return nil }
@@ -231,7 +241,7 @@ private func duration(_ text: String) -> (Double, exact: Bool)? {
             if i > 0, let u = parts[i - 1].unit {
                 if parts[i].isFraction { parts[i].unit = u } // an hour and a half
                 else if u >= 3600 { parts[i].unit = 60 } else if u == 60 { parts[i].unit = 1 } else { return nil }
-            } else if i + 1 < parts.count, let u = parts[i + 1].unit, u < 3600 { parts[i].unit = u * 60 }
+            } else if i + 1 < parts.count, let u = parts[i + 1].unit, u < 3600, u < 60 || parts[i].value <= 12 { parts[i].unit = u * 60 } // "1 20 min", but not "101 45 min"
             else { return nil }
         }
     }
@@ -253,6 +263,7 @@ func spoken(_ request: Request, now: Date = Date()) -> String {
     let seconds = request.seconds
     switch request {
     case .add: return (seconds < 0 ? "take off " : "add ") + spoken(abs(seconds))
+    case .open: return "Counts up until you stop"
     case .run, .until:
         let end = now.addingTimeInterval(seconds), length: Double
         if case .until = request, seconds >= 60 { length = (seconds / 60).rounded() * 60 } else { length = seconds }

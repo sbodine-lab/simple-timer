@@ -5,24 +5,32 @@ import AppKit
 /// Everything that moves is handed to the screen once, so the app itself does nothing while you watch.
 final class TownScene: NSView, Drifts {
     typealias Thing = (icon: String, flag: Bool, session: Session?)
-    private let things: [Thing], weather: Weather, best: Int
-    private let world = CALayer(), back = CALayer()
-    private var buildings: [(layer: CALayer, name: String, spot: CGPoint, scale: CGFloat, thing: Thing, high: CGFloat)] = []
+    let things: [Thing], weather: Weather, best: Int, visitors: Visitors
+    let world = CALayer(), back = CALayer()
+    private(set) var buildings: [(layer: CALayer, name: String, spot: CGPoint, scale: CGFloat, thing: Thing, high: CGFloat)] = []
     private var rising: CALayer?, risingName = ""
-    private var pip: CALayer?, ship: CALayer?, sleigh: CALayer?, tree: CALayer?
+    var pip: CALayer?, blimp: CALayer?, ship: CALayer?, sleigh: CALayer?, tree: CALayer?
+    /// The sun, the moon, or the Earth when you are on the moon. The two clouds, the whale, the big thing by the water, and the lamps.
+    var sun: CALayer?, sky: [CALayer] = [], whale: CALayer?, landmark: (layer: CALayer, name: String)?, lamps: [(spot: CGPoint, layer: CALayer)] = [], woods: [CGPoint] = []
+    /// What is not a building and still has something to say.
+    var found: [Found] = []
     /// What to say about a building, and what happens on a click.
     var ink: NSColor { weather.ink }
     var words: ((Session) -> (String, String))?, onTap: ((Sfx) -> Void)?
     private let bubble = Bubble()
     private var shown: Int?
+    /// Something was tapped and said its line. It stays until the pointer has gone this far.
+    private var said: (at: NSPoint, far: CGFloat, link: URL?)?
+    /// Opens the page a line comes from.
+    var open: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
     /// Points for one unit of the 3D world before zooming.
-    private static let unit: CGFloat = 40
-    private static let block: CGFloat = 5.4
+    static let unit: CGFloat = 40
+    static let block: CGFloat = 5.4
     static func flat(_ x: CGFloat, _ y: CGFloat, _ z: CGFloat = 0) -> CGPoint { // the camera of make-town.py
         CGPoint(x: (0.866 * x + 0.5 * y) * unit, y: (-0.227 * x + 0.393 * y + 0.891 * z) * unit)
     }
-    private static func depth(_ x: CGFloat, _ y: CGFloat) -> CGFloat { -y * 10 + x * 0.01 }
+    static func depth(_ x: CGFloat, _ y: CGFloat) -> CGFloat { -y * 10 + x * 0.01 }
     static var moves: Bool { Stage.moves && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     // MARK: A box you look into
@@ -32,7 +40,7 @@ final class TownScene: NSView, Drifts {
         guard back.sublayers != nil else { return }
         back.shift(-p.x * Self.spare, -p.y * Self.spare * 0.6)
     }
-    private static let spare: CGFloat = 7
+    static let spare: CGFloat = 7
     /// The edge of the box, in front of everything: shaded under the top, lit along the bottom.
     private func makeFrame() {
         let r: CGFloat = 24, side = r * 2 + 24, l = CALayer()
@@ -53,7 +61,7 @@ final class TownScene: NSView, Drifts {
     // MARK: Where things go
 
     /// Blocks wrap around the ones before, so nothing ever moves once it stands.
-    private static func block(_ k: Int) -> (Int, Int) {
+    static func block(_ k: Int) -> (Int, Int) {
         var n = 0
         while (n + 1) * (n + 1) <= k { n += 1 }
         let i = k - n * n
@@ -63,8 +71,18 @@ final class TownScene: NSView, Drifts {
         let b = block(k / 4), p = [(-1, -1), (1, -1), (-1, 1), (1, 1)][k % 4]
         return CGPoint(x: CGFloat(b.0) * block + CGFloat(p.0) * 1.04, y: CGFloat(b.1) * block + CGFloat(p.1) * 1.04)
     }
-    /// Short sessions put up something small, long ones something grand.
+    /// Short sessions put up something small, long ones something grand, and each kind takes turns with its three colors.
     static func piece(_ icon: String, seconds: Double, seed: Int) -> (name: String, scale: CGFloat) {
+        let size = seconds < 1490 ? 0 : seconds < 2690 ? 1 : 2, color = ["", "-b", "-c"][abs(seed) % 3]
+        switch icon {
+        case "home": return (["cottage", "home", "villa"][size] + ["", "-b", "-h"][abs(seed) % 3], 1)
+        case "bank": return (["branch", "bank", "hq"][size] + color, 1)
+        case "school": return (["schoolhouse", "school", "campus"][size] + color, 1)
+        default: return size == 2 ? (icon + "-l", 1) : (icon + color, [0.82, 1][size])
+        }
+    }
+    /// How version 9 chose. What it built stays exactly like this.
+    static func piece9(_ icon: String, seconds: Double, seed: Int) -> (name: String, scale: CGFloat) {
         var size = seconds < 1490 ? 0 : seconds < 2690 ? 1 : 2
         if abs(seed) % 5 == 4, size == 1 { size = 2 } // now and then a usual one comes out grander
         switch icon {
@@ -74,20 +92,24 @@ final class TownScene: NSView, Drifts {
         default: return (icon, [0.82, 1, 1.16][size])
         }
     }
-    private static func piece(_ t: Thing) -> (name: String, scale: CGFloat) {
+    static func piece(_ t: Thing) -> (name: String, scale: CGFloat) {
         guard let s = t.session else { return (t.icon, 1) }
-        return piece(s.icon, seconds: s.seconds, seed: Int(s.at.timeIntervalSince1970))
+        guard let turn = s.turn else { return piece9(s.icon, seconds: s.seconds, seed: Int(s.at.timeIntervalSince1970)) }
+        return piece(s.icon, seconds: s.seconds, seed: turn)
     }
     static func names(_ things: [Thing], _ w: Weather) -> Set<String> {
-        Set(things.map { piece($0).name } + ["ground", w.leaf, "pine", "lamp", "site", "cloud"] + (w.holiday?.pieces ?? []))
+        Set(things.map { piece($0).name } + ["lamp", "site"] + (w.space ? [] : ["cloud"]) + (w.world.map { [$0.ground, $0.landmark] + $0.trees + $0.pieces } ?? ["ground", w.leaf, "pine"]) + (w.holiday?.pieces ?? []))
     }
 
     // MARK: Building it
 
     /// `rising` is what the running session is putting up. `fresh` is how many arrived since you last looked.
     /// `glad` is for a day that is done: a rainbow over the island, or northern lights at night.
-    init(_ things: [Thing], best: Int, size: NSSize, weather: Weather = Weather(), pip face: NSImage?, rising: (icon: String, seconds: Double)?, fresh: Int = 0, glad: Bool = false) {
-        self.things = things; self.weather = weather; self.best = best
+    init(_ things: [Thing], best: Int, size: NSSize, weather: Weather = Weather(), sign: CGFloat = 0, pip face: NSImage?, rising: (icon: String, seconds: Double)?, fresh: Int = 0, glad: Bool = false, visitors: Visitors = .none) {
+        var weather = weather
+        weather.pink = visitors.small?.id == "pink"
+        self.sign = sign
+        self.things = things; self.weather = weather; self.best = best; self.visitors = visitors
         super.init(frame: NSRect(origin: .zero, size: size))
         widthAnchor.constraint(equalToConstant: size.width).isActive = true
         heightAnchor.constraint(equalToConstant: size.height).isActive = true
@@ -103,15 +125,16 @@ final class TownScene: NSView, Drifts {
         layer!.addSublayer(world)
         makeSky(glad)
         makeLand()
-        fit()
         for (k, t) in things.enumerated() { addBuilding(k, t) }
         makeNext(face, rising)
         makeLife()
         makeNeighbours()
         if weather.newYear, weather.light != .day { fireworks() }
-        if weather.festive { makeChristmas() } else if let h = weather.holiday { dressUp(h) }
+        if weather.festive { makeChristmas() } else { makeWorld(); if let h = weather.holiday { dressUp(h) } }
+        makeGuests()
+        makeSmall()
         world.sublayers?.sort { $0.zPosition < $1.zPosition } // back to front
-        if Self.moves { makeAir() }
+        makeAir()
         makeFrame()
         addSubview(bubble)
         setAccessibilityElement(true)
@@ -137,7 +160,14 @@ final class TownScene: NSView, Drifts {
         }
     }
 
-    private func stand(_ name: String, _ x: CGFloat, _ y: CGFloat, _ z: CGFloat = 0, scale: CGFloat = 1) -> CALayer {
+    /// How much of the top of the sky has words on it, on the left. No stars there: next to words they look like full stops.
+    private var sign: CGFloat = 0
+    func clear(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+        let p = CGPoint(x: x * bounds.width, y: y * bounds.height)
+        return p.x < bounds.width * 0.76 && p.y > bounds.height - sign - 4 ? CGPoint(x: p.x, y: p.y - sign - 4) : p
+    }
+
+    func stand(_ name: String, _ x: CGFloat, _ y: CGFloat, _ z: CGFloat = 0, scale: CGFloat = 1) -> CALayer {
         let l = CALayer(), span = TownArt.span(name)
         l.contents = TownArt.image(name, weather)
         l.minificationFilter = .trilinear
@@ -156,13 +186,15 @@ final class TownScene: NSView, Drifts {
         g.startPoint = CGPoint(x: 0.5, y: 0); g.endPoint = CGPoint(x: 0.5, y: 1)
         back.addSublayer(g)
         var dice = Dice(7)
-        if glad { reward() }
-        if night, !weather.rain {
+        if weather.world == .lights, night { aurora(glad) } else if glad { reward() }
+        if weather.bow, !night, !glad { rainbow() }
+        if weather.space { stars(&dice) }
+        if night && !weather.rain || weather.space {
             for part in 0..<2 {
                 let s = CAShapeLayer(), p = CGMutablePath()
                 for _ in 0..<16 {
                     let r = CGFloat(dice.roll(0.5, 1.2))
-                    p.addEllipse(in: CGRect(x: CGFloat(dice.roll(0, 1)) * size.width, y: size.height * CGFloat(dice.roll(0.78, 1)), width: r * 2, height: r * 2))
+                    p.addEllipse(in: CGRect(origin: clear(CGFloat(dice.roll(0, 1)), CGFloat(dice.roll(0.78, 1))), size: CGSize(width: r * 2, height: r * 2)))
                 }
                 s.path = p; s.fillColor = NSColor.white.cgColor; s.opacity = 0.75
                 back.addSublayer(s)
@@ -181,7 +213,9 @@ final class TownScene: NSView, Drifts {
             move(s, "opacity", [0, 0, 1, 0, 0], 23, times: [0, 0.5, 0.512, 0.535, 1], straight: true)
             move(s, "position", [CGPoint(x: size.width * 0.22, y: size.height * 0.96), CGPoint(x: size.width * 0.22, y: size.height * 0.96), CGPoint(x: size.width * 0.52, y: size.height * 0.83), CGPoint(x: size.width * 0.52, y: size.height * 0.83)].map { NSValue(point: $0) }, 23, times: [0, 0.5, 0.535, 1], straight: true)
         }
+        if weather.space { earth(CGPoint(x: size.width - 57, y: size.height - 52)); return }
         let sun = CALayer(), r: CGFloat = 17
+        self.sun = sun
         sun.frame = CGRect(x: size.width - 74, y: size.height - 66, width: r * 2, height: r * 2)
         sun.cornerRadius = r
         sun.backgroundColor = (night ? NSColor(srgbRed: 1, green: 0.96, blue: 0.86, alpha: 1) : NSColor(srgbRed: 1, green: weather.light == .day ? 0.90 : 0.80, blue: weather.light == .day ? 0.62 : 0.58, alpha: 1)).cgColor
@@ -196,8 +230,10 @@ final class TownScene: NSView, Drifts {
             c.position = CGPoint(x: size.width * (i == 0 ? 0.62 : 0.2), y: size.height * y)
             c.opacity = night ? 0.35 : 0.9
             back.addSublayer(c)
+            sky.append(c)
             move(c, "position.x", [-w, size.width + w], i == 0 ? 95 : 140, ahead: i == 0 ? 55 : 45)
         }
+        if weather.world?.sea == false { cloudBank(); return }
         let waves = CAShapeLayer(), p = CGMutablePath()
         for _ in 0..<12 {
             let x = CGFloat(dice.roll(0.03, 0.93)) * size.width, y = CGFloat(dice.roll(0.03, 0.55)) * size.height
@@ -209,7 +245,7 @@ final class TownScene: NSView, Drifts {
     }
 
     /// The lit part of the moon, as it is tonight. A thin glow of the rest stays, so it is never quite gone.
-    private static func moon(_ phase: Double, _ r: CGFloat) -> CALayer {
+    static func moon(_ phase: Double, _ r: CGFloat) -> CALayer {
         let m = CALayer(), all = CAShapeLayer(), lit = CAShapeLayer(), p = CGMutablePath(), room = CGRect(x: -40, y: -40, width: r * 2 + 80, height: r * 2 + 80)
         all.path = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: r * 2, height: r * 2), transform: nil)
         all.fillColor = NSColor.black.withAlphaComponent(0.16).cgColor
@@ -230,37 +266,42 @@ final class TownScene: NSView, Drifts {
 
     /// The day is done, and the sky knows it.
     private func reward() {
+        if weather.dark || weather.space { aurora(true) } else { rainbow(); if weather.bow { rainbow(1) } }
+    }
+    /// Northern lights. In their own world they are there every night, and brighter once the day is done.
+    private func aurora(_ glad: Bool) {
         let size = bounds.size
-        if weather.dark {
-            for i in 0..<3 {
-                let l = CALayer()
-                l.contents = Self.curtain(i)
-                l.frame = CGRect(x: -30, y: size.height * (0.52 + 0.05 * CGFloat(i)), width: size.width + 60, height: size.height * 0.48)
-                l.opacity = 0.8
-                back.addSublayer(l)
-                move(l, "opacity", [0.8, 0.35, 0.8], 7 + Double(i) * 2, ahead: Double(i) * 3)
-                move(l, "position.x", [l.position.x - 18, l.position.x + 18, l.position.x - 18], 16 + Double(i) * 5)
-            }
-        } else {
-            let mid = CGPoint(x: size.width * 0.46, y: size.height * 0.40), bow = CALayer(), fade = CAGradientLayer()
-            bow.frame = back.bounds; fade.frame = back.bounds
-            fade.colors = [NSColor.clear.cgColor, NSColor.black.cgColor]
-            fade.startPoint = CGPoint(x: 0.5, y: 0.42); fade.endPoint = CGPoint(x: 0.5, y: 0.62)
-            bow.mask = fade
-            back.addSublayer(bow)
-            for (i, c) in [(1.0, 0.45, 0.48), (1.0, 0.70, 0.42), (1.0, 0.90, 0.52), (0.52, 0.86, 0.60), (0.45, 0.72, 0.98), (0.70, 0.58, 0.95)].enumerated() {
-                let l = CAShapeLayer(), p = CGMutablePath()
-                p.addArc(center: mid, radius: size.width * 0.43 - CGFloat(i) * 6, startAngle: 0, endAngle: .pi, clockwise: false)
-                l.path = p; l.fillColor = nil; l.lineWidth = 6.4
-                l.strokeColor = NSColor(srgbRed: c.0, green: c.1, blue: c.2, alpha: 1).cgColor
-                l.opacity = 0.5
-                bow.addSublayer(l)
-            }
+        for i in 0..<(glad ? 3 : 2) {
+            let l = CALayer(), most: Float = glad ? weather.world == .lights ? 1 : 0.8 : 0.72
+            l.contents = Self.curtain(i)
+            l.frame = CGRect(x: -30, y: size.height * (0.52 + 0.05 * CGFloat(i)), width: size.width + 60, height: size.height * 0.48)
+            l.opacity = most
+            back.addSublayer(l)
+            move(l, "opacity", [most, most * 0.44, most], 7 + Double(i) * 2, ahead: Double(i) * 3)
+            move(l, "position.x", [l.position.x - 18, l.position.x + 18, l.position.x - 18], 16 + Double(i) * 5)
+        }
+    }
+    /// The second one is further out, fainter and the other way round.
+    func rainbow(_ n: Int = 0) {
+        let size = bounds.size, mid = CGPoint(x: size.width * 0.46, y: size.height * 0.40), bow = CALayer(), fade = CAGradientLayer()
+        bow.frame = back.bounds; fade.frame = back.bounds
+        fade.colors = [NSColor.clear.cgColor, NSColor.black.cgColor]
+        fade.startPoint = CGPoint(x: 0.5, y: 0.42); fade.endPoint = CGPoint(x: 0.5, y: 0.62)
+        bow.mask = fade
+        back.addSublayer(bow)
+        let colors = [(1.0, 0.45, 0.48), (1.0, 0.70, 0.42), (1.0, 0.90, 0.52), (0.52, 0.86, 0.60), (0.45, 0.72, 0.98), (0.70, 0.58, 0.95)]
+        for (i, c) in (n == 0 ? colors : colors.reversed()).enumerated() {
+            let l = CAShapeLayer(), p = CGMutablePath()
+            p.addArc(center: mid, radius: size.width * (n == 0 ? 0.43 : 0.55) - CGFloat(i) * 6, startAngle: 0, endAngle: .pi, clockwise: false)
+            l.path = p; l.fillColor = nil; l.lineWidth = 6.4
+            l.strokeColor = NSColor(srgbRed: c.0, green: c.1, blue: c.2, alpha: 1).cgColor
+            l.opacity = n == 0 ? 0.5 : 0.28
+            bow.addSublayer(l)
         }
     }
 
     /// One curtain of northern lights: bright along a waving foot, fading upward in faint folds.
-    private static func curtain(_ n: Int) -> CGImage {
+    static func curtain(_ n: Int) -> CGImage {
         let w = 240, h = 160, tint = [(0.30, 0.95, 0.70), (0.35, 0.80, 0.95), (0.70, 0.50, 0.98)][n]
         let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         let p = c.data!.assumingMemoryBound(to: UInt8.self)
@@ -277,48 +318,36 @@ final class TownScene: NSView, Drifts {
     }
 
     /// First and last block in each direction.
-    private var land = CGRect.zero
+    private(set) var land = CGRect.zero
+    /// How much lower everything flat lies in a town that goes far back, or its last rows would be under the grass.
+    var under: CGFloat { min(0, Self.depth(0, land.maxY + 12) + 240) }
     private func makeLand() {
         let count = things.count / 4 + 1, used = (0..<count).map(Self.block)
         let m = used.map(\.0).max()!, n = used.map(\.1).max()!, b = Self.block
         land = CGRect(x: -b / 2, y: -b / 2, width: CGFloat(m + 1) * b, height: CGFloat(n + 1) * b)
-        func slab(_ out: CGFloat, _ round: CGFloat, _ from: CGFloat, _ to: CGFloat, _ color: CGColor, _ z: CGFloat) -> CAShapeLayer {
-            let l = CAShapeLayer(), r = land.insetBy(dx: -out, dy: -out), p = CGMutablePath(), steps = to > from ? 8 : 0, u = Self.unit
-            for s in 0...steps {
-                let up = steps == 0 ? to : from + (to - from) * CGFloat(s) / CGFloat(steps)
-                p.addRoundedRect(in: r, cornerWidth: round, cornerHeight: round, transform: CGAffineTransform(a: 0.866 * u, b: -0.227 * u, c: 0.5 * u, d: 0.393 * u, tx: 0, ty: 0.891 * up * u))
-            }
-            l.path = p; l.fillColor = color; l.zPosition = z
-            world.addSublayer(l)
-            return l
-        }
-        func shade(_ c: CGColor, _ k: CGFloat) -> CGColor { let p = c.components!; return CGColor(srgbRed: p[0] * k, green: p[1] * k, blue: p[2] * k, alpha: 1) }
-        var sand = weather.snow ? CGColor(srgbRed: 0.95, green: 0.93, blue: 0.89, alpha: 1) : CGColor(srgbRed: 0.98, green: 0.91, blue: 0.76, alpha: 1)
-        if weather.dark { sand = weather.snow ? CGColor(srgbRed: 0.40, green: 0.45, blue: 0.62, alpha: 1) : CGColor(srgbRed: 0.42, green: 0.42, blue: 0.54, alpha: 1) }
-        // The middle of the front left plot.
-        let at = Self.flat(-1.04, -1.04, -0.82), wide = 7.8 * Self.unit
-        let grass = TownArt.color("ground", weather, x: 0.5 + at.x / wide, y: 0.5 + at.y / wide) ?? sand
-        let foam = slab(1.95, 2.4, -0.5, -0.5, NSColor.white.withAlphaComponent(weather.dark ? 0.12 : 0.45).cgColor, -720)
-        move(foam, "opacity", [1, 0.45, 1], 5)
-        _ = slab(1.55, 2.1, -0.5, -0.5, NSColor.white.withAlphaComponent(weather.dark ? 0.16 : 0.6).cgColor, -715)
-        _ = slab(1.25, 1.9, -0.5, -0.24, shade(sand, 0.86), -710)
-        _ = slab(1.25, 1.9, -0.24, -0.24, sand, -705)
-        _ = slab(0.72, 1.4, -0.26, -0.12, shade(grass, 0.88), -700)
-        _ = slab(0.72, 1.4, -0.12, -0.12, grass, -695)
+        fit() // whoever stays has a place in the picture, and land of their own there
+        lay(land, round: 1)
+        for g in greens { lay(g, round: 0.72) } // a bit more land for whoever stays
 
         var dice = Dice(11)
+        // Only what there is a picture of.
+        let kinds = (weather.world?.trees ?? []).filter { TownArt.image($0, weather) != nil }, ground = groundName
         func tree(_ x: CGFloat, _ y: CGFloat) {
             let s = CGFloat(dice.roll(0.8, 1.15))
             shadow(x, y, 0.42 * s, z: -0.1)
-            world.addSublayer(stand(dice.roll(0, 1) < (weather.festive ? 0.6 : 0.45) ? weather.festive ? "litpine" : "pine" : weather.leaf, x, y, -0.1, scale: s))
+            let k = dice.roll(0, 1)
+            world.addSublayer(stand(kinds.isEmpty ? k < 0.45 ? "pine" : weather.leaf : kinds[min(kinds.count - 1, Int(k * Double(kinds.count)))], x, y, -0.1, scale: s))
+            woods.append(CGPoint(x: x, y: y))
         }
         for k in 0..<count {
             let (i, j) = Self.block(k), x = CGFloat(i) * b, y = CGFloat(j) * b
-            let g = stand("ground", x, y)
-            g.zPosition = -600 + Self.depth(x, y) * 0.1
+            let g = stand(ground, x, y)
+            g.zPosition = under - 600 + Self.depth(x, y) * 0.1 * min(1, 60 / land.maxY)
             world.addSublayer(g)
             for (dx, dy) in [(-2.2, -2.2), (2.2, 2.2), (2.2, -2.2)] {
-                world.addSublayer(stand("lamp", x + dx, y + dy, -0.05, scale: 0.9))
+                let l = stand("lamp", x + dx, y + dy, -0.05, scale: 0.9)
+                world.addSublayer(l)
+                lamps.append((CGPoint(x: x + dx, y: y + dy), l))
                 if weather.dark { glow(x + dx, y + dy) }
             }
         }
@@ -329,41 +358,41 @@ final class TownScene: NSView, Drifts {
         let r = land.insetBy(dx: -0.4, dy: -0.4)
         for x in stride(from: r.minX + 0.6, through: r.maxX - 0.6, by: 1.15) {
             if dice.roll(0, 1) < 0.75 { tree(x + CGFloat(dice.roll(-0.25, 0.25)), r.maxY) }
-            if dice.roll(0, 1) < 0.3 { tree(x + CGFloat(dice.roll(-0.25, 0.25)), r.minY) }
+            if dice.roll(0, 1) < 0.3 { let x = x + CGFloat(dice.roll(-0.25, 0.25)); if !taken(x) { tree(x, r.minY) } }
         }
         for y in stride(from: r.minY + 0.8, through: r.maxY - 0.8, by: 1.2) {
-            if weather.holiday != nil, abs(y - land.midY) < 1.3 { continue } // room for the big tree and the snowman
-            if dice.roll(0, 1) < 0.7 { tree(r.minX, y) }
-            if dice.roll(0, 1) < 0.35 { tree(r.maxX, y) }
+            if weather.holiday != nil || weather.world != nil, abs(y - land.midY) < 1.3 { continue } // room for the big tree and the snowman
+            if dice.roll(0, 1) < 0.7, weather.world != .orchard || y > land.minY + 1.9 { tree(r.minX, y) } // the tractor is there
+            if dice.roll(0, 1) < 0.35, !cleared(y) { tree(r.maxX, y) }
         }
     }
 
-    private static func soft(_ color: NSColor, _ stops: [CGFloat]) -> CGImage {
+    static func soft(_ color: NSColor, _ stops: [CGFloat]) -> CGImage {
         let c = CGContext(data: nil, width: 96, height: 96, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         let g = CGGradient(colorsSpace: nil, colors: stops.map { color.withAlphaComponent($0).cgColor } as CFArray, locations: nil)!
         c.drawRadialGradient(g, startCenter: CGPoint(x: 48, y: 48), startRadius: 0, endCenter: CGPoint(x: 48, y: 48), endRadius: 48, options: [])
         return c.makeImage()!
     }
-    private static let dim = soft(NSColor(srgbRed: 0.10, green: 0.14, blue: 0.30, alpha: 1), [0.42, 0.34, 0]), warmth = soft(NSColor(srgbRed: 1, green: 0.80, blue: 0.45, alpha: 1), [0.75, 0.28, 0])
+    static let dim = soft(NSColor(srgbRed: 0.10, green: 0.14, blue: 0.30, alpha: 1), [0.42, 0.34, 0]), warmth = soft(NSColor(srgbRed: 1, green: 0.80, blue: 0.45, alpha: 1), [0.75, 0.28, 0]), rosy = soft(NSColor(srgbRed: 1, green: 0.50, blue: 0.74, alpha: 1), [0.8, 0.32, 0])
     @discardableResult
-    private func shadow(_ x: CGFloat, _ y: CGFloat, _ half: CGFloat, z: CGFloat = 0) -> CALayer {
+    func shadow(_ x: CGFloat, _ y: CGFloat, _ half: CGFloat, z: CGFloat = 0) -> CALayer {
         let l = CALayer(), u = Self.unit
         l.contents = Self.dim
         l.bounds = CGRect(x: 0, y: 0, width: half * 2, height: half * 2)
         l.setAffineTransform(CGAffineTransform(a: 0.866 * u, b: -0.227 * u, c: 0.5 * u, d: 0.393 * u, tx: 0, ty: 0))
         l.position = Self.flat(x + 0.06, y - 0.06, z)
-        l.zPosition = -300
+        l.zPosition = under - 300
         l.opacity = weather.dark ? 0.8 : 0.55
         world.addSublayer(l)
         return l
     }
-    private func glow(_ x: CGFloat, _ y: CGFloat) {
+    func glow(_ x: CGFloat, _ y: CGFloat) {
         for (z, w, h, a) in [(0.0, 2.6, 1.3, 0.55), (0.72, 0.9, 0.9, 0.8)] {
             let l = CALayer()
-            l.contents = Self.warmth
+            l.contents = weather.pink ? Self.rosy : Self.warmth
             l.bounds = CGRect(x: 0, y: 0, width: CGFloat(w) * Self.unit, height: CGFloat(h) * Self.unit)
             l.position = Self.flat(x, y, CGFloat(z))
-            l.zPosition = z == 0 ? -250 : Self.depth(x, y) + 0.1
+            l.zPosition = z == 0 ? under - 250 : Self.depth(x, y) + 0.1
             l.opacity = Float(a)
             world.addSublayer(l)
         }
@@ -371,7 +400,7 @@ final class TownScene: NSView, Drifts {
 
     private func addBuilding(_ k: Int, _ t: Thing) {
         let at = Self.plot(k), (name, scale) = Self.piece(t)
-        shadow(at.x, at.y, (name == "balloon" ? 0.6 : 1.25) * scale)
+        shadow(at.x, at.y, (name.hasPrefix("balloon") ? 0.6 : 1.25) * scale)
         let l = stand(name, at.x, at.y, scale: scale)
         if t.flag {
             let f = CALayer(), side = 3.1 * Self.unit
@@ -381,7 +410,7 @@ final class TownScene: NSView, Drifts {
             l.addSublayer(f)
         }
         world.addSublayer(l)
-        if name == "balloon" { move(l, "position.y", [l.position.y + 6, l.position.y + 26, l.position.y + 6], 9) }
+        if name.hasPrefix("balloon") { move(l, "position.y", [l.position.y + 6, l.position.y + 26, l.position.y + 6], 9) }
         buildings.append((l, name, at, scale, t, TownArt.extent(name, weather).maxY))
     }
 
@@ -390,7 +419,7 @@ final class TownScene: NSView, Drifts {
         let at = Self.plot(things.count)
         var stands = at
         if let next {
-            let (name, scale) = Self.piece(next.icon, seconds: next.seconds, seed: things.count)
+            let (name, scale) = Self.piece(next.icon, seconds: next.seconds, seed: things.filter { $0.session?.icon == next.icon }.count)
             world.addSublayer(stand("site", at.x, at.y))
             let l = stand(name, at.x, at.y, scale: scale), m = CALayer()
             l.zPosition += 0.1
@@ -433,7 +462,7 @@ final class TownScene: NSView, Drifts {
     // MARK: Life
 
     /// Hands one endless movement to the screen. It picks up where it would have been, so a redrawn town does not jump.
-    private func move(_ l: CALayer, _ key: String, _ values: [Any], _ seconds: Double, ahead: Double = 0, times: [NSNumber]? = nil, straight: Bool = false, jumps: Bool = false) {
+    func move(_ l: CALayer, _ key: String, _ values: [Any], _ seconds: Double, ahead: Double = 0, times: [NSNumber]? = nil, straight: Bool = false, jumps: Bool = false) {
         guard Self.moves else { return }
         let a = CAKeyframeAnimation(keyPath: key)
         a.values = values
@@ -446,67 +475,62 @@ final class TownScene: NSView, Drifts {
         l.add(a, forKey: key)
     }
 
-    private func has(_ id: String) -> Bool { best >= Extra.all.first { $0.id == id }!.at }
+    func has(_ id: String) -> Bool { best >= Extra.all.first { $0.id == id }!.at }
+    /// What came by itself as the town grew. Every world has its own way of showing it.
     private func makeLife() {
-        let mid = CGPoint(x: land.midX, y: land.midY)
-        if has("car") {
-            for k in 0..<min(8, (things.count + 3) / 4) { // one keeps circling each block, on the right side of the road
-                let (i, j) = Self.block(k), x = CGFloat(i) * Self.block, y = CGFloat(j) * Self.block, d: CGFloat = 2.5, kind = k % 2 == 0 ? "taxi" : "car"
+        let mid = CGPoint(x: land.midX, y: land.midY), world = weather.world, sea = world?.sea != false
+        if has("car") || visitors.small?.id == "taxis" {
+            for k in 0..<max(1, min(8, (things.count + 3) / 4)) { // one keeps circling each block, on the right side of the road
+                let (i, j) = Self.block(k), x = CGFloat(i) * Self.block, y = CGFloat(j) * Self.block, d: CGFloat = 2.5
+                let kind = visitors.small?.id == "taxis" ? "taxi" : world == .moon && TownArt.image("rover3", weather) != nil ? "rover" : k % 2 == 0 ? "taxi" : "car"
                 let corners = [(-d, -d), (-d, d), (d, d), (d, -d), (-d, -d)].map { CGPoint(x: x + $0.0, y: y + $0.1) }
                 let c = stand("\(kind)0", x, y - d, -0.1)
                 if weather.dark { c.shadowColor = NSColor(srgbRed: 1, green: 0.85, blue: 0.5, alpha: 1).cgColor; c.shadowOpacity = 0.5; c.shadowRadius = 5; c.shadowOffset = .zero }
-                world.addSublayer(c)
+                self.world.addSublayer(c)
                 let lap = 21.0 + Double(k % 3), ahead = Double(k) * 6.1
                 move(c, "position", corners.map { NSValue(point: Self.flat($0.x, $0.y, -0.1)) }, lap, ahead: ahead, straight: true)
                 move(c, "zPosition", corners.map { Self.depth($0.x, $0.y) }, lap, ahead: ahead, straight: true)
                 move(c, "contents", [1, 0, 3, 2].compactMap { TownArt.image("\(kind)\($0)", weather) }, lap, ahead: ahead, times: [0, 0.25, 0.5, 0.75, 1], jumps: true)
+                if let small = visitors.small, small.id == "taxis" { found.append(Found(layer: c, body: TownArt.extent("\(kind)0", weather), line: small.line)) }
             }
         }
-        if has("boat") {
-            let y = land.minY - 2.9, from = land.minX - 8, to = land.maxX + 8
-            let b = stand("boat", land.minX + 0.4, y, -0.5, scale: 0.9)
-            world.addSublayer(b)
-            move(b, "position", [NSValue(point: Self.flat(from, y, -0.5)), NSValue(point: Self.flat(to, y, -0.5))], Double(to - from) * 2.6)
-        }
+        if has("boat") { sail(weather.world?.boat ?? "boat") }
         if has("isle") {
-            let x = mid.x + land.width * 0.13, y = land.maxY + 3.9
-            world.addSublayer(stand("isle", x, y, -0.2, scale: 0.95))
-            if weather.dark { // its beam sweeps by
+            let x = mid.x + land.width * 0.13, y = land.maxY + 3.9, dish = world == .moon && TownArt.image("dish", weather) != nil
+            let l = stand(dish ? "dish" : "isle", x, y, sea ? -0.2 : -0.5, scale: 0.95)
+            if world == .clouds { nestle(l, 1.1); hover(l, 5, 11) }
+            self.world.addSublayer(l)
+            if weather.dark, !dish { // its beam sweeps by
                 let g = CALayer(), at = Self.flat(x, y, 1.15)
                 g.contents = Self.warmth
                 g.bounds = CGRect(x: 0, y: 0, width: 5.5 * Self.unit, height: 1.1 * Self.unit)
                 g.position = at
                 g.zPosition = Self.depth(x, y) + 0.1
-                world.addSublayer(g)
+                self.world.addSublayer(g)
                 move(g, "opacity", [0.15, 0.85, 0.15], 4)
                 move(g, "transform.scale.x", [0.25, 1, 0.25], 4)
             }
         }
-        if has("whale") {
-            let at = Self.flat(land.maxX + 3.6, land.minY - 1.3, -0.5), side = 3.1 * Self.unit * 0.8, pool = CALayer(), w = CALayer()
-            pool.masksToBounds = true // the water hides what is under it
-            pool.frame = CGRect(x: at.x - side / 2, y: at.y - 4, width: side, height: side)
-            pool.zPosition = 600
-            w.contents = TownArt.image("whale", weather)
-            w.minificationFilter = .trilinear
-            w.frame = CGRect(x: 0, y: -side * 0.26, width: side, height: side)
-            pool.addSublayer(w)
-            world.addSublayer(pool)
-            let y = w.position.y
-            move(w, "position.y", [y - side, y - side, y, y - 4, y, y - side, y - side], 24, ahead: 8, times: [0, 0.3, 0.38, 0.5, 0.62, 0.72, 1])
-        }
+        if has("whale") || visitors.small?.id == "whalehat" { sea ? swim() : fly() }
         if has("blimp") {
-            let y = land.maxY + 0.6, from = land.minX - 9, to = land.maxX + 9
-            let b = stand("blimp", mid.x, y, 2.9)
+            let y = land.maxY + 0.6, from = land.minX - 9, to = land.maxX + 9, b: CALayer
+            if weather.space { // nothing to float in, so a rocket goes by instead
+                b = stand("ship", mid.x, y, 2.9)
+                b.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+                b.transform = CATransform3DMakeRotation(-1.35, 0, 0, 1)
+            } else { b = stand("blimp", mid.x, y, 2.9) }
             b.zPosition = 700
-            world.addSublayer(b)
+            self.world.addSublayer(b)
             move(b, "position", [NSValue(point: Self.flat(from, y, 2.9)), NSValue(point: Self.flat(to, y, 2.9))], Double(to - from) * 3.6, ahead: 30)
+            blimp = b
         }
         if has("rocket") {
-            let x = land.minX - 3.1, y = mid.y + 1.6
-            world.addSublayer(stand("rocket", x, y, -0.2))
+            let aside = weather.world == .puddles // the duck is there
+            let x = aside ? land.minX - 0.3 : land.minX - 3.1, y = aside ? land.maxY + 3.5 : mid.y + 1.6, pad = stand(weather.space ? "rocket-b" : "rocket", x, y, -0.2) // no beach on the moon
+            if world == .clouds { nestle(pad, 1.1) }
+            self.world.addSublayer(pad)
             let s = stand("ship", x, y, -0.2)
-            world.addSublayer(s)
+            self.world.addSublayer(s)
             ship = s
         }
     }
@@ -517,26 +541,31 @@ final class TownScene: NSView, Drifts {
         shadow(land.minX - 0.42, y, 0.8, z: -0.1)
         let t = stand("bigtree", land.minX - 0.42, y, -0.1, scale: min(1.35, far))
         world.addSublayer(t)
-        tree = t
+        tree = t; landmark = (t, "bigtree")
         if weather.dark {
             let g = CALayer()
             g.contents = Self.warmth
             g.bounds = CGRect(x: 0, y: 0, width: 4.4 * Self.unit, height: 3.4 * Self.unit)
             g.position = Self.flat(land.minX - 0.42, y, 1)
-            g.zPosition = -249
+            g.zPosition = under - 249
             g.opacity = 0.5
             world.addSublayer(g)
             move(g, "opacity", [0.5, 0.3, 0.5], 3.4)
         }
         shadow(land.maxX + 0.36, y, 0.42, z: -0.1)
         world.addSublayer(stand("snowman", land.maxX + 0.36, y, -0.1, scale: 0.95))
+        makeSleigh(far)
+    }
+    /// It comes over every so often.
+    private func makeSleigh(_ far: CGFloat) {
+        let y = land.midY
         var up: CGFloat = 3.3 + 0.35 * far + max(0, land.height - 5) * 0.35, from = land.minX - 7 * far, to = land.maxX + 7 * far
         let s = stand("sleigh", land.midX - 1.2, y, up, scale: far)
         s.zPosition = 750
         world.addSublayer(s)
         sleigh = s
-        // In a low window, just under the top of the sky.
-        let over = s.frame.insetBy(dx: 0, dy: s.frame.height * 0.24).applying(place(scale, look)).maxY - (bounds.height - 6)
+        // In a low window, just under the top of the sky, or under the words there.
+        let over = s.frame.insetBy(dx: 0, dy: s.frame.height * 0.24).applying(place(scale, look)).maxY - (bounds.height - max(6, sign))
         if over > 0 { up -= over / (Self.flat(0, 0, 1).y - Self.flat(0, 0).y) / place(scale, look).d; s.position = Self.flat(land.midX - 1.2, y, up) }
         let trip = [0.0, 0.25, 0.5, 0.75, 1].map { k in NSValue(point: Self.flat(from + (to - from) * k, y, up + (k == 0.25 ? 0.3 : k == 0.75 ? -0.2 : 0))) }
         move(s, "position", trip + [trip.last!], 38, ahead: 38 - CACurrentMediaTime().truncatingRemainder(dividingBy: 38) + 4, times: [0, 0.16, 0.32, 0.48, 0.64, 1], straight: true)
@@ -545,17 +574,19 @@ final class TownScene: NSView, Drifts {
     /// The other days of the year.
     private func dressUp(_ h: Holiday) {
         let far = min(1.9, max(1, 0.8 / whole)), y = land.midY
-        func put(_ name: String, _ x: CGFloat, _ k: CGFloat) -> CALayer {
+        func put(_ name: String, _ x: CGFloat, _ k: CGFloat, second: Bool = false) -> CALayer {
+            let y = second && weather.world != nil ? corner : y
             shadow(x, y, 0.7 * k, z: -0.1)
             let l = stand(name, x, y, -0.1, scale: k)
             world.addSublayer(l)
             return l
         }
-        let left = land.minX - 0.42, right = land.maxX + 0.36
+        // Where a world has its own big thing, the holiday stands across from it.
+        let own = weather.world != nil, right = land.maxX + 0.36, left = own ? right : land.minX - 0.42
         switch h {
         case .halloween:
             tree = put("pumpkin", left, min(1.2, far))
-            if weather.dark { let g = CALayer(); g.contents = Self.warmth; g.bounds = CGRect(x: 0, y: 0, width: 3.4 * Self.unit, height: 1.8 * Self.unit); g.position = Self.flat(left, y, 0.1); g.zPosition = -249; g.opacity = 0.6; world.addSublayer(g); move(g, "opacity", [0.6, 0.35, 0.6], 2.6) }
+            if weather.dark { let g = CALayer(); g.contents = Self.warmth; g.bounds = CGRect(x: 0, y: 0, width: 3.4 * Self.unit, height: 1.8 * Self.unit); g.position = Self.flat(left, y, 0.1); g.zPosition = under - 249; g.opacity = 0.6; world.addSublayer(g); move(g, "opacity", [0.6, 0.35, 0.6], 2.6) }
             for i in 0..<2 { // two ghosts, in no hurry
                 let g = stand("ghost", land.midX, y, 0.5, scale: 0.8 * far)
                 g.zPosition = 720; g.opacity = 0.85
@@ -575,10 +606,11 @@ final class TownScene: NSView, Drifts {
                 move(b, "transform.scale.y", [1, 0.55, 1], 0.42)
             }
         case .harvest: tree = put("harvest", left, min(1.2, far))
-        case .easter: tree = put("eggs", left, min(1.2, far)); _ = put("eggs", right, 0.7)
+        case .easter: tree = put("eggs", left, min(1.2, far)); _ = put("eggs", right, 0.7, second: true)
         case .valentine:
             for i in 0..<5 {
                 let x = land.minX + land.width * [0.1, 0.8, 0.45, 0.95, 0.25][i], z = CGFloat(i) * 0.5 + 1.6, b = stand("heart", x, y, z, scale: (0.55 + 0.1 * CGFloat(i % 3)) * far)
+                if weather.dark { var noon = weather; noon.light = .day; b.contents = TownArt.image("heart", noon) } // red at night too
                 b.zPosition = 730
                 world.addSublayer(b)
                 let a = Self.flat(x, y, 0.4), up = CGPoint(x: a.x + 26, y: a.y + bounds.height / whole * 0.8)
@@ -586,7 +618,7 @@ final class TownScene: NSView, Drifts {
                 move(b, "opacity", [0, 1, 1, 0], 26 + Double(i) * 3, ahead: Double(i) * 6, times: [0, 0.08, 0.75, 1], straight: true)
             }
         case .lunar:
-            tree = put("lantern", left, min(1.25, far)); _ = put("lantern", right, min(1.1, far))
+            tree = put("lantern", left, min(1.25, far)); _ = put("lantern", right, min(1.1, far), second: true)
             for i in 0..<6 {
                 let x = land.minX + land.width * [0.1, 0.85, 0.4, 0.65, 0.25, 1][i], b = stand("skylantern", x, y, CGFloat(i) * 0.5 + 2, scale: 0.6 * far)
                 b.zPosition = 730
@@ -595,19 +627,21 @@ final class TownScene: NSView, Drifts {
                 move(b, "position", [NSValue(point: a), NSValue(point: up)], 32 + Double(i) * 3, ahead: Double(i) * 7)
                 move(b, "opacity", [0, 1, 1, 0], 32 + Double(i) * 3, ahead: Double(i) * 7, times: [0, 0.08, 0.8, 1], straight: true)
             }
-        case .birthday, .july, .christmas: break
+        case .christmas: // in a world that was picked, only its tree, the snowman and Santa
+            tree = put("bigtree", left, min(1.2, far)); _ = put("snowman", right, 0.95, second: true); makeSleigh(min(2.4, max(1, 0.9 / whole)))
+        case .birthday, .july: break
         }
-        if h.fireworks, weather.light != .day { fireworks() }
+        if h.fireworks, weather.light != .day || weather.space { fireworks() }
     }
 
     /// Far away over the water, one every few seconds.
-    private func fireworks() {
+    func fireworks() {
         guard Self.moves else { return }
         let e = CAEmitterLayer(), up = CAEmitterCell(), burst = CAEmitterCell()
         e.frame = back.bounds
         e.emitterPosition = CGPoint(x: bounds.midX, y: bounds.height * 0.55)
         e.emitterSize = CGSize(width: bounds.width * 0.7, height: 1)
-        e.emitterShape = .line
+        e.emitterShape = .rectangle
         e.renderMode = .additive
         up.birthRate = 0.45; up.lifetime = 1.1
         up.velocity = 118; up.velocityRange = 26; up.emissionLongitude = .pi / 2; up.emissionRange = 0.3
@@ -651,66 +685,12 @@ final class TownScene: NSView, Drifts {
         }
     }
 
-    /// What falls or drifts through the air today.
-    private func makeAir() {
-        if weather.snow { return makeSnow() }
-        if weather.rain { return makeRain() }
-        guard weather.air != .none else { return }
-        let e = CAEmitterLayer(), c = CAEmitterCell(), glow = weather.air == .fireflies
-        e.frame = bounds
-        e.emitterShape = glow ? .rectangle : .line
-        e.emitterPosition = CGPoint(x: bounds.width * (glow ? 0.5 : 0.35), y: glow ? bounds.height * 0.42 : bounds.maxY + 8)
-        e.emitterSize = CGSize(width: bounds.width * (glow ? 0.8 : 1.3), height: glow ? bounds.height * 0.3 : 1)
-        c.contents = glow ? Self.soft(NSColor(srgbRed: 1, green: 0.93, blue: 0.5, alpha: 1), [1, 0.5, 0])
-            : Self.leaf(weather.air == .petals ? NSColor(srgbRed: 1, green: 0.72, blue: 0.80, alpha: 1) : NSColor(srgbRed: 0.95, green: 0.58, blue: 0.26, alpha: 1))
-        c.birthRate = glow ? 3 : 1.6; c.lifetime = glow ? 4 : 20
-        c.velocity = glow ? 7 : 24; c.velocityRange = 8
-        c.emissionLongitude = glow ? 0 : -.pi / 2 + 0.45; c.emissionRange = glow ? .pi * 2 : 0.4
-        c.spin = glow ? 0 : 0.8; c.spinRange = glow ? 0 : 1.6
-        c.scale = glow ? 0.09 : 0.28; c.scaleRange = glow ? 0.03 : 0.1
-        if glow { c.alphaSpeed = -0.22 }
-        e.emitterCells = [c]
-        e.beginTime = CACurrentMediaTime() - Double(c.lifetime)
-        layer!.addSublayer(e)
-    }
-    private static func leaf(_ color: NSColor) -> CGImage {
+    static func leaf(_ color: NSColor) -> CGImage {
         let c = CGContext(data: nil, width: 32, height: 32, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         c.setFillColor(color.cgColor)
         c.move(to: CGPoint(x: 3, y: 16)); c.addQuadCurve(to: CGPoint(x: 29, y: 16), control: CGPoint(x: 15, y: 32)); c.addQuadCurve(to: CGPoint(x: 3, y: 16), control: CGPoint(x: 15, y: 2)); c.fillPath()
         return c.makeImage()!
     }
-    private func makeRain() {
-        let e = CAEmitterLayer(), c = CAEmitterCell(), i = CGContext(data: nil, width: 3, height: 26, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        i.setFillColor(NSColor.white.cgColor); i.addPath(CGPath(roundedRect: CGRect(x: 0, y: 0, width: 3, height: 26), cornerWidth: 1.5, cornerHeight: 1.5, transform: nil)); i.fillPath()
-        e.frame = bounds
-        e.emitterShape = .line
-        e.emitterPosition = CGPoint(x: bounds.midX, y: bounds.maxY + 10)
-        e.emitterSize = CGSize(width: bounds.width * 1.1, height: 1)
-        c.contents = i.makeImage()
-        c.birthRate = 46; c.lifetime = 1.5; c.velocity = 380; c.velocityRange = 60; c.emissionLongitude = -.pi / 2
-        c.scale = 0.4; c.scaleRange = 0.12; c.alphaRange = 0.2; c.color = NSColor.white.withAlphaComponent(0.42).cgColor
-        e.emitterCells = [c]
-        e.beginTime = CACurrentMediaTime() - 1.5
-        layer!.addSublayer(e)
-    }
-
-    private func makeSnow() {
-        let e = CAEmitterLayer(), c = CAEmitterCell()
-        e.frame = bounds
-        e.emitterShape = .line
-        e.emitterPosition = CGPoint(x: bounds.midX, y: bounds.maxY + 6)
-        e.emitterSize = CGSize(width: bounds.width * 1.2, height: 1)
-        c.contents = Self.soft(.white, [1, 0.9, 0])
-        c.birthRate = 7; c.lifetime = 16
-        c.velocity = 26; c.velocityRange = 10
-        c.emissionLongitude = -.pi / 2; c.emissionRange = 0.5
-        c.scale = 0.055; c.scaleRange = 0.03
-        c.alphaRange = 0.4
-        e.emitterCells = [c]
-        e.beginTime = CACurrentMediaTime() - 16 // already snowing when you arrive
-        layer!.addSublayer(e)
-    }
-
     /// New buildings fall into place, seen from close by, and then the whole island comes into view.
     private func arrive(_ n: Int) {
         let new = buildings.suffix(n), start = CACurrentMediaTime() + 0.35
@@ -740,7 +720,7 @@ final class TownScene: NSView, Drifts {
 
     /// How high up the middle of the island sits.
     private static let level: CGFloat = 0.43
-    private var scale: CGFloat = 1, look = CGPoint.zero, whole: CGFloat = 1, middle = CGPoint.zero
+    private(set) var scale: CGFloat = 1, look = CGPoint.zero, whole: CGFloat = 1, middle = CGPoint.zero
     private func fit() {
         let r = land.insetBy(dx: -1.3, dy: -1.3)
         let wide = (0.866 * r.width + 0.5 * r.height + 0.5) * Self.unit, tall = (0.227 * r.width + 0.393 * r.height + 2.6) * Self.unit
@@ -750,7 +730,7 @@ final class TownScene: NSView, Drifts {
         world.setAffineTransform(place(scale, look))
     }
     /// The world, with this spot of it in the middle of the picture.
-    private func place(_ k: CGFloat, _ at: CGPoint) -> CGAffineTransform {
+    func place(_ k: CGFloat, _ at: CGPoint) -> CGAffineTransform {
         CGAffineTransform(translationX: bounds.midX, y: bounds.height * Self.level).scaledBy(x: k, y: k).translatedBy(x: -at.x, y: -at.y)
     }
     private func go(_ k: CGFloat, _ at: CGPoint, over seconds: Double = 0) {
@@ -838,7 +818,15 @@ final class TownScene: NSView, Drifts {
         if home != nil, dragged > 3 { return putDown() }
         home = nil
         guard dragged <= 3, event.clickCount == 1 else { return }
-        let p = convert(event.locationInWindow, from: nil), w = inWorld(p)
+        tap(convert(event.locationInWindow, from: nil))
+    }
+    /// What happens where you click.
+    func tap(_ p: NSPoint) {
+        let w = inWorld(p)
+        if let link = said?.link, !bubble.isHidden, bubble.frame.contains(p) { onTap?(.tap); hide(); open(link); return }
+        // Whatever is in front of the buildings, by itself on a roof, or up in the air.
+        let under = building(at: w), thing = found(at: p)
+        if let f = thing, !f.behind, f.line != nil, pip.map({ !$0.frame.insetBy(dx: 6, dy: 4).contains(w) || depth(of: f.layer) > $0.zPosition }) ?? true, under.map({ depth(of: f.layer) >= buildings[$0].layer.zPosition }) ?? true { return say(f, p) }
         if let pip, pip.frame.insetBy(dx: 6, dy: 4).contains(w) { rock(pip, w.x < pip.frame.midX ? 0.35 : -0.35); onTap?(.pip); return }
         if let ship, ship.frame.insetBy(dx: ship.frame.width * 0.32, dy: ship.frame.height * 0.2).contains(w) { onTap?(.land); launch(ship); return }
         if let sleigh, let f = (sleigh.presentation() ?? sleigh).frame as CGRect?, f.insetBy(dx: f.width * 0.1, dy: f.height * 0.25).contains(w) { bounce(sleigh, 0.05); onTap?(.jingle); return }
@@ -846,7 +834,43 @@ final class TownScene: NSView, Drifts {
         if let n = neighbours.first(where: { ($0.layer.presentation() ?? $0.layer).frame.insetBy(dx: -4, dy: -2).contains(w) }) {
             rock(n.layer.sublayers![0], w.x < n.layer.frame.midX ? 0.35 : -0.35); onTap?(.pip); greet(n.layer, n.since); return
         }
-        if let i = building(at: w) { tick(); bounce(buildings[i].layer, 0.06); show(i); onTap?(.tap) }
+        if let i = under { tick(); bounce(buildings[i].layer, 0.06); show(i); onTap?(.tap); return }
+        if let f = thing { return say(f, p) }
+        hide()
+    }
+    /// The one in front, of all that can be tapped here. Small ones are easier to hit than they look.
+    private func found(at p: NSPoint) -> Found? {
+        found.filter { f in
+            let r = frame(of: f)
+            return r.insetBy(dx: min(0, (r.width - 28) / 2), dy: min(0, (r.height - 28) / 2)).contains(p) && (f.layer.presentation() ?? f.layer).opacity > 0.05
+        }.max { ($0.behind ? 0 : 1, $0.line == nil ? 0 : 1, depth(of: $0.layer)) < ($1.behind ? 0 : 1, $1.line == nil ? 0 : 1, depth(of: $1.layer)) }
+    }
+    /// How far in front the thing is that this belongs to.
+    private func depth(of l: CALayer) -> CGFloat { var l = l; while let up = l.superlayer, up !== world, up !== back { l = up }; return l.zPosition }
+    /// Where something is in the picture right now, wherever it has moved to.
+    func frame(of f: Found) -> CGRect {
+        let b = f.layer.bounds, r = CGRect(x: b.minX + f.body.minX * b.width, y: b.minY + f.body.minY * b.height, width: f.body.width * b.width, height: f.body.height * b.height)
+        var points = [CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY)], l = f.layer
+        while l !== layer, let up = l.superlayer {
+            let now = l.presentation() ?? l, foot = CGPoint(x: now.bounds.minX + now.anchorPoint.x * now.bounds.width, y: now.bounds.minY + now.anchorPoint.y * now.bounds.height), t = now.affineTransform()
+            points = points.map { let q = CGPoint(x: $0.x - foot.x, y: $0.y - foot.y).applying(t); return CGPoint(x: q.x + now.position.x, y: q.y + now.position.y) }
+            l = up
+        }
+        let xs = points.map(\.x), ys = points.map(\.y)
+        return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
+    }
+    private func say(_ f: Found, _ p: NSPoint) {
+        hide()
+        onTap?(f.round ? .pip : .tap)
+        if let act = f.tap { act() } else if f.round { rock(f.layer, p.x < frame(of: f).midX ? 0.35 : -0.35) } else if !f.behind { bounce(f.layer, 0.06) }
+        guard let line = f.line else { return }
+        bubble.say(line, f.link?.host().map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? "", link: f.link != nil)
+        let r = frame(of: f).intersection(bounds), size = bubble.frame.size, top = r.isNull ? p : CGPoint(x: r.midX, y: r.maxY)
+        // Above it, or below where there is no room above.
+        let y = top.y + 6 + size.height < bounds.height - 6 ? top.y + 6 : max(8, min(bounds.height - size.height - 8, (r.isNull ? p.y : r.minY) - size.height - 6))
+        bubble.setFrameOrigin(NSPoint(x: max(8, min(bounds.width - size.width - 8, top.x - size.width / 2)).rounded(), y: y.rounded()))
+        bubble.isHidden = false
+        said = (p, f.link == nil ? 40 : 120, f.link)
     }
 
     private func building(at w: CGPoint) -> Int? {
@@ -857,12 +881,19 @@ final class TownScene: NSView, Drifts {
     }
     override func mouseMoved(with event: NSEvent) {
         guard dragged <= 3 || NSEvent.pressedMouseButtons == 0 else { return }
-        if let i = building(at: inWorld(convert(event.locationInWindow, from: nil))) { show(i) } else { hide() }
+        let p = convert(event.locationInWindow, from: nil)
+        if let said {
+            if said.link != nil, bubble.frame.contains(p) { NSCursor.pointingHand.set(); return }
+            if said.link != nil { NSCursor.arrow.set() }
+            if hypot(p.x - said.at.x, p.y - said.at.y) < said.far { return }
+        }
+        if let i = building(at: inWorld(p)) { show(i) } else { hide() }
     }
     override func mouseExited(with event: NSEvent) { hide() }
     /// What it was for, how long it took and when.
     func show(_ i: Int) {
         guard shown != i else { return }
+        said = nil
         guard let s = buildings[i].thing.session else { hide(); return }
         lift(i)
         shown = i
@@ -873,7 +904,11 @@ final class TownScene: NSView, Drifts {
         bubble.setFrameOrigin(NSPoint(x: max(8, min(bounds.width - size.width - 8, top.x - size.width / 2)).rounded(), y: max(8, min(bounds.height - size.height - 8, top.y + 6)).rounded()))
         bubble.isHidden = false
     }
-    private func hide() { lift(nil); shown = nil; bubble.isHidden = true }
+    private func hide() { lift(nil); shown = nil; said = nil; bubble.isHidden = true }
+    /// What it says right now.
+    var saying: String? { bubble.isHidden ? nil : bubble.words }
+    /// Where that comes from.
+    var source: String? { said?.link?.host() }
     /// The one you point at comes up off its plot a little.
     private func lift(_ i: Int?) {
         guard i != shown else { return }
@@ -897,7 +932,7 @@ final class TownScene: NSView, Drifts {
         bubble.isHidden = false
     }
 
-    private func bounce(_ l: CALayer, _ much: CGFloat) {
+    func bounce(_ l: CALayer, _ much: CGFloat) {
         guard Self.moves else { return }
         let a = CAKeyframeAnimation(keyPath: "transform")
         a.values = [(1, 1), (1 + much, 1 - much), (1 - much * 0.6, 1 + much), (1 + much * 0.3, 1 - much * 0.3), (1, 1)].map { CATransform3DMakeScale($0.0, $0.1, 1) }
@@ -906,7 +941,7 @@ final class TownScene: NSView, Drifts {
         l.add(a, forKey: "bounce")
     }
     /// Anyone round rocks and comes back up.
-    private func rock(_ l: CALayer, _ push: CGFloat) {
+    func rock(_ l: CALayer, _ push: CGFloat) {
         guard Self.moves else { return }
         let n = 60, r = l.bounds.width * PipView.dot / 2, base = l.transform
         let c = CGPoint(x: (0.5 - l.anchorPoint.x) * l.bounds.width, y: PipView.middle * l.bounds.width - l.anchorPoint.y * l.bounds.height)
@@ -946,7 +981,7 @@ final class TownScene: NSView, Drifts {
     }
 
     /// The same dice every time, so trees and stars stay where they were.
-    private struct Dice {
+    struct Dice {
         var s: UInt64
         init(_ seed: UInt64) { s = seed &* 0x9E3779B97F4A7C15 }
         mutating func roll(_ a: Double, _ b: Double) -> Double {
@@ -964,6 +999,7 @@ final class TownScene: NSView, Drifts {
             title.font = roundedFont(13, .semibold); line.font = .systemFont(ofSize: 11)
             title.textColor = .black; line.textColor = NSColor(white: 0.4, alpha: 1)
             title.lineBreakMode = .byTruncatingTail
+            title.maximumNumberOfLines = 2
             layer!.backgroundColor = NSColor.white.cgColor
             layer!.cornerRadius = 12; layer!.cornerCurve = .continuous
             shadow = NSShadow()
@@ -971,12 +1007,18 @@ final class TownScene: NSView, Drifts {
             addSubview(title); addSubview(line)
         }
         required init?(coder: NSCoder) { fatalError() }
-        func say(_ a: String, _ b: String) {
-            title.stringValue = a; line.stringValue = b
-            title.sizeToFit(); line.sizeToFit()
-            let w = min(240, max(title.frame.width, line.frame.width))
+        var words: String { title.stringValue }
+        /// Two lines for a building. Everything else has just the one, and where it is from if you can read about it.
+        func say(_ a: String, _ b: String, link: Bool = false) {
+            title.stringValue = a; line.stringValue = b; line.isHidden = b.isEmpty
+            line.textColor = link ? NSColor(srgbRed: 0.16, green: 0.42, blue: 0.86, alpha: 1) : NSColor(white: 0.4, alpha: 1)
+            line.sizeToFit()
+            let alone = b.isEmpty || link
+            title.font = roundedFont(alone ? 12 : 13, .semibold)
+            title.lineBreakMode = alone ? .byWordWrapping : .byTruncatingTail
+            let t = alone ? title.cell!.cellSize(forBounds: NSRect(x: 0, y: 0, width: 250, height: 60)) : title.cell!.cellSize, w = min(alone ? 250 : 240, max(t.width, b.isEmpty ? 0 : line.frame.width)).rounded(.up)
             line.frame = NSRect(x: 12, y: 8, width: w, height: line.frame.height)
-            title.frame = NSRect(x: 12, y: line.frame.maxY + 1, width: w, height: title.frame.height)
+            title.frame = NSRect(x: 12, y: b.isEmpty ? 8 : line.frame.maxY + 1, width: w, height: t.height)
             setFrameSize(NSSize(width: w + 24, height: title.frame.maxY + 8))
         }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }

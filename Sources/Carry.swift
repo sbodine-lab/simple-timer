@@ -4,15 +4,19 @@ import AppKit
 struct Spot {
     var app: NSRunningApplication, address: String?, place: Focus.Place
 
+    /// The app was quit. The checks can say so themselves.
+    var gone: Bool { Self.quit(app) }
+    static var quit: (NSRunningApplication) -> Bool = { $0.isTerminated }
+
     /// Brings it back to the front, on the same tab if that is still open.
     func open() {
-        guard !app.isTerminated, let home = app.bundleURL else { return }
+        guard !gone, let home = app.bundleURL, home.pathExtension == "app" else { return } // the checks stand in for an app, and must not start themselves
         func front() {
             let c = NSWorkspace.OpenConfiguration()
             c.activates = true
             NSWorkspace.shared.openApplication(at: home, configuration: c)
         }
-        guard let address, let browser = Browser.known[app.bundleIdentifier ?? ""], let url = URL(string: address) else { return front() }
+        guard let address, let browser = Browser.of(app), let url = URL(string: address) else { return front() }
         let pid = app.processIdentifier
         DispatchQueue.global(qos: .userInitiated).async {
             let there = browser.choose(address, pid)
@@ -43,8 +47,11 @@ protocol Hands: AnyObject {
 final class RealHands: Hands {
     private func ago(_ kinds: [CGEventType]) -> Double { kinds.map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min()! }
     var place: NSPoint { NSEvent.mouseLocation }
-    var moved: Double { ago([.mouseMoved, .leftMouseDragged, .rightMouseDragged]) }
-    var pressed: Double { ago([.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]) }
+    /// Every button there is, and Shift or Command by itself: that is a hand as well.
+    static let moves: [CGEventType] = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+    static let presses: [CGEventType] = [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
+    var moved: Double { ago(Self.moves) }
+    var pressed: Double { ago(Self.presses) }
     var holding: Bool { NSEvent.pressedMouseButtons != 0 }
     func put(_ p: NSPoint) {
         // The checks have no bundle, so they can never touch the real pointer.
@@ -61,6 +68,10 @@ final class Carrier {
     struct Words { var title: String, reason: String, look = Mood.doubt }
     /// `wait` is for a quiet moment, `reach` on the way to the pointer, `carry` with it in hand.
     enum Step { case none, wait, reach, carry, tell, leave }
+    /// Whether this is the moment, asked again until it is: never any more, not yet, or once your hands have been still for so many seconds.
+    enum Moment: Equatable { case never, soon, still(Double) }
+    /// A pause in typing is not the end of it.
+    static let pause = 1.5
 
     private unowned let app: AppDelegate
     var hands: Hands = RealHands()
@@ -69,6 +80,9 @@ final class Carrier {
     private var stage: NSView?, bubble: NSView?, pip: PipView?, link: CADisplayLink?, last: CFTimeInterval?, clock: Timer?
     private var x = Spring(0), y = Spring(0), grow = Spring(1), lean = Spring(0, pull: 14)
     private var since = 0.0, touches = 0, takes = true
+    private var patience = 0.0, ready: () -> Moment = { .never }
+    /// The checks have their own clock for the waiting.
+    var now: () -> Double = { ProcessInfo.processInfo.systemUptime }
     private var home = NSRect.zero, target: () -> NSRect? = { nil }, open: () -> Void = {}, made: (() -> Void)?
     private static let size = NSSize(width: 280, height: 252)
     /// Where the tip of the pointer is while Pip holds it: just over the head.
@@ -80,25 +94,41 @@ final class Carrier {
     private static var now: Double { ProcessInfo.processInfo.systemUptime }
 
     /// `takes` is whether Pip may have the pointer. `target` is asked again on the way, because the window may only be coming up.
-    func show(_ words: Words, from home: NSRect, takes: Bool, target: @escaping () -> NSRect?, forWork: (() -> Void)? = nil, open: @escaping () -> Void) {
+    /// Until it starts, `when` is asked whether it still should. It is dropped after `patience` seconds without a good moment.
+    func show(_ words: Words, from home: NSRect, takes: Bool, patience: Double = 60, when ready: @escaping () -> Moment = { .still(Carrier.pause) },
+              target: @escaping () -> NSRect?, forWork: (() -> Void)? = nil, open: @escaping () -> Void) {
         gone()
-        self.home = home; self.takes = takes; self.target = target; self.open = open
+        self.home = home; self.takes = takes; self.target = target; self.open = open; self.patience = patience; self.ready = ready
         made = { [weak self] in self?.build(words, forWork) }
-        since = Self.now
+        since = now()
         step = .wait
-        // Never in the middle of a word or a drag.
-        clock = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.quiet() }
+        // In every mode, or an open menu would hold it up.
+        let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.quiet() }
+        RunLoop.main.add(t, forMode: .common)
+        clock = t
         quiet()
     }
-    private func quiet() {
-        guard step == .wait, !hands.holding, hands.pressed > 0.5, hands.moved > 0.25 else { return }
+    /// Everything there is to go by, for one look. On a call Pip gives up, because what comes after it is not the moment any more.
+    static func moment(_ asked: Moment, call: Bool?, holding: Bool, pressed: Double, moved: Double, waited: Double, patience: Double) -> Moment {
+        if asked == .never || call == true || waited > patience { return .never }
+        guard case .still(let s) = asked, call == false, !holding, pressed >= s, moved >= (s > pause ? s : min(s, 0.3)) else { return .soon }
+        return .still(0)
+    }
+    /// One look at whether this is a good moment. Never in the middle of a word or a drag.
+    func quiet() {
+        guard step == .wait else { return }
+        switch Self.moment(ready(), call: Calls.known, holding: hands.holding, pressed: hands.pressed, moved: hands.moved, waited: now() - since, patience: patience) {
+        case .never: return gone()
+        case .soon: return
+        case .still: break
+        }
         clock?.invalidate(); clock = nil
         made?(); made = nil
         guard let panel else { return }
         let start = NSPoint(x: home.midX - Self.middle.x, y: home.midY - Self.middle.y)
         let to = takes ? origin(hands.place) : origin(goal)
         x = Spring(start.x, to: to.x, pull: 13); y = Spring(start.y, to: to.y, pull: 13); grow = Spring(0.3, to: 1, pull: 15); lean = Spring(0, pull: 14)
-        since = Self.now; touches = 0
+        since = now(); touches = 0
         step = .reach
         if Self.still {
             open()
@@ -132,8 +162,8 @@ final class Carrier {
         root.addSubview(box)
         p.contentView = root
 
-        // Nothing on the head: that is where the pointer goes.
-        let pip = PipView(words.look, app.game.wearing.filter { id in !(Gift.extras + Gift.all).contains { $0.id == id && $0.spot == .head } }, side: 108)
+        // Nothing on the head: that is where the pointer goes. And his friend stays home.
+        let pip = PipView(words.look, app.game.wearing.filter { id in ![.head, .side].contains(Gift.of(id)?.spot) }, side: 108)
         pip.translatesAutoresizingMaskIntoConstraints = true
         pip.frame = NSRect(x: (Self.size.width - 108) / 2, y: 144, width: 108, height: 82)
         box.addSubview(pip)
@@ -185,12 +215,13 @@ final class Carrier {
     private func gone() {
         clock?.invalidate(); clock = nil; link?.invalidate(); link = nil
         panel?.orderOut(nil); panel = nil; stage = nil; bubble = nil; pip = nil; made = nil
+        ready = { .never }; open = {}
         step = .none
     }
 
     private func take() {
         step = .carry
-        since = Self.now
+        since = now()
         app.sounds.play(.land)
         pip?.mood = .push // it is heavy
         pip?.hop()
@@ -231,9 +262,15 @@ final class Carrier {
     @objc private func tock(_ l: CADisplayLink) {
         let dt = CGFloat(min(last.map { l.targetTimestamp - $0 } ?? l.duration, 1 / 30))
         last = l.targetTimestamp
-        let t = Self.now - since, fresh = Double(dt) * 1.6
+        fly(dt)
+    }
+    /// One picture further.
+    func fly(_ dt: CGFloat) {
+        let t = now() - since, fresh = Double(dt) * 1.6
         switch step {
         case .reach:
+            // On the way it can still turn out to be nothing: you ended the timer, went back by yourself or picked up a call.
+            if takes || t <= 0.25, Calls.known == true || ready() == .never { return leave() }
             guard takes else { // no pointer to fetch: straight to your work
                 if t > 0.25 { let o = open; open = {}; o() }
                 let o = origin(goal); x.to = o.x; y.to = o.y
@@ -246,7 +283,8 @@ final class Carrier {
         case .carry:
             // One stray count is a shaky desk. Two is a hand.
             if hands.moved < fresh { touches += 1 }
-            if touches > 1 || hands.pressed < fresh { return leave() }
+            // It takes a second. When the screen was off in the middle of it, the moment is gone.
+            if touches > 1 || hands.pressed < fresh || hands.holding || Calls.known == true || t > 5 { return leave() }
             if t > 0.16 {
                 let o = origin(goal); x.to = o.x; y.to = o.y
                 lean.to = max(-0.3, min(0.3, -x.v / 4200))

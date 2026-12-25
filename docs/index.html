@@ -2,139 +2,230 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Simple Timer for Mac</title>
-<meta name="description" content="A free, open source Mac timer that floats over your windows. It can block sites you pick and bring you back to work when you drift off.">
-<meta name="theme-color" content="#ffffff">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pip the Timer for Mac</title>
+<meta name="description" content="A free, open source Mac timer that floats over your windows. Pip, the ball on top, can carry your mouse pointer back to work when you wander off.">
+<meta name="theme-color" content="#cfe6fb">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Simple Timer for Mac">
-<meta property="og:description" content="A free Mac timer that floats over your windows and can bring you back when you drift off.">
-<meta property="og:url" content="https://sbodine-lab.github.io/simple-timer/">
-<meta property="og:image" content="https://sbodine-lab.github.io/simple-timer/img/share.png">
+<meta property="og:title" content="Pip the Timer for Mac">
+<meta property="og:description" content="A free Mac timer with Pip, a ball who can carry your mouse pointer back to work when you wander off.">
+<meta property="og:url" content="https://sbodine-lab.github.io/pip-the-timer/">
+<meta property="og:image" content="https://sbodine-lab.github.io/pip-the-timer/img/share.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="https://sbodine-lab.github.io/simple-timer/">
+<link rel="canonical" href="https://sbodine-lab.github.io/pip-the-timer/">
 <link rel="icon" href="img/favicon.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="css/page.css">
+<link rel="stylesheet" href="css/desk.css">
+<link rel="stylesheet" href="css/break.css">
+<link rel="stylesheet" href="css/town.css">
+<link rel="stylesheet" href="css/year.css">
+<link rel="stylesheet" href="css/yours.css">
+<link rel="stylesheet" href="css/night.css">
+<link rel="modulepreload" href="js/art.js"><link rel="modulepreload" href="js/ball.js"><link rel="modulepreload" href="js/break.js"><link rel="modulepreload" href="js/clock.js"><link rel="modulepreload" href="js/desk.js"><link rel="modulepreload" href="js/hero.js"><link rel="modulepreload" href="js/night.js"><link rel="modulepreload" href="js/sky.js"><link rel="modulepreload" href="js/spoilers.js"><link rel="modulepreload" href="js/time.js"><link rel="modulepreload" href="js/town.js"><link rel="modulepreload" href="js/trip.js"><link rel="modulepreload" href="js/worlds.js"><link rel="modulepreload" href="js/year.js"><link rel="modulepreload" href="js/yours.js">
+<script type="module" src="js/page.js"></script>
 </head>
 <body>
+<div id="sky" aria-hidden="true"><i class="stars"></i><i class="sun"></i><canvas></canvas></div>
+<div id="trip" aria-hidden="true"></div>
+
 <main>
-  <section class="hero" id="top">
-    <span class="tide" aria-hidden="true"></span>
+  <section id="top" class="hero" data-hour="morning">
     <header>
-      <a class="name" href="#top"><img src="img/favicon.png" alt="" width="28" height="28">Simple Timer</a>
-      <a class="quiet" href="https://github.com/sbodine-lab/simple-timer">GitHub</a>
+      <a class="name" href="#top">Pip the Timer</a>
+      <a class="quiet" href="https://github.com/sbodine-lab/pip-the-timer">GitHub</a>
     </header>
-
     <div class="stage">
-      <div class="toss"><img id="pip" src="img/pip-hello.webp" alt="Pip, a round coral clock with two white eyes" width="444" height="444" draggable="false"></div>
-      <div class="swap">
-        <div class="idle">
-          <h1>Type a time.<br>Get to work.</h1>
-          <p class="lead">A timer that floats over your windows. Pip, the round one, can bring you back when you drift off.</p>
-          <form id="timer" autocomplete="off">
-            <label class="hidden" for="time">A time and what you want to finish</label>
-            <input id="time" type="text" maxlength="60" placeholder="1 min stretch" enterkeyhint="go" spellcheck="false">
-            <button type="submit">Go</button>
-          </form>
-        </div>
-        <div class="going">
-          <p class="aim"></p>
-          <p class="left" role="timer"></p>
-          <div class="keys"><button type="button" id="pause">Pause</button><button type="button" id="end">End</button></div>
-        </div>
+      <h1>Type a time.<br>Get to work.</h1>
+      <div class="rig">
+        <div class="seat"></div>
+        <form class="clock" autocomplete="off" data-state="idle">
+          <label class="hidden" for="time">A time and what you want to finish</label>
+          <input id="time" type="text" maxlength="60" placeholder="25 outline the essay" data-ideas="25 outline the essay|1 min stretch|45 practice piano|until 3pm invoices|1h problem set|30 answer emails" enterkeyhint="go" spellcheck="false">
+          <button type="submit" class="go">Go</button>
+          <div class="run"><p class="left hidden" role="timer"></p><button type="button" class="pause" aria-label="Pause"></button><button type="button" class="end" aria-label="End"></button></div>
+        </form>
       </div>
-      <p id="hint" class="hint" aria-live="polite">Try it. Type a time, then a task.</p>
+      <p class="hint" aria-live="polite" data-idle="A timer that floats over your windows, and Pip, who can bring you back when you wander off." data-help="Try 25, 1h 30m or until 3pm." data-on="Scroll down and it comes with you."></p>
     </div>
-
     <div class="get">
-      <a class="button" href="https://github.com/sbodine-lab/simple-timer/releases/latest/download/Simple-Timer.zip">Download for Mac</a>
+      <a class="button" href="https://github.com/sbodine-lab/pip-the-timer/releases/latest/download/Pip-the-Timer.zip">Download for Mac</a>
       <p>Free and open source. <a href="#install">How to install</a></p>
     </div>
   </section>
 
-  <section class="pair">
-    <div>
-      <h2>Pip brings you back to work</h2>
-      <p>Open YouTube during a timer and Pip asks “YouTube for this?” If you say no or just keep watching, Pip carries your mouse pointer back to your work. This is off until you turn it on.</p>
-      <button type="button" class="key" id="stray">Show me</button>
+  <section id="desk" data-hour="noon"><!-- desk -->
+<h2>Go on, get distracted.</h2>
+<div class="toy" role="group" aria-label="A small Mac desktop to play with">
+  <div class="screen">
+    <div class="paper" aria-hidden="true">
+      <svg viewBox="0 0 1200 700" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="desk-a" x2="0" y2="1"><stop class="a0"/><stop offset="1" class="a1"/></linearGradient>
+          <linearGradient id="desk-b" x2="0" y2="1"><stop class="b0"/><stop offset="1" class="b1"/></linearGradient>
+          <linearGradient id="desk-c" x2="0" y2="1"><stop class="c0"/><stop offset="1" class="c1"/></linearGradient>
+          <linearGradient id="desk-d" x2="0" y2="1"><stop class="d0"/><stop offset="1" class="d1"/></linearGradient>
+        </defs>
+        <path fill="url(#desk-a)" d="M0 330C140 262 260 250 400 300S690 372 830 286 1080 214 1200 268V700H0Z"/>
+        <path fill="url(#desk-b)" d="M0 430C120 440 230 372 380 384S620 492 790 440 1040 330 1200 376V700H0Z"/>
+        <path fill="url(#desk-c)" d="M0 486C160 462 300 520 470 536S760 470 900 482 1110 530 1200 486V700H0Z"/>
+        <path fill="url(#desk-d)" d="M0 610C180 540 330 566 520 612S870 640 1010 590 1150 566 1200 572V700H0Z"/>
+      </svg>
     </div>
-    <div class="desk" aria-hidden="true">
-      <div class="window essay"><b>Essay</b><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="window tube"><b>YouTube</b><span></span><i></i><i></i></div>
-      <img class="float" src="img/timer-aim.webp" alt="" width="920" height="384">
-      <div class="carrier"><img src="img/pip-doubt.webp" alt="" width="444" height="444"><p><b>Hey. Back we go.</b>“Essay” isn’t done yet.</p></div>
-      <svg class="arrow" viewBox="0 0 20 28"><path d="M2 2v20l5-4.6 3.4 7.8 3.6-1.6-3.4-7.6H18z" fill="#111" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
-    </div>
-  </section>
+    <div class="menu" aria-hidden="true"><b>Essay</b><span class="hour"></span></div>
 
-  <section class="pair flip">
-    <div>
-      <h2>Block the sites you waste time on</h2>
-      <p>List the sites you want to stay off. Open one and your own reminder takes its place, in every window. Block them whenever Simple Timer is open or only during timers.</p>
+    <div class="win work front">
+      <div class="top" aria-hidden="true"><i></i><i></i><i></i><span>Essay</span></div>
+      <div class="sheet">
+        <h3>On coming back</h3>
+        <p>Last week I timed how long I could read before checking my phone. My best was nine minutes.</p>
+        <p class="more">I can’t blame the phone for all of it. I stared out the window in class long before I had one.</p>
+        <p class="typed">Now I count how often I come back. <span>Once so far.</span> <span>Twice.</span> <span>Three times, and this paragraph is done.</span></p>
+        <i class="caret" aria-hidden="true"></i>
+      </div>
     </div>
-    <div class="blocked">
-      <img id="no" src="img/pip-doubt.webp" alt="" width="444" height="444" loading="lazy">
-      <h3>Not Instagram</h3>
-      <label class="hidden" for="words">Your reminder</label>
-      <textarea id="words" rows="3" maxlength="140" spellcheck="false">You’ll look for five minutes and lose the whole night. Don’t.</textarea>
+
+    <div class="win away" inert>
+      <div class="top" aria-hidden="true"><i></i><i></i><i></i><span class="name"></span></div>
+      <div class="scene video" aria-hidden="true">
+        <div class="film"><i class="sun"></i><i class="sea"></i><i class="boat"></i><i class="glare"></i><b></b></div>
+        <div class="next"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="scene feed" aria-hidden="true"><div class="strip"></div></div>
+      <div class="scene shop" aria-hidden="true"></div>
+      <div class="scene game" aria-hidden="true"><div class="board"></div></div>
+      <div class="scene block">
+        <div class="spot"></div>
+        <h3>Not Instagram</h3>
+        <label class="hidden" for="desk-words">Your own reminder on a blocked site</label>
+        <textarea id="desk-words" rows="2" maxlength="96" spellcheck="false">You blocked this one for a reason. A quick look rarely stays quick.</textarea>
+      </div>
     </div>
-  </section>
 
-  <section class="town">
-    <h2>Your sessions build a town</h2>
-    <p>Work for 10 minutes or more and a building goes up. Longer sessions build bigger ones. Each kind of work has its own building, so studying puts up a school.</p>
-    <div class="grow">
-      <button type="button" id="island" aria-label="Put up a building"></button>
-      <button type="button" id="season" hidden aria-label="Show the town at another time of year"><img id="town" src="img/town-summer-day.webp" alt="An island town with red roofs, offices, Ferris wheels and trees" width="1610" height="1204"></button>
+    <div class="dock">
+      <button type="button" class="tile essay" data-place="" aria-label="Back to the essay"><svg viewBox="0 0 48 48"><path d="M14 9h14l7 7v23H14z" fill="#fff"/><path d="M28 9l7 7h-7z" fill="#dcd3cc"/><path d="M19 23h11M19 28h11M19 33h7" stroke="#c9bdb4" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      <i class="gap"></i>
+      <button type="button" class="tile v" data-place="YouTube" data-scene="video"><svg viewBox="0 0 48 48"><path d="M18 14.6c0-1.9 2-3 3.6-2.1l15 9.4c1.5 1 1.5 3.2 0 4.2l-15 9.4c-1.6 1-3.6-.2-3.6-2.1z" fill="#fff"/></svg></button>
+      <button type="button" class="tile f" data-place="Reddit" data-scene="feed"><svg viewBox="0 0 48 48"><rect x="11" y="11" width="26" height="11" rx="4" fill="#fff"/><rect x="11" y="26" width="26" height="11" rx="4" fill="#fff" opacity=".72"/></svg></button>
+      <button type="button" class="tile s" data-place="Amazon" data-scene="shop"><svg viewBox="0 0 48 48"><path d="M12.5 18h23l1.8 16.5a3 3 0 0 1-3 3.5H13.7a3 3 0 0 1-3-3.5z" fill="#fff"/><path d="M18 21v-4.5a6 6 0 0 1 12 0V21" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></button>
+      <button type="button" class="tile g" data-place="Chess" data-scene="game"><svg viewBox="0 0 48 48"><circle cx="24" cy="15.5" r="6" fill="#fff"/><path d="M20 22h8c0 6 2.5 8.5 4.5 11h-17c2-2.5 4.5-5 4.5-11z" fill="#fff"/><rect x="13" y="33.5" width="22" height="5" rx="2.5" fill="#fff"/></svg></button>
+      <button type="button" class="tile p" data-place="Instagram" data-scene="block"><svg viewBox="0 0 48 48"><rect x="10" y="12" width="28" height="24" rx="5" fill="#fff"/><circle cx="18" cy="20" r="3" fill="#f0b45c"/><path d="M13 32.5l7.5-7 4.5 4 5-6 5.5 9z" fill="#5fa9b8"/></svg></button>
     </div>
-    <p class="hint" id="how" aria-live="polite">Press and hold to build.</p>
-  </section>
+  </div>
 
-  <section class="looks">
-    <h2>Pick how your timer looks</h2>
-    <ul>
-      <li><img src="img/timer-classic.webp" alt="" width="920" height="384" loading="lazy">Classic</li>
-      <li><img src="img/timer-snow.webp" alt="" width="920" height="384" loading="lazy">Snow</li>
-      <li><img src="img/timer-ink.webp" alt="" width="920" height="384" loading="lazy">Ink</li>
-      <li><img src="img/timer-tide.webp" alt="" width="920" height="384" loading="lazy">Tide</li>
-      <li><img src="img/timer-horizon.webp" alt="" width="920" height="384" loading="lazy">Horizon</li>
-      <li><img src="img/timer-clay.webp" alt="" width="920" height="384" loading="lazy">Clay</li>
-      <li><img src="img/timer-matcha.webp" alt="" width="920" height="384" loading="lazy">Matcha</li>
-      <li><img src="img/timer-christmas.webp" alt="" width="920" height="384" loading="lazy">Christmas</li>
-    </ul>
-    <div class="week" hidden>
-      <p>Two extra themes come out every Monday. Use one for a session of 10 minutes or more that week and you keep it.</p>
-      <figure><img alt="" width="920" height="384"><figcaption></figcaption></figure>
-      <figure><img alt="" width="920" height="384"><figcaption></figcaption></figure>
+  <div class="timer">
+    <div class="q" role="group" aria-label="Pip asks" inert><p></p><div><button type="button" class="yes">Yes</button><button type="button" class="no">No</button></div></div>
+  </div>
+  <div class="seat"></div>
+  <div class="say" aria-hidden="true"><b></b><span></span></div>
+  <div class="hand" aria-hidden="true"><svg class="shade" viewBox="-4 -4 30 40"><path d="M0 0V23.5L5.3 18.5 8.7 26.5C9.2 27.6 10.3 28 11.3 27.6 12.3 27.1 12.7 26 12.3 25L8.9 17H16.2Z"/></svg><svg class="arrow" viewBox="-4 -4 30 40"><path d="M0 0V23.5L5.3 18.5 8.7 26.5C9.2 27.6 10.3 28 11.3 27.6 12.3 27.1 12.7 26 12.3 25L8.9 17H16.2Z"/></svg></div>
+</div>
+<div class="under">
+  <p class="line" aria-live="polite">Open something fun.</p>
+  <div class="keys">
+    <button type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg>Blocked site</button>
+  </div>
+</div>
+<!-- /desk --></section>
+  <section id="break" data-hour="midday"><!-- break -->
+<h2>Pip saves the news for breaks.</h2>
+<p class="sub">Pick some topics and he brings you five headlines at most.</p>
+<div class="topics" role="group" aria-label="Topics for your breaks">
+  <button type="button" aria-pressed="false" data-topic="business">Business</button>
+  <button type="button" aria-pressed="false" data-topic="politics">US politics</button>
+  <button type="button" aria-pressed="false" data-topic="technology">Technology</button>
+  <button type="button" aria-pressed="false" data-topic="world">World</button>
+  <button type="button" aria-pressed="false" data-topic="science">Science</button>
+  <button type="button" aria-pressed="false" data-topic="sports">Sports</button>
+</div>
+<div class="table"><div class="seat"></div><button type="button" class="pile"></button></div>
+<p class="note">These are made up. In the app they’re real, each with its source and a link.</p>
+<p class="hidden" aria-live="polite"></p>
+<!-- /break --></section>
+  <section id="town" data-hour="afternoon"><!-- town -->
+    <h2>Work builds a town.</h2>
+    <p class="sub">Press and hold to build, longer for something bigger.</p>
+    <div class="toy"><p class="until"></p></div>
+    <div class="kinds" role="radiogroup" aria-label="Kind of work"></div>
+    <p class="hidden" role="status"></p>
+<!-- /town --></section>
+  <section id="year" data-hour="golden"><!-- year -->
+    <h2>The town changes every month.</h2>
+    <p class="sub">No peeking.</p>
+    <div class="next">
+      <i class="shade" aria-hidden="true"></i>
+      <canvas class="inside" aria-hidden="true"></canvas>
+      <div class="seat"></div>
+      <canvas class="sheet" aria-hidden="true"></canvas>
+      <i class="shape" aria-hidden="true"></i>
+      <i class="leak" aria-hidden="true"></i>
+      <div class="grip" aria-hidden="true"></div>
+      <div class="tag"><i aria-hidden="true"></i><span aria-hidden="true">Opens in</span><b aria-hidden="true"></b><span class="hidden"></span></div>
     </div>
-  </section>
+    <button type="button" class="button peek">Peek</button>
+    <p class="hidden" role="status"></p>
+<!-- /year --></section>
+  <section id="yours" data-hour="sunset"><!-- yours -->
+<h2>Dress Pip how you like.</h2>
+<p class="sub">You get presents for finishing your work.</p>
+<div class="show">
+  <div class="wheel">
+    <div class="hub">
+      <i class="floor"></i>
+      <img class="stand" src="img/yours/wheel.webp" width="1800" height="940" alt="" draggable="false">
+      <svg class="ticks" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+      <p class="word" aria-hidden="true" data-turn="Turn it" data-pick="Pick one" data-keep="Not this one yet"></p>
+      <input class="turn" type="range" min="0" step="1" value="0" aria-label="Presents">
+      <div class="seat"></div>
+    </div>
+    <p class="hidden" role="status"></p>
+  </div>
+  <div class="tones" role="radiogroup" aria-label="Pip’s color"></div>
+</div>
+<div class="looks">
+  <div class="rack"><h3>Pick a look for your timer.</h3><div class="seat"></div><div class="tile"><i class="back"></i></div></div>
+  <p class="called"></p>
+  <div class="deck" role="radiogroup" aria-label="Timer look">
+    <div class="fan"></div>
+    <div class="week"><div class="two"></div><p><b>This week</b> Two new looks every Monday. Finish a session with one and you keep it.</p></div>
+  </div>
+</div>
+<!-- /yours --></section>
+  <div class="dusk" data-hour="dusk" aria-hidden="true"></div>
+  <section id="night" data-hour="night"><!-- night -->
+    <svg class="moon" viewBox="-60 -60 120 120" aria-hidden="true"><circle r="34" fill="#fff" opacity=".07"/><path fill="#fff4dc"/></svg>
+    <div class="end-stage">
+      <h2>Done for today.</h2>
+      <div class="bed">
+        <div class="seat"></div>
+        <a class="button big" href="https://github.com/sbodine-lab/pip-the-timer/releases/latest/download/Pip-the-Timer.zip">Download for Mac</a>
+      </div>
+      <p>Free and open source, for macOS 14 or newer.</p>
+    </div>
 
-  <section class="ask">
-    <h2>Questions</h2>
-    <details><summary>Does Pip really move my mouse?</summary><p>Only if you turn it on. Pip moves the pointer and brings your work to the front but can’t click, type or close anything. Move the mouse or press a key and Pip lets go.</p></details>
-    <details><summary>What does the app see?</summary><p>If you block sites or let Pip bring you back to work, Simple Timer reads the web addresses of your browser tabs, never what’s on the pages. If Pip is bringing you back, Pip also checks which app is in front during a timer. If you ask Pip to find deadlines, Simple Timer reads your calendar. All of it stays on your Mac.</p></details>
-    <details><summary>Which browsers does it work with?</summary><p>Chrome, Safari, Edge, Brave, Arc, Vivaldi and Dia. In Firefox the timer works but Pip can’t see or block websites.</p></details>
-    <details><summary>Is it really free?</summary><p>Yes. It’s open source under the MIT license. You don’t need an account and there are no ads or tracking.</p></details>
-    <details><summary>Why does my Mac warn me about it?</summary><p>Simple Timer isn’t registered with Apple because that costs money every year.</p></details>
-  </section>
+    <div id="install" class="install">
+      <h3>Three steps to install</h3>
+      <ol>
+        <li><div class="pic" aria-hidden="true"><span class="app"></span><i class="to"></i><span class="folder"></span></div>Open the zip and drag Pip the Timer into Applications.</li>
+        <li><div class="pic" aria-hidden="true"><div class="dialog"><span class="app"></span><b></b><b></b><div><em></em><em class="on">Done</em></div></div></div>Open it once. Your Mac will say it can’t check the app. Click Done, not Move to Trash.</li>
+        <li><div class="pic" aria-hidden="true"><div class="pane"><s></s><s></s><s class="lit"></s><s></s><div><b></b><b></b><em class="on">Open Anyway</em></div></div></div>In System Settings, open Privacy &amp; Security, scroll down and click Open Anyway. The button is there for about an hour, and your Mac may ask for your password.</li>
+      </ol>
+    </div>
 
-  <section class="install" id="install">
-    <h2>Three steps to install</h2>
-    <ol>
-      <li>Open the zip and drag Simple Timer into Applications.</li>
-      <li>Open it once. Your Mac will say it can’t check the app. Click Done.</li>
-      <li>In System Settings, open Privacy &amp; Security, scroll down and click Open Anyway.</li>
-    </ol>
-    <p>You need macOS 14 or newer.</p>
-  </section>
+    <div class="ask">
+      <h3>A few questions</h3>
+      <details name="ask"><summary>Does Pip really move my mouse?</summary><p>Only if you turn on “Keep me on task” in Settings. Pip moves the pointer and brings your work to the front but can’t click, type or close anything. Move the mouse or press a key and he lets go.</p></details>
+      <details name="ask"><summary>What does the app see?</summary><p>If you block sites or let Pip bring you back to work, the app reads the web addresses of your browser tabs, never what’s on the pages. If Pip is bringing you back, he also checks which app is in front during a timer. The app also checks whether your microphone or camera is on, to guess if you’re on a call. It can’t hear or see you. If you ask him to find deadlines, the app reads your calendar. Your work, your town, your sites and your calendar stay on your Mac.</p></details>
+      <details name="ask"><summary>Does Pip go online?</summary><p>Only for headlines, and only if you pick topics. The news sites see a visit from your Mac, like any other, and nothing else about you.</p></details>
+      <details name="ask"><summary>Which browsers does it work with?</summary><p>Chrome, Safari, Edge, Brave, Arc, Vivaldi and Dia. In Firefox the timer works, but Pip can’t see or block websites.</p></details>
+      <details name="ask"><summary>Is it really free?</summary><p>Yes. It’s open source under the MIT license. You don’t need an account, and there are no ads or tracking.</p></details>
+      <details name="ask"><summary>Why does my Mac warn me about it?</summary><p>Pip the Timer isn’t registered with Apple, because that costs money every year. Your Mac warns you the first time you open it.</p></details>
+    </div>
+
+    <footer>
+      <div class="town"><img class="shore" alt="" width="1400" height="800" loading="lazy"><div class="seat home"></div></div>
+      <p><a href="https://github.com/sbodine-lab/pip-the-timer">See the code on GitHub</a></p>
+    </footer>
+<!-- /night --></section>
 </main>
-
-<footer>
-  <img src="img/pip-happy.webp" alt="" width="444" height="444" loading="lazy">
-  <h2>Get Simple Timer</h2>
-  <a class="button" href="https://github.com/sbodine-lab/simple-timer/releases/latest/download/Simple-Timer.zip">Download for Mac</a>
-  <p><a href="https://github.com/sbodine-lab/simple-timer">See the code on GitHub</a></p>
-</footer>
-<script src="page.js"></script>
 </body>
 </html>

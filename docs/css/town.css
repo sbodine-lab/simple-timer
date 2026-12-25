@@ -1,0 +1,76 @@
+/* Hold to build. One --u is one unit of the 3D world the pictures come from, so the whole block grows with it. */
+#town { --u: min((100svh - 238px) / 7.2, 100vw / 10.35, 104px); position: relative; padding: clamp(28px, 5svh, 56px) 0 clamp(36px, 6svh, 60px); text-align: center; }
+#town h2 { padding: 0 20px; } #town .sub { padding: 0 20px; transition: color .25s, opacity .5s .5s; } #town.busy .sub { opacity: 0; transition: color .25s, opacity .18s; }
+
+#town .toy { position: relative; height: calc(var(--u) * 7.2); width: min(100%, calc(var(--u) * 11.4)); margin: 0 auto; }
+#town .mid { position: absolute; left: 50%; top: calc(var(--u) * 3.95); width: var(--u); height: 0; pointer-events: none; }
+#town .mid * { position: absolute; }
+#town .press { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border-radius: 48px; z-index: 9; touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+/* The island. Its pictures hang from the foot of whatever they show. */
+#town .isle { left: 0; top: 0; width: 0; height: 0; }
+#town .live .isle, #town .live .isle .body, #town .live .shade, #town .live .tile i { will-change: transform; }
+#town .isle img { left: calc(var(--u) * (var(--x, 0) - var(--w, 3.1) / 2)); top: calc(var(--u) * (var(--y, 0) - var(--w, 3.1) / 2)); width: calc(var(--u) * var(--w, 3.1)); max-width: none; pointer-events: none; -webkit-user-select: none; user-select: none; }
+#town .isle img.dark { opacity: 0; transition: opacity .7s calc(var(--late, 0) * 1ms); }
+#town .lit img.dark { opacity: 1; transition-duration: .9s; }
+#town .lit img:not(.dark) { opacity: 0; transition: opacity .3s calc(var(--late, 0) * 1ms + .9s); }
+#town .under { left: calc(var(--u) * -3.62); top: calc(var(--u) * -2.5); width: calc(var(--u) * 7.24); height: calc(var(--u) * 7.24); border-radius: calc(var(--u) * .8); transform: matrix(.866, .227, .5, -.393, 0, 0); background: rgb(52 40 80 / .42); filter: blur(calc(var(--u) * .2)); }
+#town .under + .under { top: calc(var(--u) * -2.1); background: rgb(52 40 80 / .2); filter: blur(calc(var(--u) * .7)); }
+/* The water: a pool of the month's own color that fades into the sky, and foam where land meets it. */
+#town .sea { position: absolute; left: 50%; top: calc(var(--u) * 4.5); width: max(100vw, calc(var(--u) * 14)); height: calc(var(--u) * 9.5); translate: -50% -50%; background: radial-gradient(closest-side, var(--sea), transparent); opacity: .75; pointer-events: none; }
+#town .sea::after { content: ""; position: absolute; inset: 0; background: radial-gradient(closest-side, var(--sea2), color-mix(in srgb, var(--sea2) 40%, transparent) 60%, transparent); opacity: 0; transition: opacity 1.6s; } #town.eve .sea::after { opacity: .8; }
+#town .foam { left: 0; top: calc(var(--u) * 1.016); width: 0; height: 0; transform: matrix(.866, .227, .5, -.393, 0, 0); --o: calc(var(--u) * .95); opacity: .4; transition: opacity 1s; } #town .foam + .foam { --o: calc(var(--u) * .45); opacity: .62; }
+#town .foam i { left: calc(var(--u) * -3.77 - var(--o)); top: calc(var(--u) * -3.77 - var(--o)); width: calc(var(--u) * 7.54 + var(--o) * 2); height: calc(var(--u) * 7.54 + var(--o) * 2); border-radius: calc(var(--u) * .62 + var(--o)); background: #fff; }
+#town .foam .more { left: calc(var(--u) * -5.13 - var(--o)); top: calc(var(--u) * -.48 - var(--o)); width: calc(var(--u) * 2.06 + var(--o) * 2); height: calc(var(--u) * 2.06 + var(--o) * 2); border-radius: calc(var(--u) * .55 + var(--o)); }
+#town .lit .foam { opacity: .13; } #town .wet .under + .under { display: none; }
+#town .bobs { animation: town-bob 6s ease-in-out infinite; } @keyframes town-bob { 50% { transform: translateY(calc(var(--u) * -.07)) rotate(1.2deg); } }
+#town .until { position: absolute; z-index: 2; left: max(20px, 50% - var(--u) * 6.4); bottom: 0; margin: 0; text-align: left; font-size: 17px; line-height: 1.35; color: var(--words-soft); transition: color .25s; } #town .until b { color: var(--words); }
+#town .tile { left: calc(var(--u) * -1.55); top: calc(var(--u) * -1.55); width: calc(var(--u) * 3.1); height: calc(var(--u) * 3.1); }
+#town .tile i { left: 50%; top: 50%; }
+#town .piece, #town .plot, #town .isle .body { width: 0; height: 0; }
+#town .shade { left: calc(var(--u) * var(--s) * -1); top: calc(var(--u) * var(--s) * -1); width: calc(var(--u) * var(--s) * 2); height: calc(var(--u) * var(--s) * 2); border-radius: 26%; background: radial-gradient(closest-side, rgb(26 36 77 / .44), rgb(26 36 77 / .3) 52%, transparent); }
+#town .glow { opacity: 0; transition: opacity .8s calc(var(--late, 0) * 1ms); left: calc(var(--u) * var(--gx, -1.4)); top: calc(var(--u) * var(--gy, -.62)); width: calc(var(--u) * var(--gw, 2.8)); height: calc(var(--u) * var(--gh, 1.5)); background: radial-gradient(closest-side, rgb(255 205 120 / .62), rgb(255 196 110 / .24) 55%, transparent); }
+#town .lit .glow { opacity: 1; transition-duration: 1.1s; }
+
+/* Pip, and the timer over what is going up. */
+#town .pips { width: 0; height: 0; z-index: 5; }
+#town .pips .seat { width: calc(var(--u) * var(--d, 1.12)); left: 0; top: 0; }
+#town .pips .ball, #town .pips .form { position: absolute; }
+#town .tag { left: 0; top: 0; width: calc(var(--u) * .4 + 74px); translate: -50% -100%; z-index: 6; opacity: 0; will-change: transform; transition: opacity .16s; filter: drop-shadow(0 1px 1px rgb(20 16 50 / .3)) drop-shadow(0 9px 10px rgb(20 16 50 / .26)); }
+#town .tag.on { opacity: 1; }
+#town .tag svg { position: static; display: block; width: 100%; height: auto; overflow: visible; }
+#town .tag * { position: static; }
+
+/* What flies when it lands. */
+#town .puff { width: calc(var(--u) * .5); height: calc(var(--u) * .5); margin: calc(var(--u) * -.25); border-radius: 50%; background: radial-gradient(circle at 38% 30%, var(--puff, #fffdf8), var(--puff2, #f1e6d3) 62%, var(--puff3, #dfcfb6)); opacity: 0; }
+#town .snowy .puff { background: radial-gradient(circle at 38% 30%, #fff, #eef4fb 62%, #d3dfee); }
+#town .crumb { width: calc(var(--u) * .1); height: calc(var(--u) * .1); margin: calc(var(--u) * -.05); border-radius: 36%; opacity: 0; }
+
+/* Days that are done, out on the water. */
+#town .afar { left: 0; top: 0; width: 0; height: 0; z-index: 0; }
+#town .afar canvas { left: calc(var(--u) * -5.7); top: calc(var(--u) * -5.7); width: calc(var(--u) * 11.4); height: calc(var(--u) * 11.4); }
+#town .afar canvas + canvas { opacity: 0; transition: opacity 1s; } #town.eve .afar canvas + canvas { opacity: 1; }
+
+/* The Ferris wheel turns in its own plane, which the camera sees from the side. */
+#town .isle :is(.plane, .turn, .back, .arm, .flat) { left: 0; top: 0; width: 0; height: 0; }
+#town .plane { transform: matrix(.866, .227, 0, .891, 0, 0); } #town .flat { transform: matrix(1.1547, -.2942, 0, 1.1223, 0, 0); }
+#town .isle .arm { left: calc(var(--u) * .86); }
+#town .turn, #town .back { animation: town-turn 16s linear infinite; animation-delay: calc(var(--n, 0) * -2s); } #town .back { animation-direction: reverse; }
+#town .piece:not(.turns) :is(.turn, .back) { animation-play-state: paused; }
+@keyframes town-turn { to { transform: rotate(1turn); } }
+#town.off * { animation-play-state: paused !important; }
+
+/* What the work is. The row makes room for however many there are. */
+#town .kinds { --k: clamp(76px, (100vw - 60px) / var(--many, 12), 84px); position: relative; display: flex; width: max-content; max-width: 100%; margin: 0 auto -26px; padding: 10px 20px 26px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+#town .kinds::-webkit-scrollbar { display: none; }
+#town .kind { position: relative; flex: none; width: var(--k); display: grid; justify-items: center; gap: 5px; padding: 7px 0 8px; font: 600 13px/1.1 var(--round); white-space: nowrap; color: var(--words-soft); cursor: pointer; border-radius: 20px; -webkit-tap-highlight-color: transparent; }
+#town .kind input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#town .kind img { width: 50px; height: 50px; object-fit: contain; transition: transform .35s var(--spring); }
+#town .kind span { transition: color .3s; }
+#town .kind:hover img { transform: translateY(-3px); }
+#town .kind:has(:checked) { color: var(--ink); } #town .kind:has(:checked) img { transform: translateY(-3px) scale(1.1); }
+#town .kind:active img { transform: scale(.92); }
+#town .puck { position: absolute; left: 20px; top: 10px; bottom: 26px; width: var(--k); border-radius: 20px; background: linear-gradient(#fff, #fbf6ef); box-shadow: inset 0 1px 0 #fff, 0 2.5px 0 #e2d6c8, 0 8px 16px -4px rgb(31 27 60 / .22); transform: translateX(calc(var(--n, 0) * 100%)); transition: transform .42s var(--spring); }
+#town .kind:has(:focus-visible) { outline: 3px solid var(--coral); outline-offset: 1px; }
+@media (max-width: 760px) { #town .pips { --d: 1.34; } #town .kinds { --k: 76px; } #town .until b { display: block; } #town .toy { height: calc(var(--u) * 7.2 + 26px); } }
+@media (prefers-reduced-motion: reduce) { #town * { animation: none !important; transition-duration: .2s !important; transition-delay: 0s !important; } }

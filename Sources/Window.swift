@@ -31,7 +31,7 @@ final class QuietWindow: NSPanel {
     convenience init() {
         self.init(contentRect: .zero, styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
                   backing: .buffered, defer: false)
-        title = "Simple Timer"
+        title = "Pip the Timer"
         titlebarAppearsTransparent = true
         titleVisibility = .hidden
         for b in [NSWindow.ButtonType.miniaturizeButton, .zoomButton] { standardWindowButton(b)?.isHidden = true }

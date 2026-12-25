@@ -38,17 +38,19 @@ final class Deadlines {
     func when(_ d: Deadline) -> String {
         switch days(d) { case 0: "today"; case 1: "tomorrow"; case let n where n < 21: "in \(n) days"; case let n: "in \(Int((Double(n) / 7).rounded())) weeks" }
     }
-    func line(_ d: Deadline) -> String { "\(d.title) \(days(d) < 2 ? "is " : "")\(when(d))" }
+    func line(_ d: Deadline) -> String { (days(d) < 2 ? named(d) : d.title) + " " + when(d) }
+    /// "Essay is", "Finals are".
+    private func named(_ d: Deadline) -> String { d.title + (d.title.hasSuffix("s") && !["ss", "us", "is", "cs"].contains(d.title.suffix(2)) ? " are" : " is") }
     /// The same, with a raised eyebrow.
     func nudge(_ d: Deadline) -> String {
-        let n = days(d), t = d.title
+        let n = days(d), t = named(d)
         switch n {
-        case 0: return "\(t) is today. Today today."
-        case 1: return "\(t) is tomorrow. Tick tock."
-        case ...3: return "\(t) is \(n) days out. I'm counting."
-        case ...7: return "\(t) is \(n) days out. That's this week."
-        case ...21: return "\(t) is \(n) days out. They go fast."
-        default: return "\(t) is \(n) days out. It won't do itself."
+        case 0: return "\(t) today. Today today."
+        case 1: return "\(t) tomorrow. Tick tock."
+        case ...3: return "\(t) \(n) days out. I'm counting."
+        case ...7: return "\(t) \(n) days out. That's this week."
+        case ...21: return "\(t) \(n) days out. They go fast."
+        default: return "\(t) \(n) days out. It won't do itself."
         }
     }
 

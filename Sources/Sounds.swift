@@ -90,8 +90,12 @@ final class SoundBoard {
         }
     }
 
-    func playAlarm() { queue.async { [self] in if let ringer { restart(ringer.1) } } }
-    func stopAlarm() { queue.async { [self] in ringer?.1.stop() } }
+    /// How often the alarm was asked for, for the checks.
+    private(set) var rang = 0
+    /// Asked for, and not yet stopped.
+    private(set) var ringing = false
+    func playAlarm() { rang += 1; ringing = true; queue.async { [self] in if let ringer { restart(ringer.1) } } }
+    func stopAlarm() { ringing = false; queue.async { [self] in ringer?.1.stop() } }
 
     /// Called on the queue's behalf: builds the chosen alarm, silencing the one before it.
     private func loadAlarm() {

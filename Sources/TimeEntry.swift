@@ -5,13 +5,16 @@ final class TimeEntry: NSView, NSTextFieldDelegate {
     let field = NSTextField()
     var onType: (String) -> Void = { _ in }, onStart: () -> Void = {}, onCancel: () -> Void = {}
     private let app: AppDelegate, usual: Double
+    /// Yesterday's goal, pale in the field until you type. Return or Start takes it.
+    private let offer: Aims.Record?
     private let note = NSTextField(labelWithString: "")
 
     init(app: AppDelegate, typed: String, usual: Double) {
         self.app = app; self.usual = usual
+        offer = app.game.onBreak ? nil : app.offer()
         super.init(frame: .zero)
         field.stringValue = typed
-        field.placeholderString = spoken(usual)
+        field.placeholderString = offer?.text ?? spoken(usual)
         field.font = roundedFont(19, .semibold)
         field.isBordered = false
         field.drawsBackground = false
@@ -43,6 +46,7 @@ final class TimeEntry: NSView, NSTextFieldDelegate {
     private func explain() {
         let words = app.explain(field.stringValue).0
         note.stringValue = words
+        if let offer, field.stringValue.isEmpty { note.stringValue = "From yesterday, \(spoken(app.length(of: offer)))" }
         // Knowing your own pace is half of not getting stuck.
         if let (time, _) = splitAim(field.stringValue, app.game), let r = understand(time), let more = app.aims.likely(r.seconds) {
             note.stringValue = "More like \(spoken(more)), going by the others"
@@ -50,7 +54,11 @@ final class TimeEntry: NSView, NSTextFieldDelegate {
     }
     func submit() {
         let text = field.stringValue
-        if text.trimmingCharacters(in: .whitespaces).isEmpty { onStart(); app.startTimer(usual) }
+        if text.trimmingCharacters(in: .whitespaces).isEmpty {
+            guard let offer else { onStart(); return app.startTimer(usual) }
+            onStart()
+            app.startTimer(app.length(of: offer), remember: false, aim: offer.text)
+        }
         else if app.explains(text) { onStart(); app.begin(text) }
         else { app.sounds.play(.reject); field.currentEditor()?.selectAll(nil) }
     }

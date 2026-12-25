@@ -1,8 +1,8 @@
 #!/bin/zsh
-# Builds "Simple Timer.app" next to this script. Needs only Apple's Command Line Tools.
+# Builds "Pip the Timer.app" next to this script. Needs only Apple's Command Line Tools.
 set -e
 cd "${0:A:h}"
-app="build/Simple Timer.app"
+app="build/Pip the Timer.app"
 # The version is the first line of CHANGELOG.md, and the build number goes up with each one (four early ones are not in there).
 version=$(sed -n '1s/^# //p' CHANGELOG.md) build=$(($(grep -c '^# ' CHANGELOG.md) + 4))
 rm -rf "$app"
@@ -12,11 +12,11 @@ chips=($(uname -m)); [[ $1 == all ]] && chips=(arm64 x86_64)
 jobs=()
 for chip in $chips; do
   swiftc -O -whole-module-optimization -swift-version 5 -target $chip-apple-macos14.0 \
-    Sources/*.swift -o "build/SimpleTimer-$chip" & jobs+=($!)
+    Sources/*.swift -o "build/PipTheTimer-$chip" & jobs+=($!)
 done
 for job in $jobs; do wait $job; done
-lipo -create build/SimpleTimer-${^chips} -output "$app/Contents/MacOS/SimpleTimer"
-rm build/SimpleTimer-${^chips}
+lipo -create build/PipTheTimer-${^chips} -output "$app/Contents/MacOS/PipTheTimer"
+rm build/PipTheTimer-${^chips}
 cp AppIcon.icns "$app/Contents/Resources/"
 cp CHANGELOG.md "$app/Contents/Resources/"
 mkdir -p "$app/Contents/Resources/town"
@@ -27,9 +27,9 @@ cat > "$app/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>Simple Timer</string>
-<key>CFBundleDisplayName</key><string>Simple Timer</string>
-<key>CFBundleExecutable</key><string>SimpleTimer</string>
+<key>CFBundleName</key><string>Pip the Timer</string>
+<key>CFBundleDisplayName</key><string>Pip the Timer</string>
+<key>CFBundleExecutable</key><string>PipTheTimer</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleIdentifier</key><string>local.simpletimer</string>
 <key>CFBundlePackageType</key><string>APPL</string>
@@ -39,8 +39,8 @@ cat > "$app/Contents/Info.plist" <<P
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSCalendarsFullAccessUsageDescription</key><string>Pip looks for deadlines in your calendar when you ask, so Pip can count the days. Nothing leaves your Mac.</string>
-<key>NSAppleEventsUsageDescription</key><string>Simple Timer reads the web addresses of your tabs, to bring you back to your work and to show your reminder on sites you block. Nothing leaves your Mac.</string>
+<key>NSCalendarsFullAccessUsageDescription</key><string>Pip looks for deadlines in your calendar when you ask, so Pip can count the days. Your calendar stays on your Mac.</string>
+<key>NSAppleEventsUsageDescription</key><string>Pip the Timer reads the web addresses of your tabs, to bring you back to your work and to show your reminder on sites you block. The addresses stay on your Mac.</string>
 </dict></plist>
 P
 codesign --force --sign - "$app"

@@ -6,7 +6,7 @@ final class Welcome: NSObject, NSTextFieldDelegate {
     enum Page: CaseIterable { case hello, pip, build, work, day }
     /// Someone who has a town keeps the kinds of work they already made.
     private var pages: [Page] { app.welcomed ? [.hello, .pip, .build, .day] : Page.allCases }
-    private var chosen: [Label] = []
+    var chosen: [Label] = []
     /// The practice timer has run, and the first home is up.
     private(set) var built = false
 
@@ -17,7 +17,9 @@ final class Welcome: NSObject, NSTextFieldDelegate {
     private let stage = NSView()
     private var bar: NSView?
 
-    static let size = NSSize(width: 580, height: 520)
+    static let size = NSSize(width: 600, height: 580)
+    /// Everything on the page, from the top down.
+    private var shown: [NSView] = []
 
     init(app: AppDelegate) { self.app = app }
 
@@ -25,7 +27,9 @@ final class Welcome: NSObject, NSTextFieldDelegate {
         let fresh = window == nil || again
         let w = window ?? build()
         let opens = !w.isVisible
-        if fresh { demo?.stop(); demo = nil; built = false; go(to: .hello) } else if opens, page == .build, !built { go(to: .build) }
+        // What you had before is picked already.
+        if fresh, !app.welcomed, app.defaults.object(forKey: "game.labels") != nil { chosen = app.game.labels }
+        if fresh { demo?.stop(); demo = nil; built = false; asks = !app.welcomed || again; all = false; go(to: .hello) } else if opens, page == .build, !built { go(to: .build) }
         w.present(takeFocus: takeFocus)
         if opens { enter() }
         if takeFocus { focus() }
@@ -33,7 +37,8 @@ final class Welcome: NSObject, NSTextFieldDelegate {
 
     /// The first moment: Pip drops in, and everything else comes up to meet it.
     private func enter() {
-        guard Feel.on, let views = (stage.subviews.first as? NSStackView)?.views else { return }
+        guard Feel.on else { return }
+        let views = shown
         guard page == .hello, let pip = views.first as? PipView else { return Feel.enter(views + [bar].compactMap { $0 }) }
         pip.fall(from: 330)
         pip.rock(0.22, after: 0.9)
@@ -72,20 +77,37 @@ final class Welcome: NSObject, NSTextFieldDelegate {
         go(to: p, from: .fromLeft)
     }
 
+    /// What a page is made of. The words stand at the same height on every page like it, and so does the button that moves on, so only what is between them changes.
+    private struct Sheet { var top: CGFloat = 40, head: [NSView], body: [NSView] = [], gap: CGFloat = 16, action: NSView? = nil }
+
     func go(to page: Page, from side: CATransitionSubtype? = nil) {
         guard let window else { return }
+        // Whatever is half typed belongs to the page it was typed on.
+        window.makeFirstResponder(nil)
+        keepName()
         self.page = page
         if page != .build { demo?.stop() }
-        let stack = NSStackView(views: content(page))
-        stack.orientation = .vertical
-        stack.spacing = 14
-        if let after = stack.views.first(where: { $0 is NSTextField && $0.identifier?.rawValue == "note" }) { stack.setCustomSpacing(24, after: after) }
-        if page != .hello, page != .day, stack.views.count > 2 { stack.setCustomSpacing(22, after: stack.views[stack.views.count - 2]) }
-        stack.translatesAutoresizingMaskIntoConstraints = false
+        let sheet = content(page), room = NSLayoutGuide()
         stage.subviews.forEach { $0.removeFromSuperview() }
-        stage.addSubview(stack)
-        NSLayoutConstraint.activate([stack.centerXAnchor.constraint(equalTo: stage.centerXAnchor),
-                                     stack.centerYAnchor.constraint(equalTo: stage.centerYAnchor, constant: 6)])
+        stage.layoutGuides.forEach(stage.removeLayoutGuide)
+        func column(_ views: [NSView], _ gap: CGFloat) -> NSStackView {
+            let v = NSStackView(views: views)
+            v.orientation = .vertical
+            v.spacing = gap
+            v.translatesAutoresizingMaskIntoConstraints = false
+            stage.addSubview(v)
+            v.centerXAnchor.constraint(equalTo: stage.centerXAnchor).isActive = true
+            return v
+        }
+        let head = column(sheet.head, 4)
+        for v in sheet.head where v is PipView { head.setCustomSpacing(14, after: v) }
+        head.topAnchor.constraint(equalTo: stage.topAnchor, constant: sheet.top).isActive = true
+        stage.addLayoutGuide(room)
+        // A button is 44 high, with 22 under it. A page without one keeps that room as well.
+        NSLayoutConstraint.activate([room.topAnchor.constraint(equalTo: head.bottomAnchor), room.bottomAnchor.constraint(equalTo: stage.bottomAnchor, constant: -66)])
+        if !sheet.body.isEmpty { column(sheet.body, sheet.gap).centerYAnchor.constraint(equalTo: room.centerYAnchor).isActive = true }
+        if let b = sheet.action { column([b], 0).centerYAnchor.constraint(equalTo: stage.bottomAnchor, constant: -44).isActive = true }
+        shown = sheet.head + sheet.body + [sheet.action].compactMap { $0 }
         if let side, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             let t = CATransition()
             t.type = .push; t.subtype = side; t.duration = 0.34
@@ -99,6 +121,24 @@ final class Welcome: NSObject, NSTextFieldDelegate {
         focus()
     }
 
+    // MARK: Your name
+
+    /// Only someone new is asked, or whoever takes the tour on purpose.
+    private var asks = false
+    private weak var name: NSTextField?
+    private func nameField() -> NSView {
+        let well = WellField(200, high: 36, font: roundedFont(17, .semibold)), f = well.field
+        f.stringValue = app.game.you ?? Game.firstName()
+        f.alignment = .center
+        f.placeholderString = "Your name"
+        f.delegate = self
+        f.setAccessibilityLabel("What Pip calls you")
+        name = f
+        return well
+    }
+    /// Whatever stands in the field when you go on.
+    private func keepName() { if let name { app.game.you = name.stringValue; self.name = nil } }
+
     private func focus() {
         if page == .build, !built, demo?.model.phase == .input, let field = demo?.view.field { window?.makeFirstResponder(field) }
     }
@@ -107,7 +147,7 @@ final class Welcome: NSObject, NSTextFieldDelegate {
     private func bottomBar() -> NSView {
         let v = NSView(frame: NSRect(x: 0, y: 16, width: Self.size.width, height: 26))
         let dots = NSStackView(views: pages.map { p in
-            let d = NSImageView(image: symbol("circle.fill", 6, .regular, p == page ? accent : .tertiaryLabelColor)!)
+            let d = NSImageView(image: symbol("circle.fill", 6, .regular, p == page ? accent : .secondaryLabelColor)!)
             d.setAccessibilityElement(false)
             return d
         })
@@ -129,45 +169,54 @@ final class Welcome: NSObject, NSTextFieldDelegate {
 
     // MARK: Pages
 
-    private func content(_ page: Page) -> [NSView] {
+    private func content(_ page: Page) -> Sheet {
         func forward(_ title: String) -> BubbleButton { BubbleButton(title) { [weak self] in self?.next() } }
         switch page {
         case .hello:
             let pip = friend(.hello, 210)
             if window?.isVisible == true { DispatchQueue.main.async { pip.hop() } }
-            return [pip, heading("Hi, I'm Pip!", 34), note("I'll sit with you while you work."), forward("Hi, Pip")]
+            return Sheet(top: 44, head: [pip, heading("Hi, I'm Pip!", 34), note("I'll sit with you while you work." + (asks ? " And you are?" : ""))], body: asks ? [nameField()] : [], action: forward("Hi, Pip"))
 
         case .pip:
-            let dots = ToneDot.row(app)  { [weak self] in
+            let dots = ToneDot.row(app, gap: 10) { [weak self] in
                 guard let self else { return }
                 go(to: .pip)
                 pip?.hop()
             }
-            return [friend(.happy, 210), heading("Make me yours"), dots, forward("That's you")]
+            return Sheet(top: 44, head: [friend(.happy, 210), heading("Make me yours", 34), note("Pick a color. You can always change it.")], body: [dots], action: forward("That's you"))
 
         case .build:
             return built ? home(forward("Next")) : typing()
 
         case .work:
-            let made = chosen.filter { !Self.work.contains($0) }
-            let tiles = NSStackView(views: (Self.work.dropLast(made.count) + made).map { l in
-                WorkTile(l, on: chosen.contains(l)) { [weak self] in
-                    guard let self else { return }
-                    if let i = chosen.firstIndex(of: l) { chosen.remove(at: i) } else { chosen.append(l) }
-                    app.sounds.play(.tap)
-                    go(to: .work)
-                }
-            })
-            tiles.spacing = 4
-            let own = NSTextField()
+            let tiles = offer.map { l in
+                let t = WorkTile(l, on: chosen.contains { $0.name == l.name }, size: all ? .tiny : .small) { [weak self] in self?.pick(l) }
+                t.menu = NSMenu()
+                t.menu!.addItem(ActionItem("Building…") { [weak self, weak t] in
+                    guard let t else { return }
+                    self?.app.sounds.play(.tap)
+                    BuildingGrid.show(from: t, l.icon) { i in self?.change(l, to: i) }
+                })
+                return t
+            }
+            let columns = all ? 7 : 6
+            let rows = stride(from: 0, to: tiles.count, by: columns).map { i -> NSView in
+                let row = NSStackView(views: Array(tiles[i..<min(i + columns, tiles.count)]))
+                row.spacing = all ? 0 : 4
+                return row
+            }
+            let grid = NSStackView(views: rows)
+            grid.orientation = .vertical
+            grid.spacing = all ? 0 : 6
+            let well = WellField(190, high: 28, font: .systemFont(ofSize: 14)), own = well.field
             own.placeholderString = "Something else"
-            own.font = .systemFont(ofSize: 14)
-            own.bezelStyle = .roundedBezel
-            own.alignment = .center
             own.delegate = self
             own.setAccessibilityLabel("Something else you work on")
-            own.widthAnchor.constraint(equalToConstant: 190).isActive = true
-            return [heading("What do you work on?"), note("Each one builds something different."), tiles, own, forward("Next")]
+            let pick = BuildingPicker(fitting(""), side: 22) { [weak self] icon in self?.ownIcon = icon; self?.app.sounds.play(.tap) }
+            ownIcon = nil; ownPick = pick
+            let line = NSStackView(views: [pick, well]); line.spacing = 8
+            if !all { line.insertView(Pill("More") { [weak self] in self?.app.sounds.play(.tap); self?.all = true; self?.go(to: .work) }, at: 0, in: .leading); line.setCustomSpacing(18, after: line.views[0]) }
+            return Sheet(head: [heading("What do you work on?"), note("Pick a few. Each one builds something different.")], body: [grid, line], gap: all ? 12 : 20, action: forward("Next"))
 
         case .day:
             let days = NSStackView(views: DaySize.allCases.map { d in
@@ -182,37 +231,70 @@ final class Welcome: NSObject, NSTextFieldDelegate {
                 BubbleButton("\(m)", big: true) { [weak self] in self?.finish(Double(m) * 60) }
             })
             bubbles.spacing = 16
-            return [heading("How big is today?"), days, note("Tap some minutes and we're off."),
-                    bubbles, BubbleButton("Maybe later", filled: false) { [weak self] in self?.app.sounds.play(.tap); self?.finish(nil) }]
+            return Sheet(head: [heading("How big is today?")], body: [days, note("Pick some minutes and we're off."), bubbles], gap: 18,
+                         action: BubbleButton("Maybe later", filled: false) { [weak self] in self?.app.sounds.play(.tap); self?.finish(nil) })
         }
     }
 
-    /// What there is to pick from, and the building each one puts up.
-    static let work = [Label(name: "School", icon: "school"), Label(name: "Work", icon: "tower"), Label(name: "Business", icon: "shop"),
-                       Label(name: "Projects", icon: "cabin"), Label(name: "Creative", icon: "lighthouse"), Label(name: "Personal", icon: "home")]
+    // MARK: Kinds of work
 
-    /// Your own kind of work takes the place of the last ones on offer.
+    /// Every kind is on the page, and not only the usual ones.
+    private var all = false
+    /// What there is to pick from. The usual ones first, but whatever was chosen is always there to see.
+    private var offer: [Label] {
+        let known = Kind.offered(besides: chosen), made = chosen.filter { c in !known.contains { $0.name == c.name } }
+        guard !all else { return known + made }
+        var first = Array(known.prefix(Kind.common.count))
+        let extra = known.dropFirst(first.count).filter { k in chosen.contains { $0.name == k.name } } + made
+        for _ in extra { if let i = first.lastIndex(where: { f in !chosen.contains { $0.name == f.name } }) { first.remove(at: i) } }
+        return first + extra
+    }
+    private func pick(_ l: Label) {
+        if let i = chosen.firstIndex(where: { $0.name == l.name }) { chosen.remove(at: i) } else if chosen.count < 8 { chosen.append(l) } else { return app.sounds.play(.reject) }
+        app.sounds.play(.tap)
+        go(to: .work)
+    }
+    /// Another building for one of them, which picks it too.
+    private func change(_ l: Label, to icon: String) {
+        if let i = chosen.firstIndex(where: { $0.name == l.name }) { chosen[i].icon = icon } else if chosen.count < 8 { chosen.append(Label(name: l.name, icon: icon)) }
+        app.sounds.play(.tap)
+        go(to: .work)
+    }
+    /// The building for "Something else", if one was picked. Without that it goes by the name.
+    private var ownIcon: String?
+    private weak var ownPick: BuildingPicker?
+    /// What the name stands for, or else one that isn't on the page yet.
+    private func fitting(_ name: String) -> String { Kind.building(for: name) ?? (["wheel"] + Game.buildings.map(\.icon)).first { i in !chosen.contains { $0.icon == i } } ?? "home" }
+
     func add(_ typed: String) {
-        let name = String(typed.trimmingCharacters(in: .whitespacesAndNewlines).prefix(18))
+        let name = Game.tidy(typed, 18)
         guard !name.isEmpty else { return }
-        if let known = Self.work.first(where: { $0.name.lowercased() == name.lowercased() }) { if !chosen.contains(known) { chosen.append(known) } }
-        else if !chosen.contains(where: { $0.name.lowercased() == name.lowercased() }) {
-            let made = chosen.filter { !Self.work.contains($0) }.count
-            guard made < 3 else { return }
-            chosen.append(Label(name: name, icon: ["bank", "hall", "home"][made]))
-        }
+        guard !chosen.contains(where: { $0.name.lowercased() == name.lowercased() }) else { return }
+        guard chosen.count < 8 else { return app.sounds.play(.reject) }
+        let known = Kind.offered(besides: chosen).first { $0.name.lowercased() == name.lowercased() }
+        chosen.append(Label(name: known?.name ?? name, icon: ownIcon ?? known?.icon ?? fitting(name)))
         app.sounds.play(.tap)
     }
+    func controlTextDidChange(_ note: Notification) {
+        guard let f = note.object as? NSTextField, page == .work, ownIcon == nil else { return }
+        ownPick?.show(fitting(f.stringValue))
+    }
+    /// Return in the name goes on, as it does everywhere else.
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+        guard control === name, command == #selector(NSResponder.insertNewline(_:)) else { return false }
+        next()
+        return true
+    }
     func controlTextDidEndEditing(_ note: Notification) {
-        guard let f = note.object as? NSTextField, page == .work, !f.stringValue.isEmpty else { return }
+        guard let f = note.object as? NSTextField, page == .work, f !== name, !f.stringValue.isEmpty else { return }
         add(f.stringValue)
         f.stringValue = ""
         DispatchQueue.main.async { [weak self] in if self?.page == .work { self?.go(to: .work) } }
     }
 
     /// A real timer to type into. Its minutes fly by, and leave a home behind.
-    private func typing() -> [NSView] {
-        let demo = freshDemo(NSSize(width: 330, height: 132))
+    private func typing() -> Sheet {
+        let demo = freshDemo(NSSize(width: 380, height: 152))
         demo.view.showsChips = false
         demo.view.question = nil
         demo.stop()
@@ -220,17 +302,23 @@ final class Welcome: NSObject, NSTextFieldDelegate {
         demo.onStart = { [weak self, weak title, weak words] in
             title?.stringValue = "Get to work"
             words?.stringValue = "I'll speed this one up."
+            self?.pip?.mood = .work
             demo.rush { self?.land() }
         }
         let later = DateFormatter()
         later.locale = Locale(identifier: "en_US_POSIX") // "pm" is what it understands
         later.dateFormat = "h:mma"
         let half = Date(timeIntervalSinceReferenceDate: ((Date().timeIntervalSinceReferenceDate + 1200) / 1800).rounded(.up) * 1800)
-        let examples = NSStackView(views: ["25", "1h 30m", "until " + later.string(from: half).lowercased(), "25 outline the essay"].map { s in
+        let examples = NSStackView(views: ["25", "1h 30m", "until " + later.string(from: half).lowercased(), "25 draft the intro"].map { s in
             Pill(s) { [weak self] in self?.app.sounds.play(.tap); demo.fill(s) }
         })
         examples.spacing = 8
-        return [title, words, demo.view, examples]
+        // Pip sits on the timer.
+        let pip = friend(.happy, 92), seat = NSView()
+        for v in [demo.view, pip] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; seat.addSubview(v) }
+        NSLayoutConstraint.activate([demo.view.leadingAnchor.constraint(equalTo: seat.leadingAnchor), demo.view.trailingAnchor.constraint(equalTo: seat.trailingAnchor), demo.view.bottomAnchor.constraint(equalTo: seat.bottomAnchor),
+                                     pip.centerXAnchor.constraint(equalTo: seat.centerXAnchor), pip.topAnchor.constraint(equalTo: seat.topAnchor), pip.bottomAnchor.constraint(equalTo: demo.view.topAnchor, constant: 5)])
+        return Sheet(head: [title, words], body: [seat, examples], gap: 24)
     }
 
     /// The minutes are up, and the first home comes down on the island.
@@ -241,12 +329,13 @@ final class Welcome: NSObject, NSTextFieldDelegate {
         go(to: .build, from: .fromRight)
         app.sounds.play(.land, after: 0.62)
     }
-    private func home(_ forward: NSView) -> [NSView] {
+    private func home(_ forward: NSView) -> Sheet {
         let game = app.game, first = game.sessions.isEmpty
-        let town = TownScene(game.town, best: game.best, size: NSSize(width: 480, height: 270), weather: Weather(holiday: game.holiday),
+        let town = TownScene(game.town, best: game.best, size: NSSize(width: 500, height: 272), weather: game.weather,
                              pip: Icon.fit(150, "pip cheer" + game.wearing.joined(separator: "+")) { Pip.picture(.cheer, game.wearing) }, rising: nil, fresh: 1)
         town.onTap = { [weak self] in self?.app.sounds.play($0) }
-        return [heading(first ? "Your first home" : "One more for the town"), note(first ? "Every session builds one. This one's on me." : "Every session of 10 minutes or more builds one."), town, forward]
+        return Sheet(head: [heading(first ? "Your first home" : "One more for the town"), note(first ? "This one's on me. Every session builds another." : "Every session of 10 minutes or more builds one.")],
+                     body: [town, note("The town changes all the time, and there are things to find.", small: true)], gap: 14, action: forward)
     }
 
     private weak var pip: PipView?
@@ -273,6 +362,7 @@ final class Welcome: NSObject, NSTextFieldDelegate {
         app.welcomed = true
         app.metPip = true
         demo?.stop(); demo = nil
+        name = nil
         window?.close()
         window = nil
         if let seconds { app.startTimer(seconds) }
@@ -288,12 +378,12 @@ final class Welcome: NSObject, NSTextFieldDelegate {
         l.heightAnchor.constraint(equalToConstant: size * 1.4).isActive = true // room for the tail of a "y"
         return l
     }
-    private func note(_ s: String) -> NSTextField {
+    private func note(_ s: String, small: Bool = false) -> NSTextField {
         let l = NSTextField(labelWithString: s)
         l.identifier = .init("note")
         l.maximumNumberOfLines = 0
         l.setContentCompressionResistancePriority(.required, for: .vertical)
-        l.font = roundedFont(15, .regular)
+        l.font = roundedFont(small ? 13 : 15, .regular)
         l.textColor = .secondaryLabelColor
         l.alignment = .center
         return l
