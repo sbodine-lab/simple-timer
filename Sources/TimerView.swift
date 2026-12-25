@@ -82,7 +82,7 @@ struct Edges: OptionSet {
 /// Something Pip asks, in place of the time. The first answer is the main one.
 struct Ask: Equatable {
     var text: String, yes = "Yes", no = "No", yesTip = "", noTip = "", mood = Mood.wow
-    static func place(_ name: String) -> Ask { Ask(text: name + " for this?", yesTip: "It's fine today", noTip: "Take me back to work") }
+    static func place(_ name: String) -> Ask { Ask(text: name + " for this?", yesTip: "It's fine today", noTip: "Take me back to work", mood: .doubt) }
     static let done = Ask(text: "Did you finish?", yes: "Did it", no: "Not yet", yesTip: "Plant a flag", noTip: "See what to do next", mood: .happy)
     static func moveOn(_ minutes: Int) -> Ask { Ask(text: "Time to move on?", yes: "Move on", no: "\(minutes) more", yesTip: "Let it go for now", noTip: "Keep at it for \(minutes) minutes", mood: .wow) }
 }
@@ -300,7 +300,8 @@ final class TimerView: NSView, NSTextFieldDelegate {
         let w = bounds.width, h = bounds.height
         guard shown, wearing != nil, h >= 70, w >= 150 else { setHidden(pip, true); return }
         pip.rim = false
-        pip.mood = model.held ? .wait : model.running ? .work : .rest
+        // Heads down like you, until the last minute is worth watching.
+        pip.mood = model.held ? .wait : !model.running ? .rest : model.remaining <= 60 && model.lastDuration > 60 ? .wow : .work
         let side = (h * 0.36).rounded(), inset = BackgroundView.cornerRadius(h) * 0.5
         let x = min(max(w * model.fraction - side / 2, inset), w - side - inset).rounded()
         // Just high enough to see over the edge, so the number keeps the space.
@@ -328,7 +329,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
                 let was = pip.isHidden || pip.frame.minY < 0
                 pip.frame = NSRect(x: ((w - textSize.width - dot - space - lot - beside - (side - dot)) / 2).rounded(), y: (middle - side * PipView.middle).rounded(), width: side, height: side * PipView.shape)
                 setHidden(pip, false)
-                if was { pip.hop(0.14) }
+                if was { if mood == .cheer { pip.lap() } else { pip.hop(0.14) } }
             } else { setHidden(pip, true) }
             if let new {
                 let r = NSRect(x: ((w + textSize.width + dot + space + beside - lot) / 2).rounded(), y: (middle - lot * 0.5).rounded(), width: lot, height: lot)

@@ -36,6 +36,7 @@ final class Welcome: NSObject, NSTextFieldDelegate {
         guard Feel.on, let views = (stage.subviews.first as? NSStackView)?.views else { return }
         guard page == .hello, let pip = views.first as? PipView else { return Feel.enter(views + [bar].compactMap { $0 }) }
         pip.fall(from: 330)
+        pip.rock(0.22, after: 0.9)
         app.sounds.play(.land, after: PipView.landing)
         Feel.enter(Array(views.dropFirst()) + [bar].compactMap { $0 }, after: PipView.landing + 0.12, step: 0.09, rise: 22)
     }

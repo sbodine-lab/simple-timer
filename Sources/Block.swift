@@ -113,11 +113,13 @@ final class Blocker {
         :root { color-scheme: light dark }
         body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; text-align: center; background: light-dark(#fff, #1c1c1e); color: light-dark(#1d1d1f, #f5f5f7); font-family: ui-rounded, system-ui, sans-serif }
         img { width: 200px } h1 { font-size: 40px; margin: 12px 0 8px } p { font-size: 19px; line-height: 1.5; margin: 0; max-width: 30em; white-space: pre-line; text-wrap: balance; opacity: .75 }
+        @media (prefers-reduced-motion: no-preference) { img { transform-origin: 50% 62%; animation: rock 1.5s ease-in-out } }
+        @keyframes rock { 0%, 100% { transform: none } 12% { transform: translateX(16px) rotate(14deg) } 34% { transform: translateX(-10px) rotate(-8deg) } 56% { transform: translateX(5px) rotate(4deg) } 78% { transform: translateX(-2px) rotate(-2deg) } }
         </style><img alt="Pip" src="data:image/png;base64,\(picture)"><h1>Not \(safe(name))</h1><p>\(safe(words))</p></html>
         """
     }
     private static let picture: String = {
-        let i = Pip.picture(.wait, []), rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 400, pixelsHigh: 400, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        let i = Pip.picture(.doubt, []), rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 400, pixelsHigh: 400, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
         let k = min(400 / i.size.width, 400 / i.size.height), w = i.size.width * k, h = i.size.height * k
         let old = NSGraphicsContext.current
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)

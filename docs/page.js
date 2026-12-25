@@ -75,6 +75,7 @@ function draw() {
   if (s <= 0) return finish();
   $('.left').textContent = clock(Math.ceil(s));
   hero.style.setProperty('--part', s / total);
+  if (total > 60 && s <= 60 && !held && pip.src.includes('work')) look('wow'); // the last minute is worth watching
   if (!document.hidden) document.title = `${clock(Math.ceil(s))} · Simple Timer`;
 }
 function start(seconds, aim = '') {
@@ -88,7 +89,7 @@ function start(seconds, aim = '') {
 function finish() {
   clearInterval(tick); show('up');
   $('.left').textContent = document.title = 'Time’s up';
-  $('#pause').hidden = true; $('#end').textContent = 'Done'; hint.textContent = ''; face('happy');
+  $('#pause').hidden = true; $('#end').textContent = 'Done'; hint.textContent = ''; look('cheer'); lap(pip);
 }
 function reset() {
   clearInterval(tick); held = 0; show('idle');
@@ -112,20 +113,41 @@ document.addEventListener('visibilitychange', () => {
   if (state !== 'on' || held) return;
   if (document.hidden) { document.title = 'Hey. Back we go.'; return; }
   draw();
-  if (state === 'on') { face('wow'); setTimeout(() => state === 'on' && face('work'), 1600); }
+  if (state === 'on') { face('doubt'); setTimeout(() => state === 'on' && face('work'), 1600); }
 });
 
-// Pip leans toward the pointer a little, and hops when you tap.
+let waking = false;
+// Pip leans toward the pointer a little.
 if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) addEventListener('pointermove', e => {
-  if (scrollY > innerHeight) return;
+  if (scrollY > innerHeight || waking) return;
   const lean = (at, size) => Math.max(-1, Math.min(1, (at / size - .5) * 2));
   pip.style.setProperty('--x', `${lean(e.clientX, innerWidth) * 12}px`);
   pip.style.setProperty('--y', `${lean(e.clientY, innerHeight) * 7}px`);
 }, { passive: true });
-// Pick Pip up and throw. Pip squashes on every wall and always comes home.
-const toss = $('.toss'), still = matchMedia('(prefers-reduced-motion: reduce)');
-const calm = () => face({ idle: 'hello', on: 'work', up: 'happy' }[state]);
-let x = 0, y = 0, vx = 0, vy = 0, turn = 0, flat = 0, vflat = 0, along = 0, grab = null, flying = 0, last = 0, moving = 0;
+// How Pip moves, the same as in Sources/Pip.swift. Angles are in radians, to the right above zero.
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+function play(el, seconds, at) {
+  if (still.matches) return;
+  el.getAnimations().forEach(a => a.id === 'move' && a.cancel());
+  const n = 72, r = el.offsetWidth / 2;
+  const frames = [...Array(n + 1).keys()].map(i => { const [turn, far, up] = i === n ? [0, 0, 0] : at(i / n * seconds); return { transform: `translate(${far * r}px, ${-up * r * 2}px) rotate(${turn}rad)` }; });
+  el.animate(frames, { duration: seconds * 1000, id: 'move' });
+}
+/// Pushed over, and back up again.
+function rock(el, push) { play(el, 1.5, t => { const a = push * 1.35 * Math.exp(-3.4 * t) * Math.sin(t * 2 * Math.PI * 1.7); return [a, a, 0]; }); }
+/// Once round, like a hand going round the clock. Only for something finished, or three quick taps.
+function lap(el) {
+  play(el, 1.25, t => {
+    if (t < .16) return [-.16 * Math.sin(t / .16 * Math.PI / 2), 0, 0];
+    if (t < .7) { const k = (t - .16) / .54; return [-.16 + k * k * (3 - 2 * k) * (2 * Math.PI + .32), 0, .23 * 4 * k * (1 - k)]; }
+    return [.16 * Math.exp(-6 * (t - .7)) * Math.cos((t - .7) * 2 * Math.PI * 2.2), 0, 0];
+  });
+}
+
+// Pick Pip up and throw. Pip squashes on every wall, comes home and rocks until twelve is back at the top.
+const toss = $('.toss');
+const calm = () => look({ idle: 'hello', on: 'work', up: 'happy' }[state]);
+let x = 0, y = 0, vx = 0, vy = 0, turn = 0, spin = 0, flat = 0, vflat = 0, along = 0, grab = null, flying = 0, last = 0, moving = 0, taps = 0, tapped = 0, settle = 0;
 function look(name) { if (!pip.src.endsWith(`pip-${name}.webp`)) pip.src = `img/pip-${name}.webp`; }
 function hit(speed, angle) { along = angle; vflat -= Math.min(speed / 170, 14); }
 function swing(now) {
@@ -143,15 +165,16 @@ function swing(now) {
       x = Math.max(left, Math.min(right, x)); y = Math.max(up, Math.min(down, y));
     } else { vx += (-x * 120 - vx * 13) * d; vy += (-y * 120 - vy * 13) * d; }
     x += vx * d; y += vy * d;
-    turn += flying > 0 && !grab ? vx * d / r * 57 : (-(((turn + 180) % 360 + 360) % 360 - 180)) * 9 * d;
+    if (flying > 0 && !grab) { spin = vx / r; turn += spin * d; if (flying - d <= 0) turn = Math.atan2(Math.sin(turn), Math.cos(turn)); }
+    else { spin += ((Math.max(-.6, Math.min(.6, vx * .0006)) - turn) * 210 - spin * (grab ? 16 : 4.6)) * d; turn += spin * d; }
     vflat += (-flat * 700 - vflat * 17) * d; flat += vflat * d;
   }
-  const speed = Math.hypot(vx, vy), pull = Math.min(speed / 9000, .16), way = pull > .02 ? Math.atan2(vy, vx) * 57.3 : along, s = 1 + pull + Math.max(-.32, Math.min(.2, flat));
-  toss.style.transform = `translate(${x}px, ${y}px) rotate(${way}deg) scale(${s}, ${1 / s}) rotate(${turn - way}deg)`;
-  if (!grab && flying <= 0 && speed < 6 && Math.hypot(x, y) < .6 && Math.abs(flat) < .004) {
-    x = y = vx = vy = turn = flat = vflat = moving = 0; toss.style.transform = ''; return calm();
+  const speed = Math.hypot(vx, vy), pull = Math.min(speed / 9000, .16), way = pull > .02 ? Math.atan2(vy, vx) * 57.3 : along, tip = turn * 57.3, roll = flying > 0 || grab ? 0 : Math.max(-.7, Math.min(.7, turn)) * r * (1 - Math.min(1, Math.hypot(x, y) / 46)), s = 1 + pull + Math.max(-.32, Math.min(.2, flat));
+  toss.style.transform = `translate(${x + roll}px, ${y}px) rotate(${way}deg) scale(${s}, ${1 / s}) rotate(${tip - way}deg)`;
+  if (!grab && flying <= 0 && speed < 6 && Math.hypot(x, y) < .6 && Math.abs(flat) < .004 && Math.abs(turn) < .006 && Math.abs(spin) < .08) {
+    x = y = vx = vy = spin = turn = flat = vflat = moving = 0; toss.style.transform = ''; return calm();
   }
-  if (!grab && flying <= 0) look('happy');
+  if (!grab && flying <= 0) look('cheer');
   moving = requestAnimationFrame(swing);
 }
 toss.addEventListener('pointerdown', e => {
@@ -168,11 +191,34 @@ toss.addEventListener('pointermove', e => {
 });
 function drop(e) {
   if (!grab || e.pointerId !== grab.id) return;
-  const far = grab.far; grab = null;
+  const far = grab.far; grab = null; if (far) taps = 0;
   if (far) flying = Math.hypot(vx, vy) > 700 ? 2.6 : 0;
-  else if (e.type === 'pointerup') { face('happy'); if (!moving) setTimeout(() => moving || calm(), 1400); }
+  else if (e.type === 'pointerup' && !moving) {
+    // Away from the side you tapped.
+    const b = toss.getBoundingClientRect(), off = Math.max(-1, Math.min(1, (e.clientX - b.x) / b.width * 2 - 1));
+    taps = e.timeStamp - tapped < 450 ? taps + 1 : 1; tapped = e.timeStamp;
+    if (taps % 3) { look('happy'); rock(pip, off > 0 ? -.2 - .2 * off : .2 - .2 * off); } else { look('cheer'); lap(pip); }
+    clearTimeout(settle); settle = setTimeout(() => moving || grab || calm(), 1500);
+  }
 }
 toss.addEventListener('pointerup', drop); toss.addEventListener('pointercancel', drop);
+
+// Left alone Pip nods off, and on waking looks away as if nothing happened.
+let stirred = performance.now(), dozing = false;
+setInterval(() => {
+  if (dozing || waking || moving || still.matches || state !== 'idle' || document.hidden || scrollY > innerHeight || performance.now() - stirred < 45000) return;
+  dozing = true; look('rest'); toss.classList.add('doze');
+}, 1000);
+async function stir() {
+  stirred = performance.now();
+  if (!dozing) return;
+  dozing = false; waking = true; toss.classList.remove('doze'); face('wow');
+  await later(.55); if (state === 'idle' && !moving) look('happy');
+  pip.style.setProperty('--x', '16px'); pip.style.setProperty('--y', '-9px');
+  await later(.9); waking = false; pip.style.setProperty('--x', 0); pip.style.setProperty('--y', 0);
+  if (state === 'idle' && !moving) calm();
+}
+for (const what of ['pointermove', 'pointerdown', 'keydown', 'scroll']) addEventListener(what, stir, { passive: true });
 
 const ideas = ['1 min stretch', '25 outline the essay', '45 practice piano', 'until 3pm invoices', '1h problem set', '30 follow-up emails'];
 let idea = 0;
@@ -204,18 +250,18 @@ document.querySelectorAll('.week figure').forEach((f, i) => {
 $('.week').hidden = false;
 
 // The small Mac: the pointer wanders off to YouTube, the timer asks, and Pip carries it back to the essay.
-const desk = $('.desk'), stray = $('#stray'), float = $('.float'), later = s => new Promise(r => setTimeout(r, s * 1000));
-new Image().src = 'img/timer-asks.webp';
+const desk = $('.desk'), carrier = $('.carrier img'), stray = $('#stray'), float = $('.float'), later = s => new Promise(r => setTimeout(r, s * 1000));
+['timer-asks', 'pip-push', 'pip-cheer', 'pip-rest', 'pip-wow', 'pip-happy', 'pip-work'].forEach(n => new Image().src = `img/${n}.webp`);
 function put(what, x, y, go) { desk.style.setProperty(`--${what}x`, x); desk.style.setProperty(`--${what}y`, y); if (go) desk.style.setProperty('--go', `${go}s`); }
 stray.addEventListener('click', async () => {
-  stray.disabled = true;
+  stray.disabled = true; carrier.src = 'img/pip-doubt.webp';
   put('p', 66, 34, .6); await later(.35);
   desk.classList.add('away'); await later(.9);
   float.src = 'img/timer-asks.webp'; await later(1.5);
   float.src = 'img/timer-classic.webp'; desk.classList.add('out'); put('c', 66, 35, .55); await later(.7);
-  desk.classList.add('back');
+  desk.classList.add('back'); carrier.src = 'img/pip-push.webp';
   put('p', 31, 26, 1.1); put('c', 31, 27); await later(1.2);
-  desk.classList.add('says'); await later(2.8);
+  desk.classList.add('says'); carrier.src = 'img/pip-happy.webp'; rock(carrier, -.3); await later(2.8);
   desk.classList.remove('says'); put('c', 77, 56, .6); await later(.45);
   float.src = 'img/timer-aim.webp'; desk.classList.remove('out', 'away', 'back'); await later(.3);
   stray.disabled = false;
@@ -279,7 +325,7 @@ async function grown() {
   const out = go(island, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.55)' }], 600, { easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' });
   if (out) await out.finished;
   island.hidden = true; if (had) town.focus({ preventScroll: true });
-  $('#how').textContent = 'Click the town to see it at night and in other seasons.';
+  $('#how').textContent = 'Press the town to see it at night and in other seasons.';
 }
 let byHand = false;
 island.addEventListener('pointerdown', e => { if (!e.button) { byHand = true; if (e.pointerType !== 'touch') island.setPointerCapture(e.pointerId); lift(); } });
@@ -289,3 +335,7 @@ island.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter'
 island.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') land(); });
 island.addEventListener('blur', () => land(false));
 island.addEventListener('click', () => { if (!byHand) { lift(); land(); } byHand = false; }); // a screen reader only clicks
+
+// Pip isn't having it, and rocks once as you get there.
+const no = $('#no'), there = new IntersectionObserver(all => { if (all.some(e => e.isIntersecting)) { there.disconnect(); rock(no, .3); } }, { threshold: 1 });
+there.observe(no);

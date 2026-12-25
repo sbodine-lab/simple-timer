@@ -13,6 +13,18 @@ Like a friend at the next desk: glad you're here, a little cheeky, and quiet onc
 
 No em dashes, no emoji, no small print.
 
+## Who Pip is
+
+Pip likes things where they belong: you at your work, and twelve at the top. That makes Pip steady, a bit stubborn, and very hard to discourage.
+
+- **Can't be knocked over.** Tapped, thrown or pushed, Pip rocks until twelve is back at the top. That is also how Pip sees you: off course is only for a moment.
+- **Goes once round** when something is finished, like the hand of a clock. Never for anything less, unless you ask with three quick taps.
+- **Gives distractions a flat look.** The look is for the website, never for you.
+- **Tries hard and shows it.** Your pointer is heavy.
+- **Nods off** when nothing happens, and denies it.
+
+Show this in how Pip moves and looks. Don't explain it, and don't let Pip talk about it.
+
 ## Who is talking
 
 - **Pip** says "I", and only in the welcome and when Pip steps in: "Hey. Back we go."

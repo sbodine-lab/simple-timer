@@ -625,7 +625,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     /// From Settings: the real thing, only to the timer instead of to your work.
     func tryCarrying() {
         showPanel()
-        carrier.show(.init(title: "Like that.", reason: "Move the mouse and I let go."), from: panel.frame, takes: true, target: { [weak self] in self?.panel.frame }) {}
+        carrier.show(.init(title: "Like that.", reason: "Move the mouse and I let go.", look: .happy), from: panel.frame, takes: true, target: { [weak self] in self?.panel.frame }) {}
     }
     private var lastCaught = -1000.0
     /// A blocked site was opened. The page is gone already; with a timer running Pip takes you back as well.

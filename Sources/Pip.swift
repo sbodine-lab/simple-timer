@@ -1,9 +1,13 @@
 import AppKit
 
-/// Pip, the little dot who keeps you company. Drawn by Art/make-icons.py: one picture for each mood,
+/// Pip, the little dot who keeps you company. Likes things where they belong: you at your work, and twelve at the top.
+/// So Pip can't be knocked over, only rocked, and always ends up the right way round. Finishing something is worth one
+/// proud turn, like a hand going once round the clock. Left alone Pip nods off, and on waking looks away as if nothing happened.
+/// Drawn by Art/make-icons.py: one picture for each mood,
 /// and each thing to wear as a picture of its own that fits over all of them.
 enum Mood: String {
-    case happy, hello, work, rest, cheer, wait, wow
+    /// `doubt` is the flat look a place like YouTube gets, `push` is for carrying something heavy.
+    case happy, hello, work, rest, cheer, wait, wow, doubt, push
     /// How wide and tall the dot is: it sinks when resting, shrinks a little when left alone and grows when glad.
     var pose: (wide: CGFloat, tall: CGFloat) {
         switch self {
@@ -11,7 +15,8 @@ enum Mood: String {
         case .wait: return (0.93, 0.93)
         case .hello, .cheer: return (1.02, 1.02)
         case .wow: return (1.04, 1.04)
-        case .happy, .work: return (1, 1)
+        case .push: return (1.04, 0.95)
+        case .happy, .work, .doubt: return (1, 1)
         }
     }
 }
@@ -82,7 +87,7 @@ enum Pip {
 }
 
 /// Pip, somewhere on a page. Large ones breathe, blink and look at the pointer, and can be picked up and let go of.
-/// Give Pip a tap for a little hop.
+/// A tap rocks Pip, and three quick ones are worth a turn.
 final class PipView: NSView {
     var mood: Mood { didSet { if mood != oldValue { dress() } } }
     var wearing: [String] { didSet { if wearing != oldValue { dress() } } }
@@ -111,7 +116,7 @@ final class PipView: NSView {
         setAccessibilityLabel("Pip")
     }
     required init?(coder: NSCoder) { fatalError() }
-    deinit { stopLooking(); ground?.removeFromSuperlayer() }
+    deinit { stopLooking(); nap?.invalidate(); ground?.removeFromSuperlayer() }
 
     // MARK: Standing on the page
 
@@ -212,12 +217,15 @@ final class PipView: NSView {
         if let area { watched?.removeTrackingArea(area) }
         area = nil
     }
-    override func mouseMoved(with event: NSEvent) { look(at: event.locationInWindow) }
-    override func mouseEntered(with event: NSEvent) { look(at: event.locationInWindow) }
+    override func mouseMoved(with event: NSEvent) { stir(); look(at: event.locationInWindow) }
+    override func mouseEntered(with event: NSEvent) { stir(); look(at: event.locationInWindow) }
     override func mouseExited(with event: NSEvent) { look(at: nil) }
     /// The eyes slide a little towards something in the window.
     func look(at p: NSPoint?) {
-        guard breathes, open || p == nil else { return }
+        guard breathes, !waking, open || p == nil else { return }
+        gaze(at: p, over: 0.18)
+    }
+    private func gaze(at p: NSPoint?, over seconds: Double) {
         let r = place, home = CGPoint(x: r.midX, y: r.minY + r.height * Self.gaze)
         var to = home
         if let p {
@@ -225,10 +233,66 @@ final class PipView: NSView {
             if far > 1 { to.x += dx / far * much * 0.05; to.y += dy / far * much * 0.04 }
         }
         CATransaction.begin()
-        CATransaction.setAnimationDuration(Feel.on ? 0.18 : 0)
+        CATransaction.setAnimationDuration(Feel.on ? seconds : 0)
         CATransaction.setAnimationTimingFunction(.init(name: .easeOut))
         eyes.position = to
         CATransaction.commit()
+    }
+
+    // MARK: Nodding off
+
+    /// How long nothing has to move before Pip dozes.
+    static var drowsy = 45.0
+    private var nap: Timer?, stirred = 0.0, waking = false
+    private(set) var dozing = false
+    private static var now: Double { ProcessInfo.processInfo.systemUptime }
+    /// One timer that looks at the clock when it goes off, so moving the pointer costs nothing.
+    private func settle(for seconds: Double) {
+        nap?.invalidate(); nap = nil
+        guard breathes, Feel.on, window?.isOpaque == true else { return }
+        let t = Timer(timeInterval: seconds, repeats: false) { [weak self] _ in self?.doze() }
+        t.tolerance = 2
+        RunLoop.main.add(t, forMode: .common)
+        nap = t
+    }
+    func doze() {
+        let left = Self.drowsy - (Self.now - stirred)
+        guard left <= 0.05 else { return settle(for: left) }
+        guard mood == .happy, resting, window?.isVisible == true else { return settle(for: Self.drowsy) }
+        dozing = true
+        usual = mood
+        gaze(at: nil, over: 0.3)
+        mood = .rest
+        layer?.removeAnimation(forKey: "breath"); breathe()
+    }
+    /// Something moved. A sleeping Pip jumps, then looks away as if it had been awake all along.
+    private func stir() {
+        stirred = Self.now
+        guard dozing else { return }
+        wake()
+        waking = true
+        mood = .wow
+        hop(0.07)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in
+            guard let self, waking else { return }
+            mood = usual
+            gaze(at: convert(NSPoint(x: bounds.width * 3, y: bounds.width * 2), to: nil), over: 0.22)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
+                guard let self, waking else { return }
+                waking = false
+                look(at: nil)
+            }
+        }
+    }
+    /// Awake, without the act.
+    private func wake() {
+        if waking { waking = false; mood = usual }
+        stirred = Self.now
+        guard dozing else { return }
+        dozing = false
+        mood = usual
+        layer?.removeAnimation(forKey: "breath"); breathe()
+        settle(for: Self.drowsy)
     }
 
     /// A soft white edge, for standing on colors close to Pip's own.
@@ -252,10 +316,13 @@ final class PipView: NSView {
     private var from: NSPoint?, usual = Mood.happy
     private(set) var held = false
     private var at = CGPoint.zero, speed = CGPoint.zero, goal = CGPoint.zero
+    /// How far round Pip is tipped, and how fast that changes.
+    private var tip: CGFloat = 0, spin: CGFloat = 0
     private var link: CADisplayLink?, last: CFTimeInterval?
 
     override func mouseDown(with event: NSEvent) {
         tick()
+        wake()
         from = NSPoint(x: event.locationInWindow.x - at.x, y: event.locationInWindow.y - at.y)
         if link == nil { layer?.removeAnimation(forKey: "breath"); layer?.removeAnimation(forKey: "hop"); spring(to: pose(1.05, 0.93, about: 0)) }
     }
@@ -273,7 +340,9 @@ final class PipView: NSView {
         from = nil
         if held { return letGo() }
         spring(to: CATransform3DIdentity)
-        hop()
+        // Away from the side you tapped.
+        let off = max(-1, min(1, (convert(event.locationInWindow, from: nil).x - bounds.midX) / (bounds.width * Self.dot / 2)))
+        if event.clickCount % 3 == 0 { lap() } else { rock(off > 0 ? -0.2 - 0.2 * off : 0.2 - 0.2 * off) }
         onTap?()
     }
 
@@ -321,15 +390,19 @@ final class PipView: NSView {
             speed.x += ((goal.x - at.x) * k - speed.x * c) * h
             speed.y += ((goal.y - at.y) * k - speed.y * c) * h
             at.x += speed.x * h; at.y += speed.y * h
+            // Heavy at the bottom: moving tips Pip over, and the weight brings twelve back to the top, a few times too far.
+            spin += ((max(-0.6, min(0.6, -speed.x * 0.0006)) - tip) * 210 - spin * (held ? 16 : 4.6)) * h
+            tip += spin * h
         }
         let fast = hypot(speed.x, speed.y)
-        if !held, fast < 6, hypot(at.x, at.y) < 0.4 { return rest() }
+        if !held, fast < 6, hypot(at.x, at.y) < 0.4, abs(tip) < 0.006, abs(spin) < 0.08 { return rest() }
         let much = min(0.2, fast / 5200), way = atan2(speed.y, speed.x), x = bounds.width / 2, y = bounds.width * Self.middle
-        var t = CATransform3DMakeTranslation(x + at.x, y + at.y, 0)
-        t = CATransform3DRotate(t, way, 0, 0, 1)
         let up = min(1, hypot(at.x, at.y) / 46), near = 1 + 0.07 * up // off the page is closer to you
+        // On the page a round thing rolls as it tips.
+        var t = CATransform3DMakeTranslation(x + at.x - tip * bounds.width * Self.dot / 2 * (1 - up), y + at.y, 0)
+        t = CATransform3DRotate(t, way, 0, 0, 1)
         t = CATransform3DScale(t, (1 + much) * near, (1 - much * 0.75) * near, 1)
-        t = CATransform3DRotate(t, -way + max(-0.3, min(0.3, -speed.x * 0.00028)), 0, 0, 1)
+        t = CATransform3DRotate(t, -way + tip, 0, 0, 1)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         layer?.transform = CATransform3DTranslate(t, -x, -y, 0)
         CATransaction.commit()
@@ -337,7 +410,7 @@ final class PipView: NSView {
     }
     private func rest() {
         link?.invalidate(); link = nil
-        (at, speed, goal) = (.zero, .zero, .zero)
+        (at, speed, goal, tip, spin) = (.zero, .zero, .zero, 0, 0)
         layer?.transform = CATransform3DIdentity
         layer?.zPosition = 0; superview?.layer?.zPosition = 0
         cast()
@@ -363,7 +436,7 @@ final class PipView: NSView {
         super.viewDidMoveToWindow()
         stopLooking()
         ground?.isHidden = window?.isOpaque == false // carried through the air there is no page to stand on
-        if window != nil { startLooking(); breathe(); blink() } else { link?.invalidate(); link = nil }
+        if window != nil { startLooking(); breathe(); blink(); stirred = Self.now; settle(for: Self.drowsy) } else { link?.invalidate(); link = nil; nap?.invalidate(); nap = nil }
     }
 
     /// Drops in from above the window and lands softly.
@@ -404,6 +477,49 @@ final class PipView: NSView {
         a.beginTime = CACurrentMediaTime() + delay
         a.preferredFrameRateRange = .init(minimum: 15, maximum: 30, preferred: 30)
         layer.add(a, forKey: "breath")
+    }
+
+    /// Turned by `turn` about the dot's middle, having rolled `far` and gone up by `lift`.
+    private func turned(_ turn: CGFloat, far: CGFloat = 0, lift: CGFloat = 0) -> CATransform3D {
+        let x = bounds.width / 2, y = bounds.width * Self.middle
+        return CATransform3DTranslate(CATransform3DRotate(CATransform3DMakeTranslation(x + far, y + lift, 0), turn, 0, 0, 1), -x, -y, 0)
+    }
+    /// Where a push has rocked to after a while: over, back a little too far, and so on until level.
+    static func sway(_ push: CGFloat, at t: Double) -> CGFloat { push * 1.35 * CGFloat(exp(-3.4 * t) * sin(t * 2 * .pi * 1.7)) }
+    static let swaying = 1.5
+
+    /// Pushed over and back up again. A push above zero goes to the right.
+    func rock(_ push: CGFloat, after delay: Double = 0) {
+        guard let layer, !Self.still else { return }
+        let n = 60, r = bounds.width * Self.dot / 2, turns = (0...n).map { i in i == n ? 0 : Self.sway(push, at: Self.swaying * Double(i) / Double(n)) }
+        let a = CAKeyframeAnimation(keyPath: "transform"), b = CAKeyframeAnimation(keyPath: "position.x")
+        a.values = turns.map { turned(-$0, far: $0 * r) }
+        b.values = turns.map { $0 * r }; b.isAdditive = true
+        for x in [a, b] { x.duration = Self.swaying; x.beginTime = CACurrentMediaTime() + delay }
+        breathe(after: delay + Self.swaying)
+        layer.add(a, forKey: "rock"); ground?.add(b, forKey: "rock")
+    }
+
+    /// Once round, like a hand going round the clock, with twelve back on top. Only for something finished.
+    func lap() {
+        guard let layer, !Self.still else { return }
+        let n = 72, a = CAKeyframeAnimation(keyPath: "transform"), seconds = 1.25, up = bounds.width * 0.16
+        a.values = (0...n).map { i -> CATransform3D in
+            let t = Double(i) / Double(n) * seconds
+            if i == n { return CATransform3DIdentity }
+            if t < 0.16 { return turned(0.16 * CGFloat(sin(t / 0.16 * .pi / 2))) } // a little back first
+            if t < 0.70 {
+                let k = (t - 0.16) / 0.54, s = CGFloat(k * k * (3 - 2 * k))
+                return turned(0.16 - s * (2 * .pi + 0.32), lift: up * CGFloat(4 * k * (1 - k)))
+            }
+            let k = t - 0.70 // past twelve, and back to it
+            return turned(-0.16 * CGFloat(exp(-6 * k) * cos(k * 2 * .pi * 2.2)))
+        }
+        a.duration = seconds
+        layer.removeAnimation(forKey: "rock")
+        breathe(after: seconds)
+        skip(seconds, [0, 0.128, 0.344, 0.56, 1], [0, 0, 1, 0, 0])
+        layer.add(a, forKey: "hop")
     }
 
     /// One soft hop, under half a second, and only when something happens.

@@ -103,6 +103,8 @@ section > p, .pair p { color: var(--soft); text-wrap: pretty; }
 .spot i { position: absolute; top: calc(90 * var(--u)); width: calc(34 * var(--u)); aspect-ratio: 1; margin: calc(-17 * var(--u)); border-radius: 50%; background: #e9dfd2; opacity: 0; }
 .spot b { position: absolute; top: calc(-250 * var(--u)); translate: -50% -100%; white-space: nowrap; font-size: 17px; line-height: 1; padding: 9px 15px; border-radius: 99px; background: var(--night); color: #fff; box-shadow: var(--lift); font-variant-numeric: tabular-nums; }
 
+#pip, #no, .carrier img { transform-origin: 50% 50%; }
+
 /* A small Mac. Pip comes out of the timer, takes the pointer and carries it to the essay. */
 .desk { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: clamp(28px, 4vw, 48px); background: linear-gradient(160deg, #cfe3f5, #f3d9d6); box-shadow: var(--lift); container-type: inline-size; }
 .desk > * { font-size: 2.6cqw; }
@@ -189,6 +191,8 @@ footer img { width: 92px; margin: 0 auto 14px; }
   .tube { transition: opacity .25s, transform .4s var(--spring); }
   .arrow, .carrier { transition: translate var(--go, .7s) cubic-bezier(.45, .05, .2, 1), scale .4s var(--spring), opacity .2s; }
   .carrier p { transition: opacity .25s; }
+  .toss.doze { animation: doze 5s ease-in-out infinite; }
+  @keyframes doze { 50% { transform: translateY(3px) scale(1.02, .97); } }
   @keyframes rise { from { transform: translateY(40px) scale(.8); } }
   @keyframes hop { 40% { transform: translateY(-20px); } }
 }

@@ -401,6 +401,22 @@ func touch() {
     while !p.resting, n < 400 { p.step(1 / 60); n += 1 }
     checkAwake(n < 200, true, "home within three seconds"); checkAwake(CATransform3DIsIdentity(p.layer!.transform), true, "exactly at home"); checkAwake(p.mood, .happy, "and itself again")
     p.look(at: NSPoint(x: 300, y: 300)); p.look(at: nil)
+    // Rocked, it goes over and comes back a little less far each time.
+    let sway = (0...90).map { PipView.sway(0.4, at: Double($0) / 60) }
+    check(sway.max()! > 0.3 && sway.max()! < 0.45, true, "over it goes"); check(sway.min()! < -0.1, true, "back past the middle"); check(abs(sway.last!) < 0.01, true, "and upright again")
+    for m in [Mood.doubt, .push] { check(Pip.picture(m, []).size.width, 640, "a picture of \(m.rawValue)") }
+    // Nods off when nothing happens, but never while it has something to do.
+    if Feel.on {
+        let usual = PipView.drowsy; PipView.drowsy = 0; defer { PipView.drowsy = usual }
+        w.alphaValue = 0; w.orderBack(nil); p.doze(); check(p.dozing, true, "nods off"); check(p.mood, .rest, "eyes shut"); PipView.drowsy = usual
+        p.mouseMoved(with: NSEvent.mouseEvent(with: .mouseMoved, location: NSPoint(x: 10, y: 10), modifierFlags: [], timestamp: 0, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!)
+        check(p.dozing, false, "woken"); check(p.mood, .wow, "with a start"); wait(0.8); check(p.mood, .happy, "and up to nothing at all")
+        PipView.drowsy = 0; p.doze(); PipView.drowsy = usual
+        let there = p.convert(NSPoint(x: 52, y: 40), to: nil)
+        func mouse(_ k: NSEvent.EventType) -> NSEvent { NSEvent.mouseEvent(with: k, location: there, modifierFlags: [], timestamp: 0, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0)! }
+        p.mouseMoved(with: mouse(.mouseMoved)); p.mouseDown(with: mouse(.leftMouseDown)); p.mouseUp(with: mouse(.leftMouseUp)); check(p.mood, .happy, "a tap ends the act")
+        PipView.drowsy = 0; p.mood = .work; p.doze(); check(p.dozing, false, "not on the job"); w.orderOut(nil)
+    }
 }
 
 /// Buttons go down and come back, plots lift and settle, and nothing is left out of place or moving.

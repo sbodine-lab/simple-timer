@@ -1,3 +1,12 @@
+# 8.3
+December 24, 2026
+- You can't knock Pip over. Tap or throw Pip, in the window or in the town, and Pip rocks until twelve is back at the top.
+- Finish something and Pip goes once round, like the hand of a clock. Three quick taps get you one for free.
+- Pip has a look for YouTube now. It isn't a warm one.
+- Carrying your pointer back is hard work, and it shows.
+- In the last minute Pip looks up from work to watch.
+- Leave the window alone for a while and Pip nods off. Pip will deny it.
+
 # 8.2
 December 24, 2026
 - Quieter themes. Every one but Classic is now flat color with one idea: Tide goes out, Horizon's sun goes down, the moon in Moonlight wanes. The patterns are gone.

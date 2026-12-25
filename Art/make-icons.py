@@ -186,6 +186,10 @@ def eyes(kind):
         elif kind=="glad": tube([on(x-.125,.0+d),on(x-.07,.15+d),on(x+.07,.15+d),on(x+.125,.0+d)],.062,"snow")
         elif kind=="shut": tube([on(x-.115,.02+d),on(x-.05,-.055+d),on(x+.05,-.055+d),on(x+.115,.02+d)],.057,"snow")
         elif kind=="side": tube([on(x-.1+.035*s,-.05+d),on(x-.1,.04+d),on(x-.1-.035*s,.13+d)],.08,"snow")
+        elif kind=="flat": # not buying it, and looking off to the side
+            tube([on(x-.17,.045+d),on(x-.075,.045+d),on(x+.02,.045+d)],.07,"snow")
+        elif kind=="strain": # > <
+            tube([on(x+s*.10,.155+d),on(x+s*.06,.135+d),on(x-s*.10,.05+d),on(x+s*.06,-.035+d),on(x+s*.10,-.055+d)],.058,"snow")
 def marks():
     "Twelve, three, six and nine: four soft see-through dots, so the eyes always come first."
     m=bpy.data.materials.new("mark"); m.use_nodes=True; b=m.node_tree.nodes["Principled BSDF"]
@@ -193,7 +197,7 @@ def marks():
     for x,z in ((0,.8),(.8,0),(0,-.8),(-.8,0)):
         q=on(x,z); lift=(q[1]-front(.8,0))*math.tan(math.radians(6)) # level, as the camera sees it
         o=ball(.044,q[0],q[1]+.012,q[2]-lift,"snow"); o.data.materials.clear(); o.data.materials.append(m)
-MOODS=dict(happy="open", hello="glad", work="down", rest="shut", cheer="glad", wait="side", wow="wide")
+MOODS=dict(happy="open", hello="glad", work="down", rest="shut", cheer="glad", wait="side", wow="wide", doubt="flat", push="strain")
 MARKS=True # False for nothing but the eyes
 def pip(mood, tone="coral"):
     dot(tone); eyes(MOODS[mood])

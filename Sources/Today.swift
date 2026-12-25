@@ -39,7 +39,8 @@ final class Today: NSObject, NSTextFieldDelegate {
         let weather = Weather(holiday: game.holiday)
         TownArt.warm(TownScene.names(game.town, weather), weather)
         if built {
-            if let street { street.celebrate(all: game.goalMet) } else { pip?.hop(0.16) }
+            street?.celebrate(all: game.goalMet)
+            pip?.lap()
             // One soft knock as it touches down.
             app.sounds.play(.land, after: 0.1)
         }

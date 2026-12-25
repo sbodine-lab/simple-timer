@@ -8,6 +8,7 @@ A small Mac timer that floats over your windows. Pip, the round one, can bring y
 - **Pip brings you back.** Open YouTube during a timer and Pip asks if it's for this. Say no and Pip carries your mouse pointer back to your work. Move the mouse and Pip lets go. This is off until you turn it on.
 - **Block the sites you waste time on.** Open one and your own reminder takes its place, whenever Simple Timer is open or only during timers.
 - **Two extra themes every week.** They come on top of the eight that are always there and change every Monday. Use one for a session of 10 minutes or more that week and you keep it.
+- **You can't knock Pip over.** Tap Pip or pick Pip up and let go. Pip always rocks back upright.
 - **Your sessions build a town.** Work for 10 minutes or more and a building goes up. Longer sessions build bigger ones. It's night in the town when it's night for you, and the seasons change too.
 - **Pip counts the days to your deadlines.** Type one in or let Pip find them in your calendar.
 
@@ -73,7 +74,7 @@ Only if you turn these on:
 | `Buttons.swift`, `Tiles.swift` | Everything you press, and everything you pick from |
 | `Icons.swift`, `Sounds.swift` | The 3D icons, and the clicks and alarms, which are made in code |
 | **Pip and the town** | |
-| `Pip.swift` | Moods, the slow breath and the hop, presents and when each is earned |
+| `Pip.swift` | Pip's moods, how Pip rocks, turns and nods off, and the presents and when each is earned |
 | `Game.swift` | Sessions (10 minutes, or 3 for a goal reached; ending early counts), labels, streaks, presents |
 | `Aims.swift`, `Deadlines.swift` | Goals ("25 outline the essay") and how long they really take, and the big days coming up |
 | `Focus.swift`, `Browser.swift`, `Carry.swift` | Which app or website is in front, asking the browser, and Pip taking the pointer back to your work |
@@ -89,7 +90,7 @@ The pictures are small clay things under one lamp, so everything you press belon
 
 - Light comes from above, and nearer means a longer, softer shadow. Fields are pressed into the page, and each page has one thick key in the theme's accent.
 - Down is instant, up is a spring. Words never move.
-- These effects only run when you move or press something. With the pointer still there is nothing to draw.
+- Buttons and tiles only move when you point at them or press them. Pip and the town also move on their own.
 - For a new button, subclass `SoftButton` and give it a `Thing`, `QuietFace` or `KeyCap` from `Touch.swift`. `Pill` is the shortest example. To pick from pictures, use `StandingButton` in `Tiles.swift`.
 
 ## Good to know
@@ -101,7 +102,7 @@ The pictures are small clay things under one lamp, so everything you press belon
 - Buttons act when pressed, not after release, and sounds play on their own queue, so a click never waits.
 - The tests keep their own settings. They never look at your screen, move your pointer or touch your town.
 - Blocking changes nothing on the Mac. While a browser is in front, Simple Timer checks its tabs about once a second and sends blocked ones to a page in `~/Library/Application Support/Simple Timer/Blocked`. With the app closed, nothing is blocked.
-- A theme is flat color with at most one idea, and Classic is never changed. A new one needs a case and a name in `Theme`, its colors in `Backgrounds.swift` and those of the windows in `Look.swift`. One that is always there also goes in `Theme.originals`. Weekly ones go in a set in `Weekly.swift` and in `pairs` in `docs/page.js`. For its picture on the website, add it to the list in `Art/page/main.swift` and run `Art/page/make.sh`.
+- Every theme but Classic is flat color with at most one extra touch, like Horizon's sun. Leave Classic as it is. A new one needs a case and a name in `Theme`, its colors in `Backgrounds.swift` and those of the windows in `Look.swift`. One that is always there also goes in `Theme.originals`. Weekly ones go in a set in `Weekly.swift` and in `pairs` in `docs/page.js`. For its picture on the website, add it to the list in `Art/page/main.swift` and run `Art/page/make.sh`.
 
 ## License
 

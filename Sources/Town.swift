@@ -816,8 +816,8 @@ final class TownScene: NSView, Drifts {
         if Self.moves {
             for (key, a, b) in [("position", NSValue(point: from), NSValue(point: home.at)), ("transform", NSValue(caTransform3D: tilt), NSValue(caTransform3D: CATransform3DIdentity))] {
                 let s = CASpringAnimation(keyPath: key)
-                s.fromValue = a; s.toValue = b; s.stiffness = 150; s.damping = 13; s.mass = 1
-                s.duration = min(s.settlingDuration, 1.1)
+                s.fromValue = a; s.toValue = b; s.stiffness = 150; s.damping = key == "position" ? 13 : 4.5; s.mass = 1 // down quickly, then rocks to a stop
+                s.duration = min(s.settlingDuration, 1.8)
                 pip.add(s, forKey: key == "position" ? "back" : "tilt")
             }
         }
@@ -839,12 +839,12 @@ final class TownScene: NSView, Drifts {
         home = nil
         guard dragged <= 3, event.clickCount == 1 else { return }
         let p = convert(event.locationInWindow, from: nil), w = inWorld(p)
-        if let pip, pip.frame.insetBy(dx: 6, dy: 4).contains(w) { bounce(pip, 0.25); onTap?(.pip); return }
+        if let pip, pip.frame.insetBy(dx: 6, dy: 4).contains(w) { rock(pip, w.x < pip.frame.midX ? 0.35 : -0.35); onTap?(.pip); return }
         if let ship, ship.frame.insetBy(dx: ship.frame.width * 0.32, dy: ship.frame.height * 0.2).contains(w) { onTap?(.land); launch(ship); return }
         if let sleigh, let f = (sleigh.presentation() ?? sleigh).frame as CGRect?, f.insetBy(dx: f.width * 0.1, dy: f.height * 0.25).contains(w) { bounce(sleigh, 0.05); onTap?(.jingle); return }
         if let tree, tree.frame.insetBy(dx: tree.frame.width * 0.3, dy: tree.frame.height * 0.14).contains(w) { bounce(tree, 0.05); onTap?(weather.festive ? .jingle : .tap); return }
         if let n = neighbours.first(where: { ($0.layer.presentation() ?? $0.layer).frame.insetBy(dx: -4, dy: -2).contains(w) }) {
-            bounce(n.layer.sublayers![0], 0.25); onTap?(.pip); greet(n.layer, n.since); return
+            rock(n.layer.sublayers![0], w.x < n.layer.frame.midX ? 0.35 : -0.35); onTap?(.pip); greet(n.layer, n.since); return
         }
         if let i = building(at: w) { tick(); bounce(buildings[i].layer, 0.06); show(i); onTap?(.tap) }
     }
@@ -903,6 +903,21 @@ final class TownScene: NSView, Drifts {
         a.values = [(1, 1), (1 + much, 1 - much), (1 - much * 0.6, 1 + much), (1 + much * 0.3, 1 - much * 0.3), (1, 1)].map { CATransform3DMakeScale($0.0, $0.1, 1) }
         a.timingFunctions = (0..<4).map { _ in .init(name: .easeInEaseOut) }
         a.duration = 0.42
+        l.add(a, forKey: "bounce")
+    }
+    /// Anyone round rocks and comes back up.
+    private func rock(_ l: CALayer, _ push: CGFloat) {
+        guard Self.moves else { return }
+        let n = 60, r = l.bounds.width * PipView.dot / 2, base = l.transform
+        let c = CGPoint(x: (0.5 - l.anchorPoint.x) * l.bounds.width, y: PipView.middle * l.bounds.width - l.anchorPoint.y * l.bounds.height)
+        let a = CAKeyframeAnimation(keyPath: "transform")
+        a.values = (0...n).map { i -> CATransform3D in
+            let turn = i == n ? 0 : PipView.sway(push, at: PipView.swaying * Double(i) / Double(n))
+            var t = CATransform3DTranslate(base, c.x + turn * r, c.y, 0)
+            t = CATransform3DRotate(t, -turn, 0, 0, 1)
+            return CATransform3DTranslate(t, -c.x, -c.y, 0)
+        }
+        a.duration = PipView.swaying
         l.add(a, forKey: "bounce")
     }
     /// Up it goes, and a moment later it is back on its pad.

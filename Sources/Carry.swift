@@ -57,7 +57,8 @@ final class RealHands: Hands {
 /// Pip comes out of the timer, takes hold of the pointer and carries it to where you were working.
 /// Touch the mouse or any key and Pip lets go.
 final class Carrier {
-    struct Words { var title: String, reason: String }
+    /// `look` is how Pip feels about where you were.
+    struct Words { var title: String, reason: String, look = Mood.doubt }
     /// `wait` is for a quiet moment, `reach` on the way to the pointer, `carry` with it in hand.
     enum Step { case none, wait, reach, carry, tell, leave }
 
@@ -132,7 +133,7 @@ final class Carrier {
         p.contentView = root
 
         // Nothing on the head: that is where the pointer goes.
-        let pip = PipView(.wow, app.game.wearing.filter { id in !(Gift.extras + Gift.all).contains { $0.id == id && $0.spot == .head } }, side: 108)
+        let pip = PipView(words.look, app.game.wearing.filter { id in !(Gift.extras + Gift.all).contains { $0.id == id && $0.spot == .head } }, side: 108)
         pip.translatesAutoresizingMaskIntoConstraints = true
         pip.frame = NSRect(x: (Self.size.width - 108) / 2, y: 144, width: 108, height: 82)
         box.addSubview(pip)
@@ -172,6 +173,7 @@ final class Carrier {
         if step == .wait { return gone() }
         guard let panel, step != .leave, step != .none else { return }
         step = .leave
+        pip?.mood = .happy
         guard !Self.still, app.panel.isVisible else { return gone() }
         let h = app.panel.frame
         x.to = h.midX - Self.middle.x; y.to = h.midY - Self.middle.y; grow.to = 0.12; lean.to = 0
@@ -190,6 +192,7 @@ final class Carrier {
         step = .carry
         since = Self.now
         app.sounds.play(.land)
+        pip?.mood = .push // it is heavy
         pip?.hop()
         open()
         let p = hands.place
@@ -200,6 +203,7 @@ final class Carrier {
         since = Self.now
         lean.to = 0
         pip?.mood = .happy
+        if !Self.still { pip?.rock(x.v < 0 ? -0.3 : 0.3) } // set down, and rocks to a stop
         bubble?.isHidden = false
         if !Self.still { bubble?.layer?.add(Self.pop, forKey: "pop") }
         clock = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in

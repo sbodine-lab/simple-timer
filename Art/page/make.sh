@@ -9,6 +9,8 @@ swiftc -Onone -swift-version 5 -target $(uname -m)-apple-macos14.0 \
 for f in "$out"/timer-*.png; do cwebp -quiet -q 88 -alpha_q 90 "$f" -o docs/img/${f:t:r}.webp; done
 # Just the island and its sky, without the words on top.
 for f in "$out"/town-*.png; do cwebp -quiet -q 84 -crop 74 570 1610 1204 "$f" -o docs/img/${f:t:r}.webp; done
+# Pip, cut to the edge of the dot.
+for m in hello happy work wow doubt push rest cheer; do cwebp -quiet -q 90 -alpha_q 95 -crop 98 164 444 444 Art/icons/pip-$m.png -o docs/img/pip-$m.webp; done
 # The pieces to build with, just as they are in the town.
 mkdir -p docs/img/build
 cwebp -quiet -q 86 -alpha_q 90 Art/icons/plot.png -o docs/img/build/plot.webp

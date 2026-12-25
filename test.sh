@@ -7,6 +7,7 @@
 #   ./test.sh cost           how much of the Mac it uses while open
 #   ./test.sh setup D        pictures of every page, into the folder D
 #   ./test.sh hands D        pictures of things being touched
+#   ./test.sh moves D        Pip's moves, frame by frame
 #   ./test.sh gallery D      pictures of the timer in every theme
 #   ./test.sh sounds D       every sound as a file
 #   ./test.sh saved D P      opens a copy of the saved settings in the file P, with pictures into D
@@ -42,6 +43,7 @@ gallery() {
 }
 setup() { part setup setup "$1" --start 10m; }
 hands() { part hands hands "$1" --start 10m; }
+moves() { part moves moves "$1"; cat build/moves.log; }
 [[ $2 ]] && mkdir -p "$2"
 case ${1:-logic} in
   build) ;;
@@ -52,8 +54,9 @@ case ${1:-logic} in
   sounds) part sounds sounds "$2" ;;
   setup) setup "$2" ;;
   hands) hands "$2" ;;
+  moves) moves "$2" ;;
   gallery) gallery "$2"; wait ;;
   # The app goes last, because it times things.
-  all) setup "$2" & hands "$2" & gallery "$2"; bad=0; logic || bad=1; wait; app || bad=1; exit $bad ;;
-  *) sed -n '2,18s/^# \{0,1\}//p' "$0"; exit 1 ;;
+  all) setup "$2" & hands "$2" & moves "$2" & gallery "$2"; bad=0; logic || bad=1; wait; app || bad=1; exit $bad ;;
+  *) sed -n '2,19s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac

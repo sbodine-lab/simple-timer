@@ -31,6 +31,7 @@ case "use": use()
 case "feel": feel()
 case "saved": saved(CommandLine.arguments[2], CommandLine.arguments[3])
 case "hands": hands(CommandLine.arguments[2])
+case "moves": moves(CommandLine.arguments[2])
 case "sounds":
     let folder = URL(fileURLWithPath: CommandLine.arguments[2])
     for s in Sfx.allCases { for t in 0..<SoundBoard.takes(s) { try! SoundBoard.wav(SoundBoard.samples(s, take: t)).write(to: folder.appendingPathComponent("click-\(s)-\(t).wav")) } }
