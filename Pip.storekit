@@ -1,0 +1,25 @@
+{
+  "identifier" : "819B5D4B",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : false,
+      "internalID" : "2057908501",
+      "localizations" : [
+        {
+          "description" : "The full timer, focus tools, town and outfits on Mac.",
+          "displayName" : "Unlock Pip for Mac",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.sbodinelab.pipthetimer.full",
+      "referenceName" : "Pip for Mac Full Unlock",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : { "_locale" : "en_US", "_storefront" : "USA" },
+  "subscriptionGroups" : [],
+  "subscriptions" : [],
+  "version" : { "major" : 3, "minor" : 0 }
+}

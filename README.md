@@ -1,11 +1,11 @@
 <p align="center"><img src="docs/img/pip.webp" width="150" alt="Pip, a round coral ball with two white eyes"></p>
 <h1 align="center">Pip the Timer</h1>
-<p align="center">Type a time. Get to work.<br><a href="https://sbodine-lab.github.io/pip-the-timer/">See it in action</a> · <a href="https://github.com/sbodine-lab/pip-the-timer/releases/latest/download/Pip-the-Timer.zip">Download for Mac</a></p>
+<p align="center">You write. I’ll keep time.<br><a href="https://sbodine-lab.github.io/pip-the-timer/">Try Pip in your browser</a></p>
 
-A free Mac timer that floats over your windows, with Pip, a ball who can carry your mouse pointer back to work when you wander off.
+A floating timer for macOS 14 and later. The planned Mac App Store version unlocks with a single US$9.99 in-app purchase. No subscription.
 
 - **Type it any way you like.** `25`, `1h30`, `until 3pm` or `25 outline the essay`.
-- **Pip can bring you back.** Open YouTube during a timer and he asks if it’s for this. Say no, or don’t answer, and he carries your pointer back to your work. Move the mouse and he lets go. This is off until you turn on “Keep me on task” in Settings.
+- **Pip can bring you back.** Open YouTube during a timer and he asks if it’s for work. Say no, or don’t answer, and he carries your pointer back to your work. Move the mouse and he lets go. This is off until you turn on “Keep me on task” in Settings.
 - **Block the sites that pull you in.** Open one and you see your own reminder instead. Block them whenever the app is open, or only during timers.
 - **Pip saves the news for breaks.** Pick topics and he brings you up to five real headlines, each with its source and a link. There are none until you pick.
 - **Work builds a town.** Finish a session of 10 minutes or more and a building goes up. Longer sessions build bigger ones. The town changes every month, and it’s night there when it’s night for you.
@@ -15,32 +15,13 @@ A free Mac timer that floats over your windows, with Pip, a ball who can carry y
 
 There’s more, but it’s better if you find it yourself. The code gives all of it away.
 
-You don’t need an account, and there are no ads or tracking. Pip only goes online for headlines, and only if you pick topics. The news sites see a visit from your Mac, like any other, and nothing else about you. Your work, your town, your sites and your calendar stay on your Mac.
+Pip uses StoreKit to verify purchases. Headlines are optional. Your work, town, blocked sites and calendar stay on your Mac.
 
-## Install
+## Mac App Store build
 
-You need macOS 14 or newer.
+The Mac App Store version is in development. Its purchase screen uses StoreKit to check for a one-time unlock. Purchases are not yet available. The existing 10.0 release is separate and uses a different bundle ID.
 
-1. [Download it](https://github.com/sbodine-lab/pip-the-timer/releases/latest/download/Pip-the-Timer.zip), open the zip and drag Pip the Timer into Applications.
-2. Open it once. Your Mac will say it can’t check the app. Click Done, not Move to Trash.
-3. In System Settings, open Privacy & Security, scroll down and click Open Anyway. The button is there for about an hour. Your Mac may ask for your password.
-
-The warning is there because Pip the Timer isn’t registered with Apple. That costs money every year, and this is free.
-
-If you had Simple Timer, your town, sessions and settings come along. Open the new app once, then put the old one in the Trash.
-
-## Build it yourself
-
-You need Apple's Command Line Tools (`xcode-select --install`), not Xcode. An app you build yourself opens without the warning.
-
-```
-git clone https://github.com/sbodine-lab/pip-the-timer.git
-cd pip-the-timer
-./build.sh
-open "build/Pip the Timer.app"
-```
-
-- `./build.sh all` makes one app for Apple silicon and Intel.
+- `./build.sh all` builds the sandboxed universal Mac app for local verification.
 - `./test.sh` checks everything that has no window, like reading times.
 - `./test.sh app` opens the app, uses it and presses everything.
 - `./test.sh all <folder>` runs every check and saves a picture of every page and theme. The top of the file lists the rest.
@@ -61,7 +42,7 @@ Pip can also tell when your microphone or camera is on. That’s how he guesses 
 | **The app** | |
 | `App.swift` | Starting up, and what each action does |
 | `Menus.swift`, `HotKeys.swift` | The menu bar, right-click and Dock menus, and the Control-Option shortcuts |
-| `Backups.swift` | A dated copy of the town each day, the last 14, in `~/Library/Application Support/Pip the Timer/Backups` (moved from the old Simple Timer folder on first launch) |
+| `Backups.swift` | The last 14 daily backups in Application Support |
 | **The timer** | |
 | `TimerModel.swift` | Counting, saving and restoring |
 | `Understand.swift` | Reads typed times such as "54min and 2sec" |
@@ -133,7 +114,7 @@ The pictures are small clay things under one lamp, so everything you press belon
 - Sounds play on their own queue, so a click never waits for the speakers.
 - Who Pip is, and what Pip would and wouldn't do, is in `VOICE.md`. The rock and the turn are `rock` and `lap` in `Pip.swift`; `./test.sh moves D` draws them frame by frame.
 - On the timer the only animations are the glow, one hop when Pip asks something and one turn when time is up. In the big windows Pip breathes slowly, which the screen does by itself (0.1% of a core).
-- Settings live under `local.simpletimer`.
+- Store settings use `com.sbodinelab.pipthetimer`. The original desktop version uses `local.simpletimer`.
 - The icon is Pip (`Art/icons/head.png`) and is drawn by `make-icon.swift`; see the top of that file.
 - Clicking the icon always calls `openHome` in `App.swift`: the welcome until it is finished, then Today. Open with `--quiet` to start without a window.
 - Staying on task reads the address of the front tab in Chrome or Safari with one Apple Event, which macOS asks about once per browser and again after each new build (the app is signed without a developer account). Chrome tab groups are not visible to other apps. Tests never look at the real screen (`focus.looks` and `blocker.looks` are false) and never move the real pointer (`StillHands`).

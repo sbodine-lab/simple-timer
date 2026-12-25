@@ -41,16 +41,13 @@ final class Deadlines {
     func line(_ d: Deadline) -> String { (days(d) < 2 ? named(d) : d.title) + " " + when(d) }
     /// "Essay is", "Finals are".
     private func named(_ d: Deadline) -> String { d.title + (d.title.hasSuffix("s") && !["ss", "us", "is", "cs"].contains(d.title.suffix(2)) ? " are" : " is") }
-    /// The same, with a raised eyebrow.
+    /// Keep the date clear and offer a little company when it is close.
     func nudge(_ d: Deadline) -> String {
         let n = days(d), t = named(d)
         switch n {
-        case 0: return "\(t) today. Today today."
-        case 1: return "\(t) tomorrow. Tick tock."
-        case ...3: return "\(t) \(n) days out. I'm counting."
-        case ...7: return "\(t) \(n) days out. That's this week."
-        case ...21: return "\(t) \(n) days out. They go fast."
-        default: return "\(t) \(n) days out. It won't do itself."
+        case 0: return "\(t) today. I'm with you."
+        case 1: return "\(t) tomorrow. Let's take it one step at a time."
+        default: return "\(t) in \(n) days."
         }
     }
 

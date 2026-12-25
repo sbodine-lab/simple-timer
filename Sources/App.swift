@@ -760,7 +760,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if view.holding { endHolding(keep: true) }
         if model.finished { sounds.stopAlarm(); aims.close(done: false, worked: model.worked); model.reset(); standing = nil }
         view.field.stringValue = ""
-        if let r = offer() { view.offer = (r.text, "From yesterday, \(spoken(length(of: r)))") }
+        if let r = offer() { view.offer = (r.text, "Pick up yesterday’s goal? \(spoken(length(of: r)))") }
         model.editing = true
         panel.invited = true
         panel.makeKeyAndOrderFront(nil)
@@ -885,7 +885,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
     /// Pip takes you back to where you were working and says why it matters.
     private func carryBack(from p: Focus.Place) {
-        let titles = ["Hey. Back we go.", "Again? Come on.", "I can do this all day."], strayed = focus.strayed
+        let titles = ["Pip to the rescue!", "I saved your spot.", "Room for two!"], strayed = focus.strayed
         // Back by yourself, ended or paused by hand: then there is nothing to fetch you from.
         let still: () -> Carrier.Moment = { [weak self] in if let self, model.held, case .away = focus.state { .still(Carrier.pause) } else { .never } }
         carry(titles[min(max(focus.drifts, 1), titles.count) - 1], why(p.name), when: still) { [weak self] in
@@ -897,8 +897,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
     private func why(_ place: String) -> String {
         if let d = deadlines.next(for: game.label.name) { return deadlines.nudge(d) }
-        if let a = aims.now { return "“\(a.text)” isn't done yet." }
-        return place + " can wait."
+        if let a = aims.now { return "We left off at “\(a.text)”." }
+        return "Let's come back to \(place) later."
     }
     private func carry(_ title: String, _ reason: String, patience: Double = 60, when: @escaping () -> Carrier.Moment, forWork: (() -> Void)? = nil) {
         let work = focus.work.flatMap { $0.gone ? nil : $0 }
@@ -932,7 +932,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     /// From Settings: the real thing, only to the timer instead of to your work.
     func tryCarrying() {
         showPanel()
-        carrier.show(.init(title: "Like that.", reason: "Move the mouse and I let go.", look: .happy), from: panel.frame, takes: true, when: { .still(0.5) }, target: { [weak self] in self?.panel.frame }) {}
+        carrier.show(.init(title: "All aboard the Pip Express!", reason: "Move the mouse and I let go.", look: .happy), from: panel.frame, takes: true, when: { .still(0.5) }, target: { [weak self] in self?.panel.frame }) {}
     }
     private var lastCaught = -1000.0
     /// A blocked site was opened. The page is gone already; with a timer running Pip takes you back as well.

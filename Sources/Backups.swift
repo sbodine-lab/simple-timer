@@ -69,8 +69,8 @@ extension AppDelegate {
             a.runModal()
             return
         }
-        a.messageText = "Go back to an earlier day?"
-        a.informativeText = "Your town, deadlines and outfits go back to that day. What you have now is kept too."
+        a.messageText = "Restore a backup?"
+        a.informativeText = "Choose a day to restore your town, deadlines and outfits. Pip saves a copy of your current data first."
         let pick = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 240, height: 26))
         for c in all { pick.menu?.addItem(NSMenuItem(title: "\(read.date(from: c.day).map(show.string) ?? c.day), \(c.sessions) session\(c.sessions == 1 ? "" : "s")", action: nil, keyEquivalent: "")) }
         a.accessoryView = pick

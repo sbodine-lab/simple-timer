@@ -233,6 +233,40 @@ final class Today: NSObject, NSTextFieldDelegate {
         return v
     }
 
+    // Pip has the quiet space under the greeting only when nothing else needs it.
+    private func deskNote(left: Int, done: Int) -> NSTextField? {
+        guard state == "none", typed.isEmpty else { return nil }
+        let town = game.townNamed.flatMap { $0.count <= 16 ? $0 : nil }
+        // Same greeting all day, with a fresh one when Pip's day rolls over.
+        let day = Calendar.current.ordinality(of: .day, in: .era, for: Daily.day(game.now(), .current)) ?? 0
+        func pick(_ lines: [String]) -> String { lines[day % lines.count] }
+        let words: String
+        if game.onBreak {
+            words = pick(["I'm off to wiggle my toes. Where are my toes?", "Take your time. I'll be here.", "Snack break! I packed us a watermelon.", "I'll keep your chair warm."])
+        } else if left <= 0 {
+            if let town { words = pick(["I'll turn out the lights in \(town).", "Parade in \(town)! You lead.", "All of \(town) is waving!"]) }
+            else { words = ["I did a victory lap. Then I did twelve more.", "I'll tuck the town in.", "I booked a marching band. It's all ducks."][game.sessions.count % 3] }
+        } else if done > 0, let last = game.today.last {
+            if last.flag { words = pick(["See that little flag? That's yours.", "Your flag! I'm waving back!", "You did it! Can I do a lap?"]) }
+            else if left == 1 { words = "One more building and our street is full." }
+            else { words = ["I can see our house from here!", "A roof! I'm going up there to wave.", "The neighbors waved! I waved my whole body."][done % 3] }
+        } else if game.sessions.isEmpty {
+            words = "You pick the first thing. I'll find my hard hat."
+        } else if let town {
+            words = pick(["It's good to be back in \(town).", "Wake up, \(town)! We're here!", "First stop, \(town)!"])
+        } else {
+            let hour = Calendar.current.component(.hour, from: game.now())
+            switch hour {
+            case 0..<4: words = "Still up? I'll keep you company."
+            case 4..<12: words = pick(["I beat the sun to work! It was very close.", "I saved you the sunny chair.", "I'm up! I'm round! I'm ready!", "Guess who missed you. ME."])
+            case 12..<17: words = pick(["I saved you a seat by the window.", "You're here! I'm doing my little wiggle.", "I had a nap and dreamed we owned a bakery."])
+            default: words = pick(["I left the desk lamp on for you.", "I brought a blanket big enough for both of us.", "I asked the moon to stay up with us."])
+            }
+        }
+        let line = text(words, 13, .medium, .secondaryLabelColor)
+        return line.intrinsicContentSize.width <= Self.width ? line : nil
+    }
+
     /// There is a small line under the headline.
     private var said = false
     private func todayPage() -> [NSView] {
@@ -255,7 +289,7 @@ final class Today: NSObject, NSTextFieldDelegate {
         self.sizes = sizes
 
         let minutes = game.onBreak ? Game.rest : app.model.lastDuration >= Game.shortest ? app.model.lastDuration : 1500
-        let line = note.map { noteSeen = true; return text($0, 13, .medium, .secondaryLabelColor) } ?? deadlineLine()
+        let line = note.map { noteSeen = true; return text($0, 13, .medium, .secondaryLabelColor) } ?? deadlineLine() ?? deskNote(left: left, done: done)
         said = line != nil
         var parts: [NSView] = [wardrobe(friend(mood, 104) { [weak self] in self?.open(.pip) }, beside: paperLies ? FoldedPaper { [weak self] in self?.read() } : nil), head] + (line.map { [$0] } ?? [])
         if state != "none", !app.planning {
@@ -292,7 +326,7 @@ final class Today: NSObject, NSTextFieldDelegate {
                    BubbleButton("No", filled: false) { [weak self] in self?.keep(false) }]
         } else if resting, app.paper.offers, mayAsk, game.sessions.count > game.today.count {
             app.paper.offerSeen()
-            low = [text("Want a few headlines on breaks?", 13, .medium, .secondaryLabelColor), BubbleButton("Pick topics", filled: false) { [weak self] in self?.turnTo(.topics) },
+            low = [text("Want the paper on your break?", 13, .medium, .secondaryLabelColor), BubbleButton("Pick topics", filled: false) { [weak self] in self?.turnTo(.topics) },
                    BubbleButton("No thanks", filled: false) { [weak self] in self?.app.paper.answer(); self?.app.sounds.play(.tap); self?.build() }]
         }
         // One quiet word on what is near. A day that is done asks for nothing more.
@@ -330,7 +364,7 @@ final class Today: NSObject, NSTextFieldDelegate {
             let rows = NSStackView(views: p.page.map { h in HeadlineRow(h, now: now) { [app] in app.sounds.play(.tap); app.openPage(h.link) } })
             rows.orientation = .vertical
             rows.spacing = 2
-            parts += [text(now.formatted(.dateTime.weekday(.wide).month(.wide).day()), 13, .medium, .secondaryLabelColor), rows, text("That's all of it.", 13, .medium, .secondaryLabelColor)]
+            parts += [text(now.formatted(.dateTime.weekday(.wide).month(.wide).day()), 13, .medium, .secondaryLabelColor), rows, text("Enjoy the rest of your break.", 13, .medium, .secondaryLabelColor)]
         }
         let done = NSStackView(views: [BubbleButton("Done") { [weak self] in self?.turnTo(.no) }, BubbleButton("Topics", filled: false) { [weak self] in self?.turnTo(.topics) }])
         done.orientation = .vertical
@@ -345,7 +379,7 @@ final class Today: NSObject, NSTextFieldDelegate {
         let honest = NSTextField(wrappingLabelWithString: "Headlines are the only thing Pip goes online for. The news sites see a visit from your Mac, like any other, and nothing else about you.")
         honest.font = .systemFont(ofSize: 12); honest.textColor = .secondaryLabelColor; honest.isSelectable = false; honest.alignment = .center
         honest.preferredMaxLayoutWidth = 320
-        return [title("Headlines on breaks"), text("Five at most, each with a link to the story", 13, .medium, .secondaryLabelColor), grid, honest, BubbleButton("Done") { [weak self] in self?.turnTo(.no) }]
+        return [title("Headlines on breaks"), text("Up to five stories, with time left for you.", 13, .medium, .secondaryLabelColor), grid, honest, BubbleButton("Done") { [weak self] in self?.turnTo(.no) }]
     }
 
     // MARK: What it is all for

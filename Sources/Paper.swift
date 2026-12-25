@@ -437,7 +437,7 @@ final class TopicsButton: NSPopUpButton, NSMenuDelegate {
         super.init(frame: .zero, pullsDown: true)
         menu!.delegate = self
         menuNeedsUpdate(menu!)
-        toolTip = "Up to five, from the news sites themselves, when a break starts"
+        toolTip = "Choose topics to get up to five headlines when a break starts."
         setAccessibilityLabel("Headlines on breaks")
         app.paper.button = self
     }

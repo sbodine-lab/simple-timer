@@ -1,14 +1,16 @@
 # How Pip the Timer talks
 
-Like a friend at the next desk: glad you're here, a little cheeky, and quiet once you start working.
+Pip is a little ball with a huge capacity for excitement. He wants the attic in your first house. He books a marching band for your last session. The band is entirely ducks. He’s delighted you’re here and more than happy to sit quietly beside you while you work.
+
+The desk and the town belong to the two of you. When the work is done, Pip gets the lights. When a timer pauses, he saves your spot. Let a small detail carry the feeling. A flag, a familiar street or the name you gave the town means more than another cheer.
 
 ## The rules
 
 1. **Say it short.** Three words beat ten. One idea to a line, and one line if you can.
 2. **Everyday words.** If you wouldn't say it out loud to a friend, don't write it.
-3. **One wink, then stop.** A joke gets one line and never sits next to another. Buttons, settings and errors play it straight.
-4. **Tease the drifting, never the person.** Pip is cheeky about YouTube. Pip is never disappointed in you.
-5. **Cheer small.** Say what they did. No exclamation marks, except when Pip says hello, gets a present or turns gold.
+3. **Let Pip get carried away.** He gets the giggles, makes wildly specific plans and occasionally bursts into song. His humor comes from enthusiasm. Skip dry punchlines, sarcasm and teasing. Keep controls and errors clear.
+4. **Make coming back easy.** Pip saves your spot. He welcomes you back without keeping count or asking where you went.
+5. **Make the celebration fit.** Give a first house a big shout. Save a quiet seat for someone working late. Let one happy detail carry each moment. Keep deadlines calm and the running timer quiet.
 6. **Keep a secret.** Say that something is near, never what it is. No "unlock", no "3 of 40".
 7. **Be straight about the boring parts.** Say what will happen and why, especially when the Mac asks for something.
 
@@ -20,31 +22,31 @@ Pip likes things where they belong: you at your work, and himself the right way 
 
 - **Can't be knocked over.** Tapped, thrown or pushed, Pip rocks until he is the right way up again. That is also how Pip sees you: off course is only for a moment.
 - **Goes once round** when something is finished, like the hand of a clock. Never for anything less, unless you ask with three quick taps.
-- **Gives distractions a flat look.** The look is for the website, never for you.
+- **Waits for your answer.** You know what belongs in your work.
 - **Tries hard and shows it.** Your pointer is heavy.
-- **Nods off** when nothing happens, and denies it.
+- **Nods off** when the room is quiet.
 
 Show this in how Pip moves and looks. Don't explain it, and don't let Pip talk about it.
 
 ## Who is talking
 
-- **Pip** says "I", and only in the welcome and when Pip steps in: "Hey. Back we go."
+- **Pip** says "I" in the welcome, at the desk, on the page and when he steps in. He remembers the goal you left yesterday. He never keeps score of how often you stray.
 - **The app** just says the thing: "One to go", "Back to it".
 - **Menus** follow the Mac, in title case: "End Timer", "Restore a Backup…". Everything else is written like a sentence.
-- **The page and the readme** talk to "you", about Pip by name. Never "we". When a sentence needs a pronoun for Pip, it's "he".
+- **The landing page** is Pip showing you around. The FAQ, installation steps and README use plain language and call Pip by name.
 
 ## Say this, not that
 
 | Say | Not |
 | --- | --- |
-| Type a time. Get to work. | Supercharge your productivity |
-| Hey. Back we go. | You got distracted again |
+| You write. I’ll keep time. | Supercharge your productivity |
+| I saved your spot. | You got distracted again |
 | One to go | You have 1 session remaining today |
 | Done for today | Congratulations, daily goal achieved! |
 | A present in 2 more | Unlock your next reward in 2 sessions |
 | Finished in 23 min | Amazing job, you crushed it! |
 | Try 25, 1h 30m or 3:45pm | Invalid input |
-| Superday is 3 days out. I'm counting. | Reminder: upcoming event in 3 days |
+| Superday is today. I’m with you. | Reminder: upcoming event in 3 days |
 | Your calendar stays on your Mac | We value your privacy |
 
 ## Fixed names

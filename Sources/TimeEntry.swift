@@ -46,10 +46,10 @@ final class TimeEntry: NSView, NSTextFieldDelegate {
     private func explain() {
         let words = app.explain(field.stringValue).0
         note.stringValue = words
-        if let offer, field.stringValue.isEmpty { note.stringValue = "From yesterday, \(spoken(app.length(of: offer)))" }
+        if let offer, field.stringValue.isEmpty { note.stringValue = "Pick up yesterday’s goal? \(spoken(app.length(of: offer)))" }
         // Knowing your own pace is half of not getting stuck.
         if let (time, _) = splitAim(field.stringValue, app.game), let r = understand(time), let more = app.aims.likely(r.seconds) {
-            note.stringValue = "More like \(spoken(more)), going by the others"
+            note.stringValue = "Similar goals took about \(spoken(more))"
         }
     }
     func submit() {

@@ -1,7 +1,7 @@
 import AppKit
 
 let app = NSApplication.shared
-let delegate = AppDelegate()
+let delegate = MainActor.assumeIsolated { StoreGate() }
 app.delegate = delegate
 app.setActivationPolicy(.regular)
-app.run()
+withExtendedLifetime(delegate) { app.run() }

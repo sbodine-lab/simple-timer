@@ -123,7 +123,7 @@ func setupPictures(_ folder: String, only: String? = ProcessInfo.processInfo.env
     for (i, look) in [NSAppearance.Name.aqua, .darkAqua].enumerated() {
         let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first!
         _ = finder
-        d.carrier.show(.init(title: i == 0 ? "Hey. Back we go." : "Again? Come on.", reason: d.deadlines.nudge(d.deadlines.coming[0])), from: d.panel.frame, takes: true, target: { nil }, forWork: i == 0 ? {} : nil) {}
+        d.carrier.show(.init(title: i == 0 ? "Pip to the rescue!" : "I saved your spot.", reason: d.deadlines.nudge(d.deadlines.coming[0])), from: d.panel.frame, takes: true, target: { nil }, forWork: i == 0 ? {} : nil) {}
         d.carrier.panel!.appearance = NSAppearance(named: look); wait(0.8); shoot(d.carrier.panel!, "carry-\(i)")
     }
     d.carrier.leave()
@@ -343,7 +343,7 @@ func gallery(_ folder: String) {
         shot("\(t.rawValue)-o6calm", t, medium) { m, v in v.wearing = []; over(m, 720); m.stop() }
         shot("\(t.rawValue)-t1hold", t, medium) { m, v in v.wearing = []; running(m, v); v.holding = true }
         shot("\(t.rawValue)-t2typed", t, medium) { m, v in v.wearing = []; running(m, v); v.holding = true; write(v, "Call the bank about the card") }
-        shot("\(t.rawValue)-t3offer", t, medium) { _, v in v.offer = ("Outline the essay", "From yesterday, 45 min"); v.window?.makeFirstResponder(v.field); v.refresh() }
+        shot("\(t.rawValue)-t3offer", t, medium) { _, v in v.offer = ("Outline the essay", "Pick up yesterday’s goal? 45 min"); v.window?.makeFirstResponder(v.field); v.refresh() }
         shot("\(t.rawValue)-9friend", t, medium) { m, v in v.wearing = ["tophat", "cape", "cat"]; v.built = "school"; finished(m, v) }
         shot("\(t.rawValue)-9cheer", t, medium) { m, v in v.wearing = ["party"]; finished(m, v) }
     }
@@ -364,7 +364,7 @@ func gallery(_ folder: String) {
         if n != "tiny" { // it grows for typing
             shot("size-\(n)-hold", o, s) { m, v in running(m, v); v.holding = true }
             shot("size-\(n)-hold-typed", o, s) { m, v in running(m, v); v.holding = true; write(v, "Call the bank about the card, and ask Ana for the notes") }
-            shot("size-\(n)-offer", o, s) { _, v in v.offer = ("Outline the history essay for Monday", "From yesterday, 45 min"); v.window?.makeFirstResponder(v.field); v.refresh() }
+            shot("size-\(n)-offer", o, s) { _, v in v.offer = ("Outline the history essay for Monday", "Pick up yesterday’s goal? 45 min"); v.window?.makeFirstResponder(v.field); v.refresh() }
         }
     }
     shot("size-8label", o, medium) { m, v in running(m, v); v.showsSize = true }

@@ -11,16 +11,16 @@ struct Daily: Equatable {
     var front: Bool { ["tea", "stack", "fishing", "laundry"].contains(id) }
 
     static let all = [
-        Daily(id: "planes", line: "Nobody's owning up."), Daily(id: "whalehat", line: "Party hat. No further questions."), Daily(id: "tea", line: "Somebody's tea. Still warm."),
-        Daily(id: "pink", line: "Someone changed the bulbs.", when: .night), Daily(id: "kites", line: "Good wind today."), Daily(id: "stack", line: "They've got this."),
-        Daily(id: "close", line: "Came in for a closer look."), Daily(id: "ducks", line: "Excuse me. Coming through."), Daily(id: "hats", line: "Hats, light to moderate."),
-        Daily(id: "cloudpip", line: "That cloud looks familiar.", when: .day), Daily(id: "cats", line: "Best view in town."), Daily(id: "moonface", line: "Can't sleep either?", when: .night),
-        Daily(id: "parade", line: "A parade. Don't ask what for."), Daily(id: "balloons", line: "Somebody let go."), Daily(id: "fishing", line: "Nothing yet."),
-        Daily(id: "shades", line: "Bright out.", when: .day), Daily(id: "taxis", line: "Taxis only today."), Daily(id: "rope", line: "Don't look down."),
-        Daily(id: "pipper", line: "The Big Pipper.", when: .night), Daily(id: "bubbles", line: "Mind the roofs."), Daily(id: "laundry", line: "Wash day."),
-        Daily(id: "giant", line: "Just looking."), Daily(id: "storm", line: "One very small storm."), Daily(id: "twobows", line: "Two for one.", when: .day),
-        Daily(id: "snail", line: "Left on Monday."), Daily(id: "hi", line: "Hi yourself."), Daily(id: "peek", line: "Nobody here.", when: .night),
-        Daily(id: "music", line: "Somebody's practicing."), Daily(id: "ball", line: "Whose is this?"), Daily(id: "crown", line: "The tallest one gets the crown."),
+        Daily(id: "planes", line: "Pip Air, cleared for takeoff."), Daily(id: "whalehat", line: "A WHALE IN A PARTY HAT."), Daily(id: "tea", line: "Somebody's tea. Still warm."),
+        Daily(id: "pink", line: "A little pink glow tonight.", when: .night), Daily(id: "kites", line: "Good wind today."), Daily(id: "stack", line: "They've got this."),
+        Daily(id: "close", line: "Came in for a closer look."), Daily(id: "ducks", line: "My marching band is here."), Daily(id: "hats", line: "It's raining hats. Catch one."),
+        Daily(id: "cloudpip", line: "MOM? Oh, it's a cloud.", when: .day), Daily(id: "cats", line: "Best view in town."), Daily(id: "moonface", line: "The moon is keeping us company.", when: .night),
+        Daily(id: "parade", line: "Everybody out. Parade time."), Daily(id: "balloons", line: "Wait for meeeee."), Daily(id: "fishing", line: "I hope we catch a mermaid."),
+        Daily(id: "shades", line: "Bright out.", when: .day), Daily(id: "taxis", line: "Taxis only today."), Daily(id: "rope", line: "One careful step at a time."),
+        Daily(id: "pipper", line: "I'M IN SPACE.", when: .night), Daily(id: "bubbles", line: "Mind the roofs."), Daily(id: "laundry", line: "Wash day."),
+        Daily(id: "giant", line: "Just looking."), Daily(id: "storm", line: "Tiny cloud. BIG feelings."), Daily(id: "twobows", line: "A rainbow with a best friend.", when: .day),
+        Daily(id: "snail", line: "Go, tiny friend, GO."), Daily(id: "hi", line: "A wave just for you."), Daily(id: "peek", line: "A little hello before bed.", when: .night),
+        Daily(id: "music", line: "I know this one. La la LAAAA."), Daily(id: "ball", line: "Whose is this?"), Daily(id: "crown", line: "The tallest one gets the crown."),
     ]
     /// Days turn over at four in the morning, like everywhere here. Each time round starts a bit further on.
     static func on(_ date: Date, in zone: TimeZone = .current) -> Daily {
@@ -36,7 +36,7 @@ struct Daily: Equatable {
     /// What a tap says. A few things are different on the moon.
     func line(_ w: Weather) -> String {
         guard w.space else { return line }
-        return ["kites": "No wind up here. They tried.", "cloudpip": "That rock looks familiar.", "storm": "Somebody's lost cloud.", "twobows": "No idea how those got up here."][id] ?? line
+        return ["kites": "Space kites. SPACE KITES.", "cloudpip": "That rock looks familiar.", "storm": "Somebody's lost cloud.", "twobows": "Two rainbows in orbit."][id] ?? line
     }
 
     /// Something real that is going on takes the day's place. Whoever knows about those says so here.

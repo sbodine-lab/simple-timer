@@ -140,9 +140,9 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
             c.target = self; c.action = action
             c.setAccessibilityLabel(says)
         }
-        alarm.toolTip = "Click one to hear it"
-        for (f, says, tip, example) in [(name, "What Pip calls you", "Pip says it in the morning. Leave it empty if you'd rather not", "Your name"), (presets, "Quick times in minutes", "Up to six, in minutes, with commas between", standardPresets.map(String.init).joined(separator: ", ")),
-                                        (blocked, "Blocked sites", "In every window, while Pip the Timer is open", "instagram.com, reddit.com"), (words, "Reminder on blocked sites", "What you see instead of the site", "")] {
+        alarm.toolTip = "Choose a sound to hear a preview"
+        for (f, says, tip, example) in [(name, "What Pip calls you", "For Pip's morning greeting. A name is optional.", "Your name"), (presets, "Quick times in minutes", "Enter up to six times in minutes, separated by commas", standardPresets.map(String.init).joined(separator: ", ")),
+                                        (blocked, "Blocked sites", "In every window, while Pip the Timer is open", "instagram.com, reddit.com"), (words, "Reminder on blocked sites", "Write the message you want to see when a site is blocked", "")] {
             f.field.delegate = self
             f.field.setAccessibilityLabel(says)
             f.field.toolTip = tip
@@ -153,16 +153,16 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
         places.setAccessibilityLabel("Places Pip asks about")
         for p in [world, places] { p.menu!.delegate = self }
 
-        let take = toggle("Pip can move the mouse", { [app] in app.pipTakesPointer }, { [app] in app.pipTakesPointer = $0 })
+        let take = toggle("Let Pip move the pointer", { [app] in app.pipTakesPointer }, { [app] in app.pipTakesPointer = $0 })
         let show = NSButton(title: "Try it", target: self, action: #selector(tryIt))
         show.controlSize = .small
         take.insertArrangedSubview(show, at: 2)
-        take.toolTip = "Only to bring you back. Touch the mouse or a key and Pip lets go"
+        take.toolTip = "Pip brings your pointer back to work. Move it or press a key to take over."
         takeRow = take
         let allow = NSButton(title: "Allow…", target: self, action: #selector(allowWebsites))
         allow.controlSize = .small
-        allow.toolTip = "Opens System Settings, where you can let Pip the Timer see your browser"
-        blockedRow = row("Your Mac is hiding websites from Pip", allow)
+        allow.toolTip = "Open System Settings to let Pip read tab addresses"
+        blockedRow = row("Pip needs access to tab addresses", allow)
         placesRow = row("Pip asks about", places)
         wordsRow = row("Remind me", words, height: 70); whenRow = row("When", when)
 
@@ -179,7 +179,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
                 catch { app.sounds.play(.reject) }
                 if on, SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
             })]),
-            Card(([("New time", "⌃⌥T"), ("Pause or go on", "⌃⌥P"), ("Show or hide the timer", "⌃⌥H"), ("Hold a thought", "⌃⌥N"), ("Bigger or smaller", "⌃⌥=  ⌃⌥-")]).map { what, keys in
+            Card(([("New time", "⌃⌥T"), ("Pause or resume", "⌃⌥P"), ("Show or hide the timer", "⌃⌥H"), ("Hold a thought", "⌃⌥N"), ("Resize the timer", "⌃⌥=  ⌃⌥-")]).map { what, keys in
                 let k = NSTextField(labelWithString: keys)
                 k.font = .systemFont(ofSize: 13); k.textColor = .secondaryLabelColor
                 k.setAccessibilityLabel(keys.replacingOccurrences(of: "⌃⌥", with: "Control Option "))
@@ -261,7 +261,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
         let f = app.focus, groups = Focus.groups
         func ids(_ g: Focus.Group) -> [(String, String)] { g.sites.map { ("site:" + $0, Focus.site($0).name) } + g.apps.sorted { $0.value < $1.value }.map { ($0.key, $0.value) } }
         let on = groups.filter { g in ids(g).contains { Focus.often($0.0) } }.map(\.name)
-        menu.addItem(NSMenuItem(title: on.count == groups.count ? "Everything usual" : on.isEmpty ? "Only what you add" : on.count <= 2 ? on.joined(separator: " and ") : "\(on.count) kinds of places", action: nil, keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: on.count == groups.count ? "All default groups" : on.isEmpty ? "Only what you add" : on.count <= 2 ? on.joined(separator: " and ") : "\(on.count) kinds of places", action: nil, keyEquivalent: ""))
         for g in groups {
             let list = ids(g), some = list.filter { Focus.often($0.0) }.count
             let item = NSMenuItem(title: g.name, action: nil, keyEquivalent: ""), sub = NSMenu()
@@ -294,7 +294,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
     private func addSite() {
         let a = NSAlert(), field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
         a.messageText = "Add a site"
-        a.informativeText = "Pip asks about it, the same way as the others."
+        a.informativeText = "During a timer, Pip will ask if you need this site for work."
         field.placeholderString = "example.com"
         a.accessoryView = field
         a.addButton(withTitle: "Add"); a.addButton(withTitle: "Cancel")

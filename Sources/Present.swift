@@ -171,7 +171,7 @@ final class Unwrapping: NSView {
         for (l, y, h) in [(title, 88.0, 34.0), (line, 66, 18)] { l.alignment = .center; l.frame = NSRect(x: 0, y: y, width: Self.size.width, height: h); addSubview(l) }
         line.font = roundedFont(13, .medium); line.textColor = .secondaryLabelColor
         let n = next?.at ?? 0
-        say("A present for Pip", n == 1 ? "For your first session" : "For \(n) sessions")
+        say("Is that for ME?!", n == 1 ? "For your first session" : "For \(n) sessions")
 
         // The two stand together in the middle.
         let big: CGFloat = 212, small: CGFloat = 138
@@ -248,7 +248,7 @@ final class Unwrapping: NSView {
             guard let self, step == .pick else { return }
             clear()
             for t in tiles { addSubview(t); fade(t, to: 1, from: 0) }
-            say("Pick one", "The other one comes round again some day")
+            say("Which one should I wear?", "Pick one. The other will come back another day.")
             for l in [title, line] { fade(l, to: 1, from: 0) }
             if Feel.on { for t in tiles { t.pip.alphaValue = 0 } }
         }

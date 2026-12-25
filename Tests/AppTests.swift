@@ -81,9 +81,9 @@ func ui() {
     check(buttons(view).isEmpty, true, "no buttons until you point at it")
     view.mouseEntered(with: NSEvent())
     check(buttons(view).count, 3, "three hover buttons")
-    let plus = buttons(view).first { $0.toolTip == "5 minutes more" }!, box = plus.convert(plus.bounds, to: view)
+    let plus = buttons(view).first { $0.toolTip == "Add 5 minutes" }!, box = plus.convert(plus.bounds, to: view)
     check(view.hitTest(NSPoint(x: box.midX, y: box.maxY + 4)) === plus, true, "a near miss still hits the button")
-    press("5 minutes more"); check(model.displayText, "15 min", "+5")
+    press("Add 5 minutes"); check(model.displayText, "15 min", "+5")
     d.addTime(-60, scrolling: true); check(model.displayText, "14 min", "scrolling down"); d.addTime(60, scrolling: true); check(model.displayText, "15 min", "scrolling up")
     click(NSPoint(x: 115, y: 70)); check(model.running, false, "a click pauses"); click(NSPoint(x: 115, y: 70)); check(model.running, true, "and resumes")
     press("Pause"); check(model.running, false, "pause"); press("Resume"); check(model.running, true, "resume")
@@ -224,10 +224,10 @@ func ui() {
     d.setFocus(true); d.startTimer(1500); var t = 100.0
     func be(_ p: Focus.Place, for s: Double) { d.focus.arrive(p, at: t); t += s; d.focus.arrive(p, at: t) }
     be(docs, for: 60); check(view.question, nil, "work is never questioned"); be(tube, for: 2); check(view.question, nil, "a glance is fine")
-    be(tube, for: 4); check(view.question, "YouTube", "then Pip asks"); check(model.running, true, "while time goes on"); check(buttons(view).map(\.toolTip!), ["It's fine today", "Take me back to work"], "yes or no")
-    be(docs, for: 1); check(view.question, nil, "leaving answers it"); be(tube, for: 5); press("It's fine"); check(view.question, nil, "yes"); be(docs, for: 1); be(tube, for: 60); check(model.running, true, "yes lasts for the session"); check(d.focus.wandered, false, "and is not wandering")
+    be(tube, for: 4); check(view.question, "YouTube", "then Pip asks"); check(model.running, true, "while time goes on"); check(buttons(view).map(\.toolTip!), ["Allow for today", "Bring my work to the front"], "yes or no")
+    be(docs, for: 1); check(view.question, nil, "leaving answers it"); be(tube, for: 5); press("Allow for today"); check(view.question, nil, "yes"); be(docs, for: 1); be(tube, for: 60); check(model.running, true, "yes lasts for the session"); check(d.focus.wandered, false, "and is not wandering")
     d.startTimer(1500); be(tube, for: 60); check(model.running, true, "and for the day"); d.focus.forget()
-    d.startTimer(1500); be(tube, for: 5); press("Take me back"); check(model.held, true, "no makes the time wait"); check(model.running, false, "really"); check(d.focus.wandered, true, "and counts as wandering")
+    d.startTimer(1500); be(tube, for: 5); press("Bring my work to the front"); check(model.held, true, "no makes the time wait"); check(model.running, false, "really"); check(d.focus.wandered, true, "and counts as wandering")
     carrying(d)
     be(docs, for: 0.1); check(model.running, true, "coming back carries on"); be(tube, for: 3); check(model.running, true, "a moment to turn round"); be(tube, for: 3); check(model.held, true, "then it waits without asking")
     click(NSPoint(x: 115, y: 70)); check(model.running, true, "a click says it was work after all"); be(tube, for: 60); check(model.running, true, "for the day"); d.focus.forget()
@@ -544,7 +544,7 @@ func carrying(_ d: AppDelegate) {
     c.leave(); wait(1)
     var opened = 0
     func go(takes: Bool = true) { hands.moved = 100; hands.pressed = 100; hands.holding = false; hands.puts = 0; opened = 0; hands.place = NSPoint(x: area.minX + 300, y: area.minY + 300)
-        c.show(.init(title: "Hey. Back we go.", reason: "Exam is tomorrow."), from: d.panel.frame, takes: takes, target: { work }) { opened += 1 } }
+        c.show(.init(title: "Pip to the rescue!", reason: "Exam is tomorrow."), from: d.panel.frame, takes: takes, target: { work }) { opened += 1 } }
     func until(_ s: Carrier.Step, _ most: Double = 3) -> Bool { let t = CACurrentMediaTime(); while c.step != s, CACurrentMediaTime() - t < most { wait(0.01) }; return c.step == s }
     // Not in the middle of a word, a click or a drag.
     go(); c.leave(); wait(1.2); hands.pressed = 0.1

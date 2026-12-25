@@ -31,7 +31,7 @@ cat > "$app/Contents/Info.plist" <<P
 <key>CFBundleDisplayName</key><string>Pip the Timer</string>
 <key>CFBundleExecutable</key><string>PipTheTimer</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
-<key>CFBundleIdentifier</key><string>local.simpletimer</string>
+<key>CFBundleIdentifier</key><string>com.sbodinelab.pipthetimer</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundleVersion</key><string>$build</string>
@@ -39,9 +39,9 @@ cat > "$app/Contents/Info.plist" <<P
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSCalendarsFullAccessUsageDescription</key><string>Pip looks for deadlines in your calendar when you ask, so Pip can count the days. Your calendar stays on your Mac.</string>
-<key>NSAppleEventsUsageDescription</key><string>Pip the Timer reads the web addresses of your tabs, to bring you back to your work and to show your reminder on sites you block. The addresses stay on your Mac.</string>
+<key>NSCalendarsFullAccessUsageDescription</key><string>Pip reads your calendar to find deadlines and show how many days are left. Your calendar stays on this Mac.</string>
+<key>NSAppleEventsUsageDescription</key><string>Pip reads tab addresses to spot distractions and show your reminder on blocked sites. The addresses stay on this Mac.</string>
 </dict></plist>
 P
-codesign --force --sign - "$app"
+codesign --force --sign - --entitlements Store.entitlements "$app"
 echo "Built $PWD/$app"

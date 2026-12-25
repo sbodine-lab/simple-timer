@@ -260,7 +260,7 @@ func deadlines() {
     check(a.read("finish everything", label: "") == nil, true, "no date, no deadline")
     a.add(.init(title: "Exam", day: day(9), label: "School")); a.add(.init(title: "Superday", day: day(3), label: "IB recruiting")); a.add(.init(title: "Old", day: day(-1), label: "School"))
     check(a.coming.map(\.title), ["Superday", "Exam"], "soonest first, old ones gone"); check(a.next(for: "School")?.title, "Exam", "the one for this work"); check(a.next(for: "Personal")?.title, "Superday", "or the soonest")
-    check(a.nudge(a.coming[0]), "Superday is 3 days out. I'm counting.", "nudge"); check(a.line(a.coming[1]), "Exam in 9 days", "line")
+    check(a.nudge(a.coming[0]), "Superday is in 3 days.", "nudge"); check(a.line(a.coming[1]), "Exam in 9 days", "line")
     for (name, line) in [("Finals", "Finals are tomorrow"), ("Essay", "Essay is tomorrow"), ("Physics", "Physics is tomorrow"), ("Case comps", "Case comps are tomorrow")] { check(a.line(.init(title: name, day: a.read("x tomorrow", label: "")!.day, label: "")), line, name) }
     check(Deadlines(defaults: d).coming.count, 2, "kept"); a.remove(a.coming[0]); check(a.coming.count, 1, "removed")
     check(Deadlines.sounds("STATS 250 Midterm"), true, "an exam"); check(Deadlines.sounds("Lunch with Alex"), false, "not lunch"); check(Deadlines.sounds("Problem set 4 due"), true, "due")

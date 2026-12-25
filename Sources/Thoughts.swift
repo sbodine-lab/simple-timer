@@ -82,7 +82,7 @@ final class Tray {
             p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false
             p.level = Self.level; p.hidesOnDeactivate = false; p.isReleasedWhenClosed = false; p.animationBehavior = .none
             p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
-            p.title = "Held for you"
+            p.title = "Saved for later"
             return p
         }()
         p.appearance = Look.now.night ? NSAppearance(named: .darkAqua) : Look.now.day ? NSAppearance(named: .aqua) : nil
@@ -98,7 +98,7 @@ final class Tray {
         }
         func row(_ views: [NSView]) -> NSStackView { let r = NSStackView(views: views); r.spacing = 10; r.distribution = .fill; return r }
         let inside = Self.wide - 28, faint = NSColor(name: nil) { Touch.dark($0) ? .white.withAlphaComponent(0.65) : .black.withAlphaComponent(0.6) }
-        var rows: [NSView] = [row([text("Held for you", 12, .semibold, .secondaryLabelColor), BubbleButton("Later", filled: false) { [weak self] in self?.app.sounds.play(.tap); self?.tuck() }])]
+        var rows: [NSView] = [row([text("Saved for later", 12, .semibold, .secondaryLabelColor), BubbleButton("Later", filled: false) { [weak self] in self?.app.sounds.play(.tap); self?.tuck() }])]
         for t in shown.prefix(Self.rows) {
             let words = text(t.text, 13, .medium, .labelColor, lines: 2)
             words.preferredMaxLayoutWidth = inside - 52

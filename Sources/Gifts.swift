@@ -112,8 +112,8 @@ struct Gift: Hashable {
     var hooray: String {
         switch id {
         case "gold": "Pip turned gold!"
-        case "earth": "Pip is the whole Earth!"
-        case "orange": "Pip got \(a)!"
+        case "earth": "I have OCEANS!"
+        case "orange": "I’m an orange! Give me a squeeze!"
         default: spot == .skin ? "Pip is \(Self.a(name.lowercased()))!" : "Pip got \(a)!"
         }
     }

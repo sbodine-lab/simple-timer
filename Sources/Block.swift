@@ -4,7 +4,7 @@ import AppKit
 /// Nothing on the Mac is changed for this: no password, no system file. With the app closed or gone, nothing is blocked.
 /// The list and the words stay in the settings on this Mac.
 final class Blocker {
-    static let usualWords = "You blocked this one for a reason. A quick look rarely stays quick."
+    static let usualWords = "You saved this time for something you care about. Let's go back together."
 
     private let defaults: UserDefaults
     private(set) var sites: [String] { didSet { defaults.set(sites, forKey: "block.sites"); check() } }

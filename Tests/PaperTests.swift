@@ -174,7 +174,7 @@ func paperPictures(_ d: AppDelegate, _ shoot: (NSWindow, String) -> Void) {
     func all<T: NSView>(_: T.Type) -> [T] { func f(_ v: NSView) -> [T] { ((v as? T).map { [$0] } ?? []) + v.subviews.flatMap(f) }; return f(t.window!.contentView!) }
     func has(_ title: String) -> Bool { all(SoftButton.self).contains { $0.title == title } || all(NSTextField.self).contains { $0.stringValue == title } }
     func press(_ title: String) { if let b = all(SoftButton.self).last(where: { $0.title == title }) { b.fire() } else { check("", title, "a button to press") } }
-    let ask = "Want a few headlines on breaks?"
+    let ask = "Want the paper on your break?"
     for k in ["paper.topics", "paper.asked"] { d.defaults.removeObject(forKey: k) }
 
     d.begin("25"); t.show(takeFocus: false); check(has(ask), false, "no question during a session"); check(all(FoldedPaper.self).count, 0, "and no paper")
@@ -187,7 +187,7 @@ func paperPictures(_ d: AppDelegate, _ shoot: (NSWindow, String) -> Void) {
     t.window!.appearance = NSAppearance(named: .darkAqua); shoot(t.window!, "paper-3dark"); t.window!.appearance = nil
     press("Done"); check(has(ask), false, "asked once"); check(all(FoldedPaper.self).count, 1, "the paper lies there"); check(asked, 0, "and nobody was asked yet"); shoot(t.window!, "paper-4folded")
     t.window!.appearance = NSAppearance(named: .darkAqua); shoot(t.window!, "paper-4dark"); t.window!.appearance = nil
-    press("The paper"); check(asked, news.count, "opening it asks"); check(all(HeadlineRow.self).count, 5, "five headlines"); check(has("That's all of it."), true, "and the end"); shoot(t.window!, "paper-5open")
+    press("The paper"); check(asked, news.count, "opening it asks"); check(all(HeadlineRow.self).count, 5, "five headlines"); check(has("Enjoy the rest of your break."), true, "and the end"); shoot(t.window!, "paper-5open")
     let row = all(HeadlineRow.self)[1]; row.feel(near: true, down: false); t.window!.appearance = NSAppearance(named: .darkAqua); shoot(t.window!, "paper-5dark"); t.window!.appearance = nil; row.fire(); check(opened.map(\.path), ["/story/1"], "a click opens the article")
     press("Done"); check(all(FoldedPaper.self).count, 1, "folded again"); press("The paper"); check(asked, news.count, "not asked twice")
     // Work begins with the paper open: it goes away, and nothing can get it back.

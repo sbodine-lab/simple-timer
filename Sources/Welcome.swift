@@ -130,7 +130,7 @@ final class Welcome: NSObject, NSTextFieldDelegate {
         let well = WellField(200, high: 36, font: roundedFont(17, .semibold)), f = well.field
         f.stringValue = app.game.you ?? Game.firstName()
         f.alignment = .center
-        f.placeholderString = "Your name"
+        f.placeholderString = "Your name (optional)"
         f.delegate = self
         f.setAccessibilityLabel("What Pip calls you")
         name = f
@@ -175,7 +175,7 @@ final class Welcome: NSObject, NSTextFieldDelegate {
         case .hello:
             let pip = friend(.hello, 210)
             if window?.isVisible == true { DispatchQueue.main.async { pip.hop() } }
-            return Sheet(top: 44, head: [pip, heading("Hi, I'm Pip!", 34), note("I'll sit with you while you work." + (asks ? " And you are?" : ""))], body: asks ? [nameField()] : [], action: forward("Hi, Pip"))
+            return Sheet(top: 44, head: [pip, heading("Hi, I'm Pip!", 34), note("I'm your timer. I'm SO glad you're here!" + (asks ? " What should I call you?" : ""))], body: asks ? [nameField()] : [], action: forward("Hi, Pip"))
 
         case .pip:
             let dots = ToneDot.row(app, gap: 10) { [weak self] in
@@ -183,7 +183,7 @@ final class Welcome: NSObject, NSTextFieldDelegate {
                 go(to: .pip)
                 pip?.hop()
             }
-            return Sheet(top: 44, head: [friend(.happy, 210), heading("Make me yours", 34), note("Pick a color. You can always change it.")], body: [dots], action: forward("That's you"))
+            return Sheet(top: 44, head: [friend(.happy, 210), heading("What color am I?", 34), note("Pick one. I want to see myself in blue!")], body: [dots], action: forward("That's you"))
 
         case .build:
             return built ? home(forward("Next")) : typing()
@@ -216,7 +216,7 @@ final class Welcome: NSObject, NSTextFieldDelegate {
             ownIcon = nil; ownPick = pick
             let line = NSStackView(views: [pick, well]); line.spacing = 8
             if !all { line.insertView(Pill("More") { [weak self] in self?.app.sounds.play(.tap); self?.all = true; self?.go(to: .work) }, at: 0, in: .leading); line.setCustomSpacing(18, after: line.views[0]) }
-            return Sheet(head: [heading("What do you work on?"), note("Pick a few. Each one builds something different.")], body: [grid, line], gap: all ? 12 : 20, action: forward("Next"))
+            return Sheet(head: [heading("What do you work on?"), note("Pick a few. Each builds a different place in town.")], body: [grid, line], gap: all ? 12 : 20, action: forward("Next"))
 
         case .day:
             let days = NSStackView(views: DaySize.allCases.map { d in
@@ -231,7 +231,7 @@ final class Welcome: NSObject, NSTextFieldDelegate {
                 BubbleButton("\(m)", big: true) { [weak self] in self?.finish(Double(m) * 60) }
             })
             bubbles.spacing = 16
-            return Sheet(head: [heading("How big is today?")], body: [days, note("Pick some minutes and we're off."), bubbles], gap: 18,
+            return Sheet(head: [heading("How many sessions today?")], body: [days, note("Pick a time to start. I've got the clock."), bubbles], gap: 18,
                          action: BubbleButton("Maybe later", filled: false) { [weak self] in self?.app.sounds.play(.tap); self?.finish(nil) })
         }
     }
@@ -298,10 +298,10 @@ final class Welcome: NSObject, NSTextFieldDelegate {
         demo.view.showsChips = false
         demo.view.question = nil
         demo.stop()
-        let title = heading("Type a time"), words = note("Say it however you like, then press Return.")
+        let title = heading("Type a time"), words = note("Type 25 for 25 minutes, then press Return.")
         demo.onStart = { [weak self, weak title, weak words] in
-            title?.stringValue = "Get to work"
-            words?.stringValue = "I'll speed this one up."
+            title?.stringValue = "Hang on to your socks!"
+            words?.stringValue = "I'm speeding up this first timer. Ready?"
             self?.pip?.mood = .work
             demo.rush { self?.land() }
         }
@@ -334,8 +334,8 @@ final class Welcome: NSObject, NSTextFieldDelegate {
         let town = TownScene(game.town, best: game.best, size: NSSize(width: 500, height: 272), weather: game.weather,
                              pip: Icon.fit(150, "pip cheer" + game.wearing.joined(separator: "+")) { Pip.picture(.cheer, game.wearing) }, rising: nil, fresh: 1)
         town.onTap = { [weak self] in self?.app.sounds.play($0) }
-        return Sheet(head: [heading(first ? "Your first home" : "One more for the town"), note(first ? "This one's on me. Every session builds another." : "Every session of 10 minutes or more builds one.")],
-                     body: [town, note("The town changes all the time, and there are things to find.", small: true)], gap: 14, action: forward)
+        return Sheet(head: [heading(first ? "WE HAVE A HOUSE!" : "One more for the town"), note(first ? "I call the attic! Ten minutes of work builds the next one." : "Each session of 10 minutes or more adds a building.")],
+                     body: [town, note("Come back after dark to see the windows glow.", small: true)], gap: 14, action: forward)
     }
 
     private weak var pip: PipView?

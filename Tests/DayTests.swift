@@ -8,7 +8,7 @@ func dayChecks(_ d: AppDelegate, _ shoot: (NSWindow, String) -> Void) {
     func over(_ minutes: Double) { d.begin("\(Int(minutes))"); d.model.pretendWorked(minutes * 60 - 1); d.model.add(1 - minutes * 60); wait(1.3) }
     func opened() -> Bool { t.window?.isVisible == true }
     func emptied() { while g.waiting > 0, let p = g.nextPresent, let first = p.inside.first { g.choose(first) } }
-    let low = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1), drift = "Should Pip bring you back when you drift?", lines = "Want a few headlines on breaks?"
+    let low = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1), drift = "Should Pip bring you back when you drift?", lines = "Want the paper on your break?"
     d.panel.level = low
     for k in keys { d.defaults.removeObject(forKey: k) }
     g.load(); g.size = .light; g.got = []; g.came = false; d.paper.topics = []; d.defaults.removeObject(forKey: "paper.asked")

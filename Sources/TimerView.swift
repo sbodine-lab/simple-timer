@@ -82,8 +82,8 @@ struct Edges: OptionSet {
 /// Something Pip asks, in place of the time. The first answer is the main one.
 struct Ask: Equatable {
     var text: String, yes = "Yes", no = "No", yesTip = "", noTip = "", mood = Mood.wow
-    static func place(_ name: String) -> Ask { Ask(text: name + " for this?", yesTip: "It's fine today", noTip: "Take me back to work", mood: .doubt) }
-    static let done = Ask(text: "Did you finish?", yes: "Did it", no: "Not yet", yesTip: "Plant a flag", noTip: "See what to do next", mood: .happy)
+    static func place(_ name: String) -> Ask { Ask(text: name + " for work?", yesTip: "Allow for today", noTip: "Bring my work to the front", mood: .doubt) }
+    static let done = Ask(text: "Did you finish?", yes: "Did it", no: "Not yet", yesTip: "Mark this goal as finished", noTip: "See what to do next", mood: .happy)
     static func moveOn(_ minutes: Int) -> Ask { Ask(text: "Time to move on?", yes: "Move on", no: "\(minutes) more", yesTip: "Let it go for now", noTip: "Keep at it for \(minutes) minutes", mood: .wow) }
 }
 
@@ -203,8 +203,8 @@ final class TimerView: NSView, NSTextFieldDelegate {
         home.imageScaling = .scaleProportionallyUpOrDown
         home.setAccessibilityElement(false)
         addSubview(home)
-        yesButton = CapsuleButton(text: "Yes", tip: "It's fine today") { [weak self] in self?.delegate?.answer(true) }
-        noButton = CapsuleButton(text: "No", tip: "Take me back to work") { [weak self] in self?.delegate?.answer(false) }
+        yesButton = CapsuleButton(text: "Yes", tip: "Allow for today") { [weak self] in self?.delegate?.answer(true) }
+        noButton = CapsuleButton(text: "No", tip: "Bring my work to the front") { [weak self] in self?.delegate?.answer(false) }
         addSubview(yesButton)
         addSubview(noButton)
         pauseButton = CapsuleButton(symbol: "pause.fill", tip: "Pause (⌃⌥P)") { [weak self] in self?.delegate?.togglePause() }
@@ -212,7 +212,7 @@ final class TimerView: NSView, NSTextFieldDelegate {
         // and everything else is in the right-click menu.
         controls = ControlRow([
             pauseButton,
-            CapsuleButton(text: "+5", tip: "5 minutes more") { [weak self] in self?.delegate?.addTime(300, scrolling: false) },
+            CapsuleButton(text: "+5", tip: "Add 5 minutes") { [weak self] in self?.delegate?.addTime(300, scrolling: false) },
             CapsuleButton(symbol: "xmark", tip: "End this timer") { [weak self] in guard let self else { return }; if aim != nil { delegate?.reached() } else if model.open { delegate?.stopped() } else { delegate?.resetTimer() } },
         ])
         controls.dropOrder = [controls.buttons[1]]

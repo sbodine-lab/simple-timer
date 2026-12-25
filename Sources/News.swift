@@ -61,7 +61,7 @@ extension AppDelegate {
     func openNews() { sounds.play(.tap); news.show(takeFocus: true) }
     func openAbout() {
         NSApp.activate()
-        NSApp.orderFrontStandardAboutPanel(options: [.credits: NSAttributedString(string: "A small timer that floats on your screen, and Pip, who helps you finish.", attributes: [
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: NSAttributedString(string: "A little company while you work, and a town to remember what you've done.", attributes: [
             .font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])])
     }
 }
