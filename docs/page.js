@@ -269,7 +269,7 @@ stray.addEventListener('click', async () => {
 
 // Hold to build: 10, 25 and 45 minutes put up a small, a usual and a big one, as in Sources/Town.swift.
 const island = $('#island'), kinds = [['cottage', 'home', 'villa'], ['schoolhouse', 'school', 'campus'], ['branch', 'bank', 'hq'], ['cottage-b', 'home-b', 'villa-b'], ['cottage-h', 'home-h', 'villa-h']];
-const wide = { villa: 446, 'villa-b': 446, 'villa-h': 446, campus: 520, hq: 670 }, picture = n => `img/build/${n}.webp`;
+const wide = { villa: 446, 'villa-b': 446, 'villa-h': 446, campus: 520, hq: 670 }, picture = n => `img/town/${n}.webp`;
 const spots = [[0, 0], [1, 0], [0, 1], [2, 0], [1, 1], [0, 2], [2, 1], [1, 2], [2, 2]].map(([i, j]) => {
   const spot = document.createElement('span'), plot = new Image();
   spot.className = 'spot'; spot.style.setProperty('--i', i); spot.style.setProperty('--j', j);

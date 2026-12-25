@@ -12,9 +12,9 @@ for f in "$out"/town-*.png; do cwebp -quiet -q 84 -crop 74 570 1610 1204 "$f" -o
 # Pip, cut to the edge of the dot.
 for m in hello happy work wow doubt push rest cheer; do cwebp -quiet -q 90 -alpha_q 95 -crop 98 164 444 444 Art/icons/pip-$m.png -o docs/img/pip-$m.webp; done
 # The pieces to build with, just as they are in the town.
-mkdir -p docs/img/build
-cwebp -quiet -q 86 -alpha_q 90 Art/icons/plot.png -o docs/img/build/plot.webp
+mkdir -p docs/img/town
+cwebp -quiet -q 86 -alpha_q 90 Art/icons/plot.png -o docs/img/town/plot.webp
 for n in cottage home villa cottage-b home-b villa-b cottage-h home-h villa-h schoolhouse school campus branch bank hq; do
-  cwebp -quiet -q 86 -alpha_q 90 Art/town/$n.png -o docs/img/build/$n.webp
+  cwebp -quiet -q 86 -alpha_q 90 Art/town/$n.png -o docs/img/town/$n.webp
 done
 rm -r "$out"; echo "Done. Look at docs/img."
