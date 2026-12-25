@@ -40,7 +40,9 @@ header { width: 100%; max-width: 1240px; padding-top: 24px; display: flex; justi
 .quiet:hover { text-decoration: underline; }
 
 .stage { width: 100%; }
-#pip { width: clamp(130px, 22vh, 230px); margin: 0 auto; cursor: pointer; translate: var(--x, 0) var(--y, 0); -webkit-user-drag: none; }
+.toss { width: clamp(130px, 22vh, 230px); margin: 0 auto; position: relative; z-index: 3; touch-action: none; cursor: grab; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.toss:active { cursor: grabbing; }
+#pip { width: 100%; translate: var(--x, 0) var(--y, 0); -webkit-user-drag: none; }
 .swap { display: grid; align-items: center; margin-top: 18px; }
 .swap > * { grid-area: 1 / 1; min-width: 0; }
 .going, .on .idle, .up .idle { visibility: hidden; }
@@ -88,6 +90,18 @@ section > p, .pair p { color: var(--soft); text-wrap: pretty; }
 .key { margin-top: 26px; font-weight: 700; border-radius: 99px; padding: 13px 26px; background: #fff; box-shadow: 0 0 0 1px rgb(31 27 29 / .07), 0 3px 0 #dcd6d8, 0 10px 20px rgb(31 27 29 / .13); }
 .key:active { transform: translateY(2.5px); box-shadow: 0 0 0 1px rgb(31 27 29 / .07), 0 .5px 0 #dcd6d8, 0 2px 6px rgb(31 27 29 / .12); }
 .key:disabled { color: var(--soft); cursor: default; }
+
+/* Hold to put up a building, bigger the longer you hold. One unit is a pixel of the pictures in Art/town. */
+.grow { display: grid; justify-items: center; }
+.grow > * { grid-area: 1 / 1; }
+#island {
+  position: relative; width: min(100%, 860px, 92svh); aspect-ratio: 1070 / 820; margin: 10px 0 0; padding: 0; background: none; container-type: inline-size;
+  touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; border-radius: 40px;
+}
+.spot { --u: calc(100cqw / 1070); position: absolute; left: calc((440 + var(--i) * 218 - var(--j) * 131) * var(--u)); top: calc((310 + var(--i) * 74 + var(--j) * 79) * var(--u)); pointer-events: none; }
+.spot img { position: absolute; width: calc(var(--w, 384) * var(--u)); max-width: none; translate: -50% -50%; transform-origin: 50% 75%; }
+.spot i { position: absolute; top: calc(90 * var(--u)); width: calc(34 * var(--u)); aspect-ratio: 1; margin: calc(-17 * var(--u)); border-radius: 50%; background: #e9dfd2; opacity: 0; }
+.spot b { position: absolute; top: calc(-250 * var(--u)); translate: -50% -100%; white-space: nowrap; font-size: 17px; line-height: 1; padding: 9px 15px; border-radius: 99px; background: var(--night); color: #fff; box-shadow: var(--lift); font-variant-numeric: tabular-nums; }
 
 /* A small Mac. Pip comes out of the timer, takes the pointer and carries it to the essay. */
 .desk { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: clamp(28px, 4vw, 48px); background: linear-gradient(160deg, #cfe3f5, #f3d9d6); box-shadow: var(--lift); container-type: inline-size; }
@@ -152,7 +166,7 @@ footer img { width: 92px; margin: 0 auto 14px; }
 @media (max-height: 810px) and (min-width: 761px) {
   .hero { gap: 12px; padding-bottom: 20px; }
   header { padding-top: 14px; }
-  #pip { width: 100px; }
+  .toss { width: 100px; }
   h1 { font-size: 58px; }
   .left, .up .left { font-size: 130px; }
   form { margin-top: 20px; }

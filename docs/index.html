@@ -26,7 +26,7 @@
     </header>
 
     <div class="stage">
-      <img id="pip" src="img/pip-hello.webp" alt="Pip, a round coral clock with two white eyes" width="444" height="444">
+      <div class="toss"><img id="pip" src="img/pip-hello.webp" alt="Pip, a round coral clock with two white eyes" width="444" height="444" draggable="false"></div>
       <div class="swap">
         <div class="idle">
           <h1>Type a time.<br>Get to work.</h1>
@@ -83,8 +83,11 @@
   <section class="town">
     <h2>Your sessions build a town</h2>
     <p>Work for 10 minutes or more and a building goes up. Longer sessions build bigger ones. Each kind of work has its own building, so studying puts up a school.</p>
-    <button type="button" id="season" aria-label="Show the town at another time of year"><img id="town" src="img/town-summer-day.webp" alt="An island town with red roofs, offices, Ferris wheels and trees" width="1610" height="1204" loading="lazy"></button>
-    <p class="hint">Click the town to see it at night and in other seasons.</p>
+    <div class="grow">
+      <button type="button" id="island" aria-label="Put up a building"></button>
+      <button type="button" id="season" hidden aria-label="Show the town at another time of year"><img id="town" src="img/town-summer-day.webp" alt="An island town with red roofs, offices, Ferris wheels and trees" width="1610" height="1204"></button>
+    </div>
+    <p class="hint" id="how" aria-live="polite">Press and hold to build.</p>
   </section>
 
   <section class="looks">

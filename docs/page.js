@@ -122,7 +122,57 @@ if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').mat
   pip.style.setProperty('--x', `${lean(e.clientX, innerWidth) * 12}px`);
   pip.style.setProperty('--y', `${lean(e.clientY, innerHeight) * 7}px`);
 }, { passive: true });
-pip.addEventListener('click', () => { face('happy'); setTimeout(() => face({ idle: 'hello', on: 'work', up: 'happy' }[state]), 1400); });
+// Pick Pip up and throw. Pip squashes on every wall and always comes home.
+const toss = $('.toss'), still = matchMedia('(prefers-reduced-motion: reduce)');
+const calm = () => face({ idle: 'hello', on: 'work', up: 'happy' }[state]);
+let x = 0, y = 0, vx = 0, vy = 0, turn = 0, flat = 0, vflat = 0, along = 0, grab = null, flying = 0, last = 0, moving = 0;
+function look(name) { if (!pip.src.endsWith(`pip-${name}.webp`)) pip.src = `img/pip-${name}.webp`; }
+function hit(speed, angle) { along = angle; vflat -= Math.min(speed / 170, 14); }
+function swing(now) {
+  const box = hero.getBoundingClientRect(), r = toss.offsetWidth / 2, home = toss.offsetLeft + r, top = toss.offsetTop + r;
+  let time = Math.min((now - last) / 1000, .04); last = now;
+  for (; time > 0; time -= .004) {
+    const d = Math.min(time, .004);
+    if (grab) { vx += ((grab.x - x) * 900 - vx * 42) * d; vy += ((grab.y - y) * 900 - vy * 42) * d; }
+    else if (flying > 0) {
+      flying -= d; vy += 2600 * d;
+      const left = r - home, right = box.width - r - home, up = r - top, down = box.height - r - top;
+      if (x < left && vx < 0 || x > right && vx > 0) { hit(Math.abs(vx), 0); vx *= -.72; }
+      if (y < up && vy < 0) { hit(-vy, 90); vy *= -.6; }
+      if (y > down && vy > 0) { if (vy > 160) hit(vy, 90); vy *= -.66; vx *= .9; if (vy > -160) flying = Math.min(flying, .12); }
+      x = Math.max(left, Math.min(right, x)); y = Math.max(up, Math.min(down, y));
+    } else { vx += (-x * 120 - vx * 13) * d; vy += (-y * 120 - vy * 13) * d; }
+    x += vx * d; y += vy * d;
+    turn += flying > 0 && !grab ? vx * d / r * 57 : (-(((turn + 180) % 360 + 360) % 360 - 180)) * 9 * d;
+    vflat += (-flat * 700 - vflat * 17) * d; flat += vflat * d;
+  }
+  const speed = Math.hypot(vx, vy), pull = Math.min(speed / 9000, .16), way = pull > .02 ? Math.atan2(vy, vx) * 57.3 : along, s = 1 + pull + Math.max(-.32, Math.min(.2, flat));
+  toss.style.transform = `translate(${x}px, ${y}px) rotate(${way}deg) scale(${s}, ${1 / s}) rotate(${turn - way}deg)`;
+  if (!grab && flying <= 0 && speed < 6 && Math.hypot(x, y) < .6 && Math.abs(flat) < .004) {
+    x = y = vx = vy = turn = flat = vflat = moving = 0; toss.style.transform = ''; return calm();
+  }
+  if (!grab && flying <= 0) look('happy');
+  moving = requestAnimationFrame(swing);
+}
+toss.addEventListener('pointerdown', e => {
+  if (e.button) return;
+  toss.setPointerCapture(e.pointerId);
+  grab = { id: e.pointerId, dx: e.clientX - x, dy: e.clientY - y, x, y, far: false };
+});
+toss.addEventListener('pointermove', e => {
+  if (!grab || e.pointerId !== grab.id) return;
+  grab.x = e.clientX - grab.dx; grab.y = e.clientY - grab.dy;
+  if (!grab.far && Math.hypot(grab.x - x, grab.y - y) < 6 || still.matches) return;
+  grab.far = true; look('wow');
+  if (!moving) { last = performance.now(); moving = requestAnimationFrame(swing); }
+});
+function drop(e) {
+  if (!grab || e.pointerId !== grab.id) return;
+  const far = grab.far; grab = null;
+  if (far) flying = Math.hypot(vx, vy) > 700 ? 2.6 : 0;
+  else if (e.type === 'pointerup') { face('happy'); if (!moving) setTimeout(() => moving || calm(), 1400); }
+}
+toss.addEventListener('pointerup', drop); toss.addEventListener('pointercancel', drop);
 
 const ideas = ['1 min stretch', '25 outline the essay', '45 practice piano', 'until 3pm invoices', '1h problem set', '30 follow-up emails'];
 let idea = 0;
@@ -170,3 +220,72 @@ stray.addEventListener('click', async () => {
   float.src = 'img/timer-aim.webp'; desk.classList.remove('out', 'away', 'back'); await later(.3);
   stray.disabled = false;
 });
+
+// Hold to build: 10, 25 and 45 minutes put up a small, a usual and a big one, as in Sources/Town.swift.
+const island = $('#island'), kinds = [['cottage', 'home', 'villa'], ['schoolhouse', 'school', 'campus'], ['branch', 'bank', 'hq'], ['cottage-b', 'home-b', 'villa-b'], ['cottage-h', 'home-h', 'villa-h']];
+const wide = { villa: 446, 'villa-b': 446, 'villa-h': 446, campus: 520, hq: 670 }, picture = n => `img/build/${n}.webp`;
+const spots = [[0, 0], [1, 0], [0, 1], [2, 0], [1, 1], [0, 2], [2, 1], [1, 2], [2, 2]].map(([i, j]) => {
+  const spot = document.createElement('span'), plot = new Image();
+  spot.className = 'spot'; spot.style.setProperty('--i', i); spot.style.setProperty('--j', j);
+  plot.src = picture('plot'); plot.alt = ''; plot.draggable = false; spot.append(plot); island.append(spot);
+  return spot;
+});
+let built = 0, rising = null, kind = 0;
+function stand(spot, name) {
+  const p = spot.piece || new Image();
+  p.src = picture(name); p.alt = ''; p.draggable = false; p.style.setProperty('--w', wide[name] || 384);
+  if (!spot.piece) { spot.piece = p; spot.append(p); }
+  return p;
+}
+for (const name of ['hq', 'home', 'schoolhouse', 'villa-b', 'cottage-h', 'school']) stand(spots[built++], name);
+const near = new IntersectionObserver(all => { if (all.some(e => e.isIntersecting)) { near.disconnect(); kinds.flat().forEach(n => new Image().src = picture(n)); } }, { rootMargin: '600px' });
+near.observe(island);
+
+const go = (el, frames, time, more) => still.matches ? null : el.animate(frames, { duration: time, ...more });
+function lift() {
+  if (rising || built >= spots.length) return;
+  const spot = spots[built], names = kinds[kind++ % kinds.length], tag = document.createElement('b');
+  rising = { spot, names, tag, size: -1 }; spot.append(tag);
+  const next = () => {
+    const n = ++rising.size, p = stand(spot, names[n]);
+    tag.textContent = ['10 min', '25 min', '45 min'][n];
+    p.style.transform = 'translateY(-18%)';
+    go(p, [{ transform: `translateY(${n ? -18 : -6}%) scale(${n ? .84 : .3})` }, { transform: 'translateY(-21%) scale(1.08)', offset: .55 }, { transform: 'translateY(-18%)' }], 340, { easing: 'ease-out' });
+    go(tag, [{ scale: .8 }, { scale: 1.12 }, { scale: 1 }], 260);
+    if (n < 2) rising.wait = setTimeout(next, 620);
+  };
+  next();
+}
+function land(keep = true) {
+  if (!rising) return;
+  const { spot, tag, wait } = rising, p = spot.piece; rising = null; clearTimeout(wait);
+  if (!keep) { p.remove(); spot.piece = null; tag.remove(); kind--; return; }
+  built++; p.style.transform = '';
+  go(p, [{ transform: 'translateY(-18%)', easing: 'cubic-bezier(.6, 0, 1, .7)' }, { transform: 'none', offset: .32, easing: 'ease-out' }, { transform: 'scale(1.14, .8)', offset: .46 }, { transform: 'scale(.95, 1.07)', offset: .68 }, { transform: 'scale(1.02, .98)', offset: .85 }, { transform: 'none' }], 560);
+  go(spot, [{ translate: '0 0' }, { translate: '0 9px', easing: 'ease-out' }, { translate: '0 -2px' }, { translate: '0 0' }], 380, { delay: 180 });
+  if (!still.matches) for (let k = 0; k < 8; k++) {
+    const puff = document.createElement('i'), a = k / 8 * 6.28, far = 90 + k % 3 * 16; spot.append(puff);
+    puff.animate([{ opacity: .9, transform: 'scale(.4)' }, { opacity: 0, transform: `translate(${Math.cos(a) * far}%, 0) translate(${Math.cos(a) * 60}px, ${Math.sin(a) * 26}px) scale(1.3)` }], { duration: 480, delay: 175, easing: 'ease-out' }).onfinish = () => puff.remove();
+  }
+  setTimeout(() => tag.remove(), 700);
+  if (built === spots.length) setTimeout(grown, 1100);
+}
+/// Every plot is full, so here is what a few weeks of work look like.
+async function grown() {
+  const town = $('#season'), had = document.activeElement === island;
+  try { const next = new Image(); next.src = $('#town').src; await next.decode(); } catch { }
+  town.hidden = false;
+  go(town, [{ opacity: 0, transform: 'scale(1.12)' }, { opacity: 1, transform: 'none' }], 800, { easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  const out = go(island, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.55)' }], 600, { easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' });
+  if (out) await out.finished;
+  island.hidden = true; if (had) town.focus({ preventScroll: true });
+  $('#how').textContent = 'Click the town to see it at night and in other seasons.';
+}
+let byHand = false;
+island.addEventListener('pointerdown', e => { if (!e.button) { byHand = true; if (e.pointerType !== 'touch') island.setPointerCapture(e.pointerId); lift(); } });
+island.addEventListener('pointerup', () => land()); island.addEventListener('pointercancel', () => land(false));
+island.addEventListener('contextmenu', e => e.preventDefault());
+island.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) lift(); } });
+island.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') land(); });
+island.addEventListener('blur', () => land(false));
+island.addEventListener('click', () => { if (!byHand) { lift(); land(); } byHand = false; }); // a screen reader only clicks
