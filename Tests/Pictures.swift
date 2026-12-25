@@ -32,10 +32,10 @@ func setupPictures(_ folder: String) {
         d.settings.show(takeFocus: false); shoot(w, "look-\(t.rawValue)-settings"); w.close()
     }
     d.setTheme(.original); let clock = d.game.now
-    for (i, name) in ["after", "fruit", "sideb"].enumerated() {
+    for (i, name) in ["after", "fruit", "bloom", "sky"].enumerated() {
         d.game.now = { clock().addingTimeInterval(Double(i) * 7 * 86400) }
         d.settings.show(takeFocus: false); shoot(w, "week-\(name)"); w.close()
-        d.defaults.set(i == 0 ? ["aurora"] : ["aurora", "moon", "citrus", "melon"], forKey: "themes.kept")
+        d.defaults.set(i == 0 ? ["aurora"] : ["aurora", "moon", "citrus", "melon", "blossom", "lavender"], forKey: "themes.kept")
     }
     d.game.now = clock; d.defaults.removeObject(forKey: "themes.kept")
     d.setTheme(.original); d.welcomed = false; d.metPip = false

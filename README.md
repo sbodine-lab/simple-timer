@@ -101,7 +101,7 @@ The pictures are small clay things under one lamp, so everything you press belon
 - Buttons act when pressed, not after release, and sounds play on their own queue, so a click never waits.
 - The tests keep their own settings. They never look at your screen, move your pointer or touch your town.
 - Blocking changes nothing on the Mac. While a browser is in front, Simple Timer checks its tabs about once a second and sends blocked ones to a page in `~/Library/Application Support/Simple Timer/Blocked`. With the app closed, nothing is blocked.
-- A theme needs a case and a name in `Theme`, its drawing in `Backgrounds.swift` and its colors in `Look.swift`. One that is always there also goes in `Theme.originals`. Weekly ones go in a set in `Weekly.swift` and in `pairs` in `docs/page.js`. For its picture on the website, add it to the list in `Art/page/main.swift` and run `Art/page/make.sh`.
+- A theme is flat color with at most one idea, and Classic is never changed. A new one needs a case and a name in `Theme`, its colors in `Backgrounds.swift` and those of the windows in `Look.swift`. One that is always there also goes in `Theme.originals`. Weekly ones go in a set in `Weekly.swift` and in `pairs` in `docs/page.js`. For its picture on the website, add it to the list in `Art/page/main.swift` and run `Art/page/make.sh`.
 
 ## License
 

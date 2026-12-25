@@ -3,10 +3,13 @@ import Foundation
 /// Two more themes each week, on top of the ones that are always there. Finish a session with one while it is here and it is yours.
 /// The sets take turns by the calendar, so nothing is asked of a server and every date shown is true.
 struct Weekly {
-    static let sets: [(name: String, themes: [Theme])] = [("After dark", [.aurora, .moon]), ("Fruit stand", [.citrus, .melon]), ("Side B", [.vinyl, .retro])]
+    static let sets: [(name: String, themes: [Theme])] = [("After dark", [.aurora, .moon]), ("Fruit stand", [.citrus, .melon]), ("In bloom", [.blossom, .lavender]), ("Big sky", [.cobalt, .cloud])]
 
     /// Weeks begin on Monday at four in the morning, like every day here.
-    static func now(_ date: Date, _ calendar: Calendar = .current) -> (name: String, themes: [Theme]) {
+    /// Counted on the same calendar everywhere, whichever one the Mac shows.
+    static func now(_ date: Date, in zone: TimeZone = .current) -> (name: String, themes: [Theme]) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
         let day = calendar.startOfDay(for: date.addingTimeInterval(-4 * 3600))
         let monday = calendar.date(from: DateComponents(year: 2026, month: 12, day: 21))!
         let week = Int((Double(calendar.dateComponents([.day], from: monday, to: day).day!) / 7).rounded(.down))

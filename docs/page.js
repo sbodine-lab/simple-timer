@@ -194,7 +194,7 @@ $('#season').addEventListener('click', async () => {
 // This week's two themes, by the same calendar as Sources/Weekly.swift: a new pair every Monday at four in the morning.
 function weekly(date) {
   const d = new Date(date - 4 * 36e5), days = (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 21)) / 864e5;
-  const pairs = [['Aurora', 'Moonlight'], ['Citrus', 'Melon'], ['Vinyl', 'Retro']];
+  const pairs = [['Aurora', 'Moonlight'], ['Citrus', 'Melon'], ['Blossom', 'Lavender'], ['Cobalt', 'Cloud']];
   return pairs[(Math.floor(days / 7) % pairs.length + pairs.length) % pairs.length];
 }
 document.querySelectorAll('.week figure').forEach((f, i) => {

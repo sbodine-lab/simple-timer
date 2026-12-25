@@ -36,9 +36,9 @@ app() {
   return $bad
 }
 gallery() {
-  part g1 gallery "$1" original mono tide & part g2 gallery "$1" horizon clay matcha &
-  part g3 gallery "$1" blossom christmas aurora & part g5 gallery "$1" sizes &
-  part g4 gallery "$1" moon citrus melon & part g6 gallery "$1" vinyl retro &
+  part g1 gallery "$1" original snow mono tide & part g2 gallery "$1" horizon clay matcha &
+  part g3 gallery "$1" blossom christmas aurora lavender & part g5 gallery "$1" sizes &
+  part g4 gallery "$1" moon citrus melon & part g6 gallery "$1" cobalt cloud &
 }
 setup() { part setup setup "$1" --start 10m; }
 hands() { part hands hands "$1" --start 10m; }

@@ -272,11 +272,11 @@ func backups() {
 func weekly() {
     var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "America/New_York")!
     func at(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 12) -> Date { c.date(from: DateComponents(year: y, month: m, day: d, hour: h))! }
-    func name(_ d: Date) -> String { Weekly.now(d, c).name }
+    func name(_ d: Date) -> String { Weekly.now(d, in: c.timeZone).name }
     check(name(at(2026, 12, 21, 4)), "After dark", "from Monday at four"); check(name(at(2026, 12, 27, 23)), "After dark", "through Sunday"); check(name(at(2026, 12, 28, 3)), "After dark", "and its night")
-    check(name(at(2026, 12, 28, 4)), "Fruit stand", "then the next"); check(name(at(2027, 1, 4)), "Side B", "and the next"); check(name(at(2027, 1, 11)), "After dark", "and round again"); check(name(at(2026, 12, 20)), "Side B", "a clock set back is fine")
+    check(name(at(2026, 12, 28, 4)), "Fruit stand", "then the next"); check(name(at(2027, 1, 4)), "In bloom", "and the next"); check(name(at(2027, 1, 11)), "Big sky", "to the last"); check(name(at(2027, 1, 18)), "After dark", "and round again"); check(name(at(2026, 12, 20)), "Big sky", "a clock set back is fine")
     var day = at(2027, 1, 4), good = true
-    for i in 0..<800 { good = good && name(day) == Weekly.sets[(2 + i / 7) % 3].name; day = c.date(byAdding: .day, value: 1, to: day)! }
+    for i in 0..<800 { good = good && name(day) == Weekly.sets[(2 + i / 7) % 4].name; day = c.date(byAdding: .day, value: 1, to: day)! }
     check(good, true, "seven days each, summer time or not")
     check(Set(Theme.originals + Weekly.sets.flatMap(\.themes)).count, Theme.allCases.count, "every theme has its place"); check(Theme.originals.first, .original, "Classic first")
     let id = "local.simpletimer.tests.weekly", d = UserDefaults(suiteName: id)!; d.removePersistentDomain(forName: id); defer { d.removePersistentDomain(forName: id) }

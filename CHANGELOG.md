@@ -1,3 +1,9 @@
+# 8.2
+December 24, 2026
+- Quieter themes. Every one but Classic is now flat color with one idea: Tide goes out, Horizon's sun goes down, the moon in Moonlight wanes. The patterns are gone.
+- Snow is new and always there. Lavender, Cobalt and Cloud join the weekly ones, and so does Blossom. If you're using Blossom, it stays on.
+- Vinyl and Retro didn't make it.
+
 # 8.1
 December 24, 2026
 - Two more themes every week, under the ones that are always there. Finish a session with one and it's yours. The sets take turns: Aurora and Moonlight, Citrus and Melon, Vinyl and Retro.

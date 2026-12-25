@@ -65,6 +65,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate, NSMenuDelegate {
         let row = NSStackView(views: [ThemeTile.grid(week), words])
         row.spacing = 16; row.alignment = .top
         words.topAnchor.constraint(equalTo: row.topAnchor, constant: 4).isActive = true
+        words.widthAnchor.constraint(equalToConstant: ThemeTile.width * 2 + 8 - row.spacing).isActive = true // so the two tiles sit in the first two columns
         shelf.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for v in [ThemeTile.grid(always), row] + (mine.isEmpty ? [] : [ThemeTile.grid(mine)]) { shelf.addArrangedSubview(v) }
         tiles = always + week + mine
